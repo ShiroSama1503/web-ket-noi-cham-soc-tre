@@ -1,0 +1,33 @@
+
+# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+
+# PHP dependencies
+**/vendor/
+
+# Node.js dependencies
+**/node_modules/
+
+# Next.js generated files
+**/.next/
+**/out/
+
+# Test and build artifacts
+**/coverage/
+**/*.log
+*.tsbuildinfo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local IDE settings
+.vscode/
+
+# Laravel default migrations: schema is managed through database/*.sql
+/backend/laravel/database/migrations/0001_01_01_000000_create_users_table.php
+/backend/laravel/database/migrations/0001_01_01_000001_create_cache_table.php
+/backend/laravel/database/migrations/0001_01_01_000002_create_jobs_table.php

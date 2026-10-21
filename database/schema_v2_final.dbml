@@ -1,0 +1,332 @@
+// Final proposed data model. See schema_v2_final.sql for full checks, indexes and exclusion constraint.
+// Supabase Auth is external: nguoi_dung.auth_id references auth.users.id.
+// Composite FKs for profile region, booking child ownership and rate ownership are enforced in SQL.
+
+Table users {
+  id bigint [pk, not null]
+  name varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  email_verified_at timestamptz
+  password varchar(255) [not null]
+  remember_token varchar(100)
+  role varchar(30) [not null]
+  is_active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table nguoi_dung {
+  id bigint [pk, not null]
+  auth_id uuid [unique, not null]
+  ho_ten varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  so_dien_thoai varchar(20) [unique]
+  vai_tro varchar(20) [not null]
+  trang_thai varchar(20) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table tinh_thanh {
+  id bigint [pk, not null]
+  ma_dinh_danh varchar(30) [unique]
+  ten varchar(150) [not null]
+  dang_hoat_dong boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table phuong_xa {
+  id bigint [pk, not null]
+  tinh_thanh_id bigint [not null]
+  ma_dinh_danh varchar(30) [unique]
+  ten varchar(150) [not null]
+  dang_hoat_dong boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table phu_huynh {
+  id bigint [pk, not null]
+  nguoi_dung_id bigint [unique, not null]
+  tinh_thanh_id bigint
+  phuong_xa_id bigint
+  dia_chi_chi_tiet varchar(255)
+  anh_dai_dien text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table nguoi_giu_tre {
+  id bigint [pk, not null]
+  nguoi_dung_id bigint [unique, not null]
+  tinh_thanh_id bigint
+  phuong_xa_id bigint
+  gioi_thieu text
+  kinh_nghiem_nam smallint [not null]
+  dia_chi_lam_viec text
+  trang_thai_kyc varchar(20) [not null]
+  diem_danh_gia_tb numeric(3,2) [not null]
+  so_luot_danh_gia integer [not null]
+  anh_dai_dien text
+  ten_ngan_hang varchar(100)
+  chu_tai_khoan varchar(150)
+  so_tai_khoan_ma_hoa text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table tre_nho {
+  id bigint [pk, not null]
+  phu_huynh_id bigint [not null]
+  ho_ten varchar(255) [not null]
+  ngay_sinh date
+  gioi_tinh varchar(20)
+  di_ung text
+  tinh_cach text
+  luu_y_dac_biet text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table danh_muc_ky_nang {
+  id bigint [pk, not null]
+  ten varchar(150) [unique, not null]
+  ma_slug varchar(180) [unique]
+  nhom_ky_nang varchar(30) [not null]
+  mo_ta text
+  dang_hoat_dong boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table ky_nang_nguoi_giu_tre {
+  id bigint [pk, not null]
+  nguoi_giu_tre_id bigint [not null]
+  danh_muc_ky_nang_id bigint [not null]
+  muc_do varchar(20)
+  kinh_nghiem_nam smallint [not null]
+  mo_ta_kinh_nghiem text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table bang_cap_xac_thuc {
+  id bigint [pk, not null]
+  nguoi_giu_tre_id bigint [not null]
+  ky_nang_nguoi_giu_tre_id bigint
+  loai_giay_to varchar(30) [not null]
+  ten_giay_to varchar(255) [not null]
+  duong_dan_storage text [not null]
+  trang_thai_duyet varchar(20) [not null]
+  admin_duyet_id bigint
+  ly_do_tu_choi text
+  thoi_diem_duyet timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table bang_gia_dich_vu {
+  id bigint [pk, not null]
+  nguoi_giu_tre_id bigint [not null]
+  danh_muc_ky_nang_id bigint
+  ten_goi_dich_vu varchar(180) [not null]
+  loai_dich_vu varchar(20) [not null]
+  mo_ta text
+  don_vi_tinh varchar(20) [not null]
+  don_gia numeric(14,0) [not null]
+  dang_hoat_dong boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lich_ranh_hang_tuan {
+  id bigint [pk, not null]
+  nguoi_giu_tre_id bigint [not null]
+  thu_trong_tuan smallint [not null]
+  gio_bat_dau time [not null]
+  gio_ket_thuc time [not null]
+  ngay_hieu_luc_tu date
+  ngay_hieu_luc_den date
+  dang_hoat_dong boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lich_nghi_dot_xuat {
+  id bigint [pk, not null]
+  nguoi_giu_tre_id bigint [not null]
+  thoi_gian_bat_dau timestamptz [not null]
+  thoi_gian_ket_thuc timestamptz [not null]
+  ly_do text
+  ca_ngay boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table don_dat_lich {
+  id bigint [pk, not null]
+  phu_huynh_id bigint [not null]
+  nguoi_giu_tre_id bigint [not null]
+  tre_nho_id bigint [not null]
+  bang_gia_dich_vu_id bigint
+  trang_thai varchar(32) [not null]
+  thoi_gian_bat_dau timestamptz [not null]
+  thoi_gian_ket_thuc timestamptz [not null]
+  ghi_chu_yeu_cau text
+  ly_do_tu_choi text
+  ten_goi_dich_vu_snapshot varchar(180) [not null]
+  loai_dich_vu_snapshot varchar(20) [not null]
+  don_vi_tinh_snapshot varchar(20) [not null]
+  don_gia_snapshot numeric(14,0) [not null]
+  so_luong_tinh_tien numeric(8,2) [not null]
+  tong_tien numeric(14,0) [not null]
+  ty_le_coc numeric(5,2) [not null]
+  tien_coc numeric(14,0) [not null]
+  han_thanh_toan_coc timestamptz
+  thoi_diem_bat_dau_thuc_te timestamptz
+  thoi_diem_ket_thuc_thuc_te timestamptz
+  phu_huynh_xac_nhan_hoan_tat boolean [not null]
+  thoi_diem_xac_nhan_hoan_tat timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lich_su_trang_thai_don {
+  id bigint [pk, not null]
+  don_dat_lich_id bigint [not null]
+  trang_thai_cu varchar(32)
+  trang_thai_moi varchar(32) [not null]
+  loai_tac_nhan varchar(10) [not null]
+  nguoi_dung_id bigint
+  admin_id bigint
+  ly_do text
+  created_at timestamptz [not null]
+}
+
+Table nhat_ky_ca_lam {
+  id bigint [pk, not null]
+  don_dat_lich_id bigint [not null]
+  nguoi_dung_id bigint [not null]
+  loai_nhat_ky varchar(20) [not null]
+  noi_dung text [not null]
+  thoi_diem timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table nhat_ky_tep {
+  id bigint [pk, not null]
+  nhat_ky_ca_lam_id bigint [not null]
+  ten_tep_goc varchar(255) [not null]
+  duong_dan_storage text [not null]
+  loai_tep varchar(10) [not null]
+  mime_type varchar(120) [not null]
+  dung_luong_byte bigint [not null]
+  created_at timestamptz [not null]
+}
+
+Table giao_dich_thanh_toan {
+  id bigint [pk, not null]
+  don_dat_lich_id bigint [not null]
+  nguoi_thanh_toan_id bigint
+  nguoi_nhan_id bigint
+  loai_giao_dich varchar(20) [not null]
+  nha_cung_cap varchar(40) [not null]
+  ma_giao_dich_noi_bo varchar(100) [unique, not null]
+  ma_doi_soat_ngan_hang varchar(150) [unique]
+  so_tien numeric(14,0) [not null]
+  don_vi_tien varchar(3) [not null]
+  trang_thai varchar(20) [not null]
+  du_lieu_webhook jsonb
+  thoi_diem_thanh_toan timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table cuoc_tro_chuyen {
+  id bigint [pk, not null]
+  phu_huynh_id bigint [not null]
+  nguoi_giu_tre_id bigint [not null]
+  don_dat_lich_id bigint
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table tin_nhan {
+  id bigint [pk, not null]
+  cuoc_tro_chuyen_id bigint [not null]
+  nguoi_dung_id bigint [not null]
+  loai_tin_nhan varchar(10) [not null]
+  noi_dung text
+  duong_dan_storage text
+  da_doc_luc timestamptz
+  created_at timestamptz [not null]
+}
+
+Table danh_gia_phan_hoi {
+  id bigint [pk, not null]
+  don_dat_lich_id bigint [not null]
+  nguoi_danh_gia_id bigint [not null]
+  nguoi_duoc_danh_gia_id bigint [not null]
+  diem_tong smallint [not null]
+  diem_an_toan smallint
+  diem_chuyen_mon smallint
+  diem_thai_do smallint
+  nhan_xet text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table thong_bao {
+  id bigint [pk, not null]
+  nguoi_dung_id bigint [not null]
+  loai_thong_bao varchar(40) [not null]
+  tieu_de varchar(180) [not null]
+  noi_dung text [not null]
+  don_dat_lich_id bigint
+  du_lieu jsonb
+  da_doc_luc timestamptz
+  created_at timestamptz [not null]
+}
+
+Ref: phuong_xa.tinh_thanh_id > tinh_thanh.id
+Ref: phu_huynh.nguoi_dung_id > nguoi_dung.id
+Ref: phu_huynh.tinh_thanh_id > tinh_thanh.id
+Ref: nguoi_giu_tre.nguoi_dung_id > nguoi_dung.id
+Ref: nguoi_giu_tre.tinh_thanh_id > tinh_thanh.id
+Ref: tre_nho.phu_huynh_id > phu_huynh.id
+Ref: ky_nang_nguoi_giu_tre.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: ky_nang_nguoi_giu_tre.danh_muc_ky_nang_id > danh_muc_ky_nang.id
+Ref: bang_cap_xac_thuc.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: bang_cap_xac_thuc.admin_duyet_id > users.id
+Ref: bang_gia_dich_vu.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: bang_gia_dich_vu.danh_muc_ky_nang_id > danh_muc_ky_nang.id
+Ref: lich_ranh_hang_tuan.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: lich_nghi_dot_xuat.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: don_dat_lich.phu_huynh_id > phu_huynh.id
+Ref: don_dat_lich.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: lich_su_trang_thai_don.don_dat_lich_id > don_dat_lich.id
+Ref: lich_su_trang_thai_don.nguoi_dung_id > nguoi_dung.id
+Ref: lich_su_trang_thai_don.admin_id > users.id
+Ref: nhat_ky_ca_lam.don_dat_lich_id > don_dat_lich.id
+Ref: nhat_ky_ca_lam.nguoi_dung_id > nguoi_dung.id
+Ref: nhat_ky_tep.nhat_ky_ca_lam_id > nhat_ky_ca_lam.id
+Ref: giao_dich_thanh_toan.don_dat_lich_id > don_dat_lich.id
+Ref: giao_dich_thanh_toan.nguoi_thanh_toan_id > nguoi_dung.id
+Ref: giao_dich_thanh_toan.nguoi_nhan_id > nguoi_dung.id
+Ref: cuoc_tro_chuyen.phu_huynh_id > phu_huynh.id
+Ref: cuoc_tro_chuyen.nguoi_giu_tre_id > nguoi_giu_tre.id
+Ref: cuoc_tro_chuyen.don_dat_lich_id > don_dat_lich.id
+Ref: tin_nhan.cuoc_tro_chuyen_id > cuoc_tro_chuyen.id
+Ref: tin_nhan.nguoi_dung_id > nguoi_dung.id
+Ref: danh_gia_phan_hoi.don_dat_lich_id > don_dat_lich.id
+Ref: danh_gia_phan_hoi.nguoi_danh_gia_id > nguoi_dung.id
+Ref: danh_gia_phan_hoi.nguoi_duoc_danh_gia_id > nguoi_dung.id
+Ref: thong_bao.nguoi_dung_id > nguoi_dung.id
+Ref: thong_bao.don_dat_lich_id > don_dat_lich.id
+Ref: phu_huynh.(phuong_xa_id, tinh_thanh_id) > phuong_xa.(id, tinh_thanh_id)
+Ref: nguoi_giu_tre.(phuong_xa_id, tinh_thanh_id) > phuong_xa.(id, tinh_thanh_id)
+Ref: bang_cap_xac_thuc.(ky_nang_nguoi_giu_tre_id, nguoi_giu_tre_id) > ky_nang_nguoi_giu_tre.(id, nguoi_giu_tre_id)
+Ref: don_dat_lich.(tre_nho_id, phu_huynh_id) > tre_nho.(id, phu_huynh_id)
+Ref: don_dat_lich.(bang_gia_dich_vu_id, nguoi_giu_tre_id) > bang_gia_dich_vu.(id, nguoi_giu_tre_id)
