@@ -109,7 +109,7 @@ Route::get('/auth/me', function (Request $request) {
     $supabaseUser = $request->attributes->get('supabase_user');
     $authId = $supabaseUser['id'] ?? null;
 
-    if (!is_string($authId)) {
+    if (! is_string($authId)) {
         return response()->json([
             'message' => 'Không xác định được người dùng.',
         ], 401);
@@ -127,7 +127,7 @@ Route::get('/auth/me', function (Request $request) {
         ->where('auth_id', $authId)
         ->first();
 
-    if (!$user) {
+    if (! $user) {
         return response()->json([
             'message' => 'Tài khoản Supabase chưa được liên kết với hồ sơ ứng dụng.',
         ], 404);
