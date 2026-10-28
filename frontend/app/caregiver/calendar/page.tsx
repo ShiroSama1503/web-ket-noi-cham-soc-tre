@@ -1,371 +1,223 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import {
-  Calendar as CalendarIcon,
-  Clock,
-  CheckCircle2,
-  Lock,
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Sparkles,
-  Save,
-  AlertCircle
-} from "lucide-react";
+import { useState, useEffect } from "react";
 
-type SlotStatus = "FREE" | "BUSY" | "BOOKED";
+const DAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
+const TIME_SLOTS = [
+  "06:00 - 08:00",
+  "08:00 - 10:00",
+  "10:00 - 12:00",
+  "12:00 - 14:00",
+  "14:00 - 16:00",
+  "16:00 - 18:00",
+  "18:00 - 20:00",
+];
 
-interface TimeSlot {
-  id: string;
-  timeRange: string;
-  status: SlotStatus;
-  bookingInfo?: {
-    childName: string;
-    parentName: string;
-    address: string;
-  };
-}
+// 0 = trống, 1 = rảnh, 2 = đã đặt
+type SlotState = 0 | 1 | 2;
 
-interface DaySchedule {
-  dayName: string;
-  dateStr: string;
-  slots: {
-    morning: TimeSlot;
-    afternoon: TimeSlot;
-    evening: TimeSlot;
-  };
-}
+const initialSlots: SlotState[][] = [
+  [0, 1, 1, 0, 0, 0, 0], // 06-08
+  [0, 1, 1, 1, 1, 0, 0], // 08-10
+  [0, 0, 2, 2, 0, 0, 0], // 10-12  (đã đặt)
+  [0, 0, 0, 0, 0, 1, 1], // 12-14
+  [1, 1, 0, 0, 2, 1, 1], // 14-16  (thứ 6 đã đặt)
+  [1, 1, 1, 1, 0, 0, 0], // 16-18
+  [0, 0, 0, 0, 0, 0, 0], // 18-20
+];
 
-export default function CaregiverSmartCalendarPage() {
-  const [showToast, setShowToast] = useState(false);
+const bookedInfo: Record<string, { childName: string; address: string; parentName: string }> = {
+  "2-2": { childName: "Bé Minh Anh", address: "123 Nguyễn Thị Minh Khai, Q.3", parentName: "Chị Lan" },
+  "2-3": { childName: "Bé Minh Anh", address: "123 Nguyễn Thị Minh Khai, Q.3", parentName: "Chị Lan" },
+  "4-4": { childName: "Bé Gia Hưng", address: "45 Lê Lợi, Q.1", parentName: "Anh Hùng" },
+};
 
-  const [weekSchedule, setWeekSchedule] = useState<DaySchedule[]>([
-    {
-      dayName: "Thứ Hai",
-      dateStr: "02/11",
-      slots: {
-        morning: {
-          id: "mon-m",
-          timeRange: "08:00 - 12:00",
-          status: "BOOKED",
-          bookingInfo: {
-            childName: "Bé Bắp (5 tuổi)",
-            parentName: "Chị Hạnh",
-            address: "123 Nguyễn Văn Hưởng, Thảo Điền"
-          }
-        },
-        afternoon: { id: "mon-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "mon-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Thứ Ba",
-      dateStr: "03/11",
-      slots: {
-        morning: { id: "tue-m", timeRange: "08:00 - 12:00", status: "FREE" },
-        afternoon: { id: "tue-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "tue-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Thứ Tư",
-      dateStr: "04/11",
-      slots: {
-        morning: {
-          id: "wed-m",
-          timeRange: "08:00 - 12:00",
-          status: "BOOKED",
-          bookingInfo: {
-            childName: "Bé Tin (3 tuổi)",
-            parentName: "Chị Bảo Trâm",
-            address: "Khu biệt thự Chateau, Quận 7"
-          }
-        },
-        afternoon: { id: "wed-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "wed-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Thứ Năm",
-      dateStr: "05/11",
-      slots: {
-        morning: { id: "thu-m", timeRange: "08:00 - 12:00", status: "FREE" },
-        afternoon: { id: "thu-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "thu-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Thứ Sáu",
-      dateStr: "06/11",
-      slots: {
-        morning: {
-          id: "fri-m",
-          timeRange: "08:00 - 12:00",
-          status: "BOOKED",
-          bookingInfo: {
-            childName: "Bé Bắp (5 tuổi)",
-            parentName: "Chị Hạnh",
-            address: "123 Nguyễn Văn Hưởng, Thảo Điền"
-          }
-        },
-        afternoon: { id: "fri-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "fri-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Thứ Bảy",
-      dateStr: "07/11",
-      slots: {
-        morning: { id: "sat-m", timeRange: "08:00 - 12:00", status: "FREE" },
-        afternoon: { id: "sat-a", timeRange: "13:30 - 17:30", status: "FREE" },
-        evening: { id: "sat-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    },
-    {
-      dayName: "Chủ Nhật",
-      dateStr: "08/11",
-      slots: {
-        morning: { id: "sun-m", timeRange: "08:00 - 12:00", status: "BUSY" },
-        afternoon: { id: "sun-a", timeRange: "13:30 - 17:30", status: "BUSY" },
-        evening: { id: "sun-e", timeRange: "18:00 - 21:00", status: "BUSY" }
-      }
-    }
-  ]);
+export default function CaregiverCalendarPage() {
+  const [slots, setSlots] = useState<SlotState[][]>(
+    initialSlots.map((row) => [...row])
+  );
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [tooltip, setTooltip] = useState<{ row: number; col: number } | null>(null);
+  // Track current week offset
+  const [weekOffset] = useState(0);
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
+  }, []);
+  const getWeekLabel = () => {
+    if (!today) return "...";
+    const start = new Date(today);
+    start.setDate(today.getDate() - today.getDay() + 1 + weekOffset * 7);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const fmt = (d: Date) =>
+      d.toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" });
 
-  // Toggle Free <-> Busy
-  const toggleSlot = (
-    dayIndex: number,
-    period: "morning" | "afternoon" | "evening"
-  ) => {
-    const current = weekSchedule[dayIndex].slots[period];
-    if (current.status === "BOOKED") {
-      alert(
-        "Khung giờ này đã có khách đặt và khóa hệ thống! Để hủy ca, bạn cần vào mục Quản lý yêu cầu để gửi yêu cầu hủy lịch."
-      );
-      return;
-    }
-
-    const newStatus: SlotStatus = current.status === "FREE" ? "BUSY" : "FREE";
-    const updated = [...weekSchedule];
-    updated[dayIndex].slots[period] = {
-      ...current,
-      status: newStatus
-    };
-    setWeekSchedule(updated);
+    return `${fmt(start)} – ${fmt(end)}`;
   };
 
-  const handleSave = () => {
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3000);
+  const toggleSlot = (row: number, col: number) => {
+    if (slots[row][col] === 2) return; // đã có khách đặt, không cho sửa
+    const updated = slots.map((r, ri) =>
+      r.map((c, ci) => {
+        if (ri === row && ci === col) {
+          return (c === 1 ? 0 : 1) as SlotState;
+        }
+        return c;
+      })
+    );
+    setSlots(updated);
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    // TODO: Gọi API PUT /api/caregiver/availability
+    await new Promise((r) => setTimeout(r, 900));
+    setIsSaving(false);
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
+  };
+
+  const slotClass = (state: SlotState) => {
+    if (state === 2)
+      return "bg-teal-600 text-white cursor-default border-teal-700 shadow-sm";
+    if (state === 1)
+      return "bg-green-100 text-green-800 border-green-300 cursor-pointer hover:bg-green-200";
+    return "bg-white text-slate-400 border-slate-200 cursor-pointer hover:bg-slate-50";
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* Toast thông báo lưu */}
-        {showToast && (
-          <div className="mb-6 rounded-2xl bg-teal-600 p-4 text-white shadow-md flex items-center justify-between animate-in fade-in slide-in-from-top-4">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
-              <span className="font-semibold text-base">
-                Lịch làm việc tuần này đã được đồng bộ trực tiếp lên hệ thống tìm kiếm của Phụ huynh!
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Tiêu đề & Điều hướng tuần */}
-        <div className="pb-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold mb-2">
-              <CalendarIcon className="w-3.5 h-3.5 text-teal-600" />
-              Lịch làm việc thông minh (Smart Calendar)
-            </div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Quản Lý Khung Giờ Rảnh & Đã Đặt
-            </h1>
-            <p className="mt-1 text-base text-slate-600">
-              Nhấp nhẹ vào từng ô để chuyển đổi giữa <strong>Rảnh (Xanh)</strong> và <strong>Bận (Xám)</strong>. Các ca đã có phụ huynh đặt sẽ tự động khóa.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleSave}
-              className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-sm hover:shadow transition flex items-center gap-2"
-            >
-              <Save className="w-4 h-4" />
-              Lưu Lịch Làm Việc
-            </button>
-          </div>
+    <div className="animate-fade-in-up">
+      {/* Success Banner */}
+      {saveSuccess && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3 text-green-800 font-semibold text-base">
+          <svg className="w-6 h-6 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          Đã cập nhật lịch rảnh thành công!
         </div>
+      )}
 
-        {/* Chú giải trạng thái */}
-        <div className="mt-6 p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4 text-sm font-semibold">
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-emerald-500" />
-              <span className="text-slate-700">Rảnh (Sẵn sàng nhận lịch)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-teal-700" />
-              <span className="text-slate-700">Đã khóa (Phụ huynh đã đặt ca)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-slate-200" />
-              <span className="text-slate-500">Bận (Nghỉ việc riêng)</span>
-            </div>
-          </div>
-
-          <span className="text-xs text-slate-400">
-            Tuần: 02/11/2026 — 08/11/2026
-          </span>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-900">Lịch Làm Việc</h1>
+          <p className="text-slate-500 mt-1">Nhấp vào ô để bật/tắt giờ rảnh của bạn</p>
         </div>
-
-        {/* Lưới lịch 7 ngày trong tuần */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-7 gap-3 sm:gap-4">
-          {weekSchedule.map((day, dayIdx) => (
-            <div
-              key={day.dayName}
-              className="rounded-3xl bg-white border border-slate-200 p-4 shadow-xs flex flex-col justify-between"
-            >
-              {/* Header ngày */}
-              <div className="text-center pb-3 border-b border-slate-100">
-                <span className="font-extrabold text-slate-900 text-base block">
-                  {day.dayName}
-                </span>
-                <span className="text-xs text-slate-400 font-semibold">
-                  {day.dateStr}
-                </span>
-              </div>
-
-              {/* 3 Khung giờ: Sáng, Chiều, Tối */}
-              <div className="mt-4 space-y-3 flex-1">
-                {/* Buổi sáng */}
-                <div>
-                  <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">
-                    Buổi Sáng (8h - 12h)
-                  </span>
-                  <div
-                    onClick={() => toggleSlot(dayIdx, "morning")}
-                    className={`p-3 rounded-2xl text-xs font-bold cursor-pointer transition select-none flex flex-col justify-between min-h-[82px] ${
-                      day.slots.morning.status === "BOOKED"
-                        ? "bg-teal-700 text-white shadow-xs"
-                        : day.slots.morning.status === "FREE"
-                        ? "bg-emerald-50 text-emerald-800 border-2 border-emerald-400 hover:bg-emerald-100"
-                        : "bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200"
-                    }`}
-                  >
-                    {day.slots.morning.status === "BOOKED" ? (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span className="font-black">ĐÃ ĐẶT</span>
-                          <Lock className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="text-[11px] font-semibold text-teal-100 mt-1">
-                          {day.slots.morning.bookingInfo?.childName}
-                        </span>
-                      </>
-                    ) : day.slots.morning.status === "FREE" ? (
-                      <>
-                        <span className="text-emerald-700 font-black">✓ RẢNH</span>
-                        <span className="text-[10px] text-emerald-600 font-normal mt-1">
-                          Bấm để đổi Bận
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-bold">BẬN</span>
-                        <span className="text-[10px] text-slate-400 font-normal mt-1">
-                          Bấm để mở Rảnh
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Buổi chiều */}
-                <div>
-                  <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">
-                    Buổi Chiều (13h30 - 17h30)
-                  </span>
-                  <div
-                    onClick={() => toggleSlot(dayIdx, "afternoon")}
-                    className={`p-3 rounded-2xl text-xs font-bold cursor-pointer transition select-none flex flex-col justify-between min-h-[82px] ${
-                      day.slots.afternoon.status === "BOOKED"
-                        ? "bg-teal-700 text-white shadow-xs"
-                        : day.slots.afternoon.status === "FREE"
-                        ? "bg-emerald-50 text-emerald-800 border-2 border-emerald-400 hover:bg-emerald-100"
-                        : "bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200"
-                    }`}
-                  >
-                    {day.slots.afternoon.status === "BOOKED" ? (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span className="font-black">ĐÃ ĐẶT</span>
-                          <Lock className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="text-[11px] font-semibold text-teal-100 mt-1">
-                          {day.slots.afternoon.bookingInfo?.childName}
-                        </span>
-                      </>
-                    ) : day.slots.afternoon.status === "FREE" ? (
-                      <>
-                        <span className="text-emerald-700 font-black">✓ RẢNH</span>
-                        <span className="text-[10px] text-emerald-600 font-normal mt-1">
-                          Bấm để đổi Bận
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-bold">BẬN</span>
-                        <span className="text-[10px] text-slate-400 font-normal mt-1">
-                          Bấm để mở Rảnh
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Buổi tối */}
-                <div>
-                  <span className="text-[11px] uppercase font-bold text-slate-400 block mb-1">
-                    Buổi Tối (18h - 21h)
-                  </span>
-                  <div
-                    onClick={() => toggleSlot(dayIdx, "evening")}
-                    className={`p-3 rounded-2xl text-xs font-bold cursor-pointer transition select-none flex flex-col justify-between min-h-[82px] ${
-                      day.slots.evening.status === "BOOKED"
-                        ? "bg-teal-700 text-white shadow-xs"
-                        : day.slots.evening.status === "FREE"
-                        ? "bg-emerald-50 text-emerald-800 border-2 border-emerald-400 hover:bg-emerald-100"
-                        : "bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200"
-                    }`}
-                  >
-                    {day.slots.evening.status === "FREE" ? (
-                      <>
-                        <span className="text-emerald-700 font-black">✓ RẢNH</span>
-                        <span className="text-[10px] text-emerald-600 font-normal mt-1">
-                          Bấm để đổi Bận
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-bold">BẬN</span>
-                        <span className="text-[10px] text-slate-400 font-normal mt-1">
-                          Bấm để mở Rảnh
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="flex items-center gap-3">
+          <div className="px-4 py-2 bg-white rounded-xl border border-slate-200 text-sm font-medium text-slate-700">
+            📅 Tuần {getWeekLabel()}
+          </div>
+          <button
+            id="save-calendar-btn"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base shadow-sm transition-all flex items-center gap-2 disabled:opacity-60"
+          >
+            {isSaving ? (
+              <>
+                <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Đang lưu...
+              </>
+            ) : (
+              <>
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Lưu lịch rảnh
+              </>
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-4 mb-6">
+        {[
+          { color: "bg-green-100 border-green-300", label: "Rảnh (có thể đặt)" },
+          { color: "bg-teal-600", label: "Đã có khách đặt" },
+          { color: "bg-white border-slate-200", label: "Trống / Bận" },
+        ].map((item) => (
+          <div key={item.label} className="flex items-center gap-2 text-sm text-slate-600">
+            <div className={`w-5 h-5 rounded-md border ${item.color}`} />
+            {item.label}
+          </div>
+        ))}
+      </div>
+
+      {/* Calendar Grid */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table className="w-full min-w-[600px]">
+          <thead>
+            <tr className="border-b border-slate-200">
+              <th className="py-4 px-4 text-left text-sm font-semibold text-slate-500 w-32">
+                Khung giờ
+              </th>
+              {DAYS.map((day) => (
+                <th key={day} className="py-4 px-2 text-center text-sm font-semibold text-slate-700">
+                  {day}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {TIME_SLOTS.map((slot, rowIdx) => (
+              <tr key={slot} className="border-b border-slate-100 last:border-0">
+                <td className="py-3 px-4 text-sm font-medium text-slate-500 whitespace-nowrap">
+                  {slot}
+                </td>
+                {DAYS.map((_, colIdx) => {
+                  const state = slots[rowIdx][colIdx];
+                  const bookedKey = `${rowIdx}-${colIdx}`;
+                  const booked = bookedInfo[bookedKey];
+                  return (
+                    <td key={colIdx} className="py-2 px-2 text-center">
+                      <div className="relative">
+                        <button
+                          id={`slot-${rowIdx}-${colIdx}`}
+                          onClick={() => toggleSlot(rowIdx, colIdx)}
+                          onMouseEnter={() => state === 2 && setTooltip({ row: rowIdx, col: colIdx })}
+                          onMouseLeave={() => setTooltip(null)}
+                          className={`w-full min-h-[48px] rounded-xl border text-xs font-medium transition-all duration-150 ${slotClass(state)}`}
+                          aria-label={`${slot} ${DAYS[colIdx]}: ${state === 2 ? "Đã đặt" : state === 1 ? "Rảnh" : "Trống"}`}
+                        >
+                          {state === 2 ? (
+                            <span className="text-xs leading-tight px-1">
+                              {booked?.childName || "Đã đặt"}
+                            </span>
+                          ) : state === 1 ? (
+                            "Rảnh"
+                          ) : (
+                            ""
+                          )}
+                        </button>
+                        {/* Tooltip for booked slots */}
+                        {tooltip?.row === rowIdx && tooltip?.col === colIdx && booked && (
+                          <div className="absolute z-20 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-lg">
+                            <p className="font-semibold text-sm">{booked.childName}</p>
+                            <p className="text-slate-300 mt-1">PH: {booked.parentName}</p>
+                            <p className="text-slate-300">{booked.address}</p>
+                            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-2 h-2 bg-slate-900 rotate-45"></div>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="mt-4 text-sm text-slate-400 text-center">
+        * Các ô màu xanh teal đậm là ca đã có khách đặt — không thể tự ý thay đổi.
+        Nếu cần đổi lịch, vui lòng liên hệ phụ huynh hoặc đội hỗ trợ.
+      </p>
     </div>
   );
 }

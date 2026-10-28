@@ -1,319 +1,295 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import {
-  ShieldCheck,
-  Upload,
-  CheckCircle2,
-  AlertTriangle,
-  FileText,
-  UserCheck,
-  CreditCard,
-  Award,
-  Clock,
-  Check,
-  Camera,
-  Info
-} from "lucide-react";
+import { JSX, useState } from "react";
+
+type KycStatus = "not_started" | "pending" | "verified" | "rejected";
+
+interface KycState {
+  status: KycStatus;
+  cccdFront: File | null;
+  cccdBack: File | null;
+  role: string;
+  certificates: File[];
+  rejectionReason?: string;
+}
+
+const ROLES = [
+  { id: "caregiver", label: "Chuyên giữ trẻ", icon: "👶" },
+  { id: "tutor_primary", label: "Gia sư tiểu học", icon: "📚" },
+  { id: "swim_coach", label: "Huấn luyện viên bơi lội/võ thuật", icon: "🏊" },
+  { id: "arts_tutor", label: "Gia sư năng khiếu", icon: "🎨" },
+];
+
+const STATUS_INFO: Record<KycStatus, { label: string; desc: string; color: string; icon: JSX.Element }> = {
+  not_started: {
+    label: "Chưa nộp hồ sơ",
+    desc: "Vui lòng hoàn thành xác thực để bắt đầu nhận ca làm.",
+    color: "bg-slate-50 text-slate-700 border-slate-200",
+    icon: (
+      <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    ),
+  },
+  pending: {
+    label: "Hồ sơ đang chờ Admin duyệt",
+    desc: "Dự kiến trong vòng 24 giờ làm việc. Chúng tôi sẽ thông báo kết quả qua email/SMS.",
+    color: "bg-orange-50 text-orange-700 border-orange-200",
+    icon: (
+      <svg className="w-6 h-6 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
+  verified: {
+    label: "Đã xác thực hồ sơ & Bằng cấp",
+    desc: "Hồ sơ của bạn đã được xác nhận. Huy hiệu xanh đã được gắn vào trang cá nhân.",
+    color: "bg-blue-50 text-blue-700 border-blue-200",
+    icon: (
+      <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+      </svg>
+    ),
+  },
+  rejected: {
+    label: "Hồ sơ bị từ chối",
+    desc: "",
+    color: "bg-rose-50 text-rose-700 border-rose-200",
+    icon: (
+      <svg className="w-6 h-6 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    ),
+  },
+};
 
 export default function CaregiverKycPage() {
-  const [role, setRole] = useState("MAM_NON");
-  const [idFrontUploaded, setIdFrontUploaded] = useState(true);
-  const [idBackUploaded, setIdBackUploaded] = useState(true);
-  const [degreeUploaded, setDegreeUploaded] = useState(true);
-  const [status, setStatus] = useState<"PENDING" | "VERIFIED">("VERIFIED");
-  const [showToast, setShowToast] = useState(false);
+  const [kyc, setKyc] = useState<KycState>({
+    status: "rejected", // Change to test different states
+    cccdFront: null,
+    cccdBack: null,
+    role: "caregiver",
+    certificates: [],
+    rejectionReason: "CCCD ảnh bị mờ — Vui lòng chụp lại ở điều kiện ánh sáng tốt hơn.",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  const roles = [
-    {
-      id: "MAM_NON",
-      title: "Chuyên giữ trẻ mầm non",
-      desc: "Chăm sóc bé 0 - 6 tuổi, ăn dặm, vệ sinh, dỗ dành và kích hoạt ngôn ngữ."
-    },
-    {
-      id: "GIA_SU_TIEU_HOC",
-      title: "Gia sư tiểu học kèm bài",
-      desc: "Kèm toán, tiếng Việt, rèn chữ đẹp và phương pháp tự học."
-    },
-    {
-      id: "THE_CHAT_BOI_LOI",
-      title: "Huấn luyện viên Thể chất / Bơi lội",
-      desc: "Dạy bơi lội an toàn chống đuối nước, phát triển chiều cao và phản xạ."
-    },
-    {
-      id: "NANG_KHIEU_AM_NHAC",
-      title: "Gia sư năng khiếu (Piano / Vẽ)",
-      desc: "Dạy đàn piano, organ, vẽ tranh sáng tạo và thẩm mỹ nghệ thuật."
-    }
-  ];
+  const statusInfo = STATUS_INFO[kyc.status];
 
-  const handleSaveKyc = (e: React.FormEvent) => {
-    e.preventDefault();
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3500);
+  const handleFileChange = (
+    field: "cccdFront" | "cccdBack",
+    file: File | null
+  ) => {
+    setKyc((prev) => ({ ...prev, [field]: file }));
   };
 
+  const handleCertUpload = (files: FileList | null) => {
+    if (!files) return;
+    setKyc((prev) => ({
+      ...prev,
+      certificates: [...prev.certificates, ...Array.from(files)],
+    }));
+  };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    // TODO: POST /api/caregiver/kyc với FormData
+    await new Promise((r) => setTimeout(r, 1200));
+    setKyc((prev) => ({ ...prev, status: "pending" }));
+    setIsSubmitting(false);
+    setSubmitSuccess(true);
+    setTimeout(() => setSubmitSuccess(false), 4000);
+  };
+
+  const canEdit = kyc.status === "not_started" || kyc.status === "rejected";
+
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
-        {/* Toast thông báo lưu */}
-        {showToast && (
-          <div className="mb-6 rounded-2xl bg-teal-600 p-4 text-white shadow-md flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
-              <span className="font-semibold text-base">
-                Hồ sơ chuyên môn & KYC đã được tải lên thành công và gửi tới ban kiểm duyệt!
-              </span>
+    <div className="animate-fade-in-up max-w-3xl mx-auto">
+      {/* Success Banner */}
+      {submitSuccess && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3 text-green-800 font-semibold text-base">
+          <svg className="w-6 h-6 text-green-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          Hồ sơ đã được gửi thành công! Chúng tôi sẽ kiểm tra trong vòng 24 giờ.
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-slate-900">Xác Thực Hồ Sơ (KYC)</h1>
+        <p className="text-slate-500 mt-1">Xác thực để nhận huy hiệu tin cậy và tăng cơ hội được phụ huynh chọn</p>
+      </div>
+
+      {/* Status Banner */}
+      <div className={`flex items-start gap-4 p-5 rounded-2xl border-2 mb-8 ${statusInfo.color}`}>
+        <div className="shrink-0 mt-0.5">{statusInfo.icon}</div>
+        <div>
+          <p className="font-bold text-lg">{statusInfo.label}</p>
+          <p className="text-sm mt-0.5 opacity-90">
+            {statusInfo.desc}
+            {kyc.status === "rejected" && kyc.rejectionReason && (
+              <span className="block mt-1 font-semibold">Lý do: {kyc.rejectionReason}</span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* Step 1: CCCD */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 mb-6">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-9 h-9 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">1</div>
+          <h2 className="text-xl font-bold text-slate-900">Ảnh CCCD / CMND hai mặt</h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {(["cccdFront", "cccdBack"] as const).map((field) => (
+            <div key={field}>
+              <label className="block text-sm font-semibold text-slate-700 mb-2">
+                {field === "cccdFront" ? "Mặt trước" : "Mặt sau"}{" "}
+                <span className="text-rose-500">*</span>
+              </label>
+              <label
+                htmlFor={`upload-${field}`}
+                className={`flex flex-col items-center justify-center h-36 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${kyc[field]
+                  ? "border-teal-400 bg-teal-50"
+                  : "border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50"
+                  } ${!canEdit ? "opacity-50 cursor-not-allowed" : ""}`}
+              >
+                <input
+                  id={`upload-${field}`}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={!canEdit}
+                  onChange={(e) =>
+                    handleFileChange(field, e.target.files?.[0] || null)
+                  }
+                />
+                {kyc[field] ? (
+                  <>
+                    <svg className="w-8 h-8 text-teal-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span className="text-sm font-semibold text-teal-700 text-center px-2 truncate max-w-full">
+                      {kyc[field]?.name}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-8 h-8 text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span className="text-sm font-medium text-slate-500">Nhấp để chọn ảnh</span>
+                    <span className="text-xs text-slate-400 mt-1">PNG, JPG tối đa 5MB</span>
+                  </>
+                )}
+              </label>
             </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-slate-400">
+          💡 Chụp CCCD trong điều kiện đủ sáng, không bị mờ, không che khuất thông tin. Ảnh sẽ được mã hóa và bảo mật.
+        </p>
+      </div>
+
+      {/* Step 2: Role */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 mb-6">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-9 h-9 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">2</div>
+          <h2 className="text-xl font-bold text-slate-900">Vai trò chuyên môn</h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {ROLES.map((role) => (
+            <label
+              key={role.id}
+              className={`flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all ${kyc.role === role.id
+                ? "border-teal-500 bg-teal-50"
+                : "border-slate-200 hover:border-teal-200 hover:bg-slate-50"
+                } ${!canEdit ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+              <input
+                type="radio"
+                name="role"
+                value={role.id}
+                checked={kyc.role === role.id}
+                disabled={!canEdit}
+                onChange={() =>
+                  canEdit && setKyc((prev) => ({ ...prev, role: role.id }))
+                }
+                className="accent-teal-600"
+              />
+              <span className="text-2xl">{role.icon}</span>
+              <span className="font-semibold text-slate-800">{role.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Step 3: Certificates */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 mb-8">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-9 h-9 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">3</div>
+          <h2 className="text-xl font-bold text-slate-900">Bằng cấp & Chứng chỉ</h2>
+        </div>
+        <label
+          htmlFor="cert-upload"
+          className={`flex flex-col items-center justify-center h-24 rounded-2xl border-2 border-dashed transition-all cursor-pointer border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50 mb-4 ${!canEdit ? "opacity-50 cursor-not-allowed" : ""}`}
+        >
+          <input
+            id="cert-upload"
+            type="file"
+            multiple
+            accept="image/*,.pdf"
+            className="hidden"
+            disabled={!canEdit}
+            onChange={(e) => handleCertUpload(e.target.files)}
+          />
+          <svg className="w-7 h-7 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <span className="text-sm font-medium text-slate-500">Tải lên bằng cấp / chứng chỉ (PDF hoặc ảnh)</span>
+        </label>
+        {kyc.certificates.length > 0 && (
+          <div className="space-y-2">
+            {kyc.certificates.map((cert, i) => (
+              <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <svg className="w-5 h-5 text-teal-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span className="text-sm text-slate-700 flex-1 truncate">{cert.name}</span>
+              </div>
+            ))}
           </div>
         )}
-
-        {/* Tiêu đề trang & Trạng thái KYC */}
-        <div className="pb-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2 border border-blue-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-              Quy trình xác thực danh tính & Bằng cấp
-            </div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Đăng Ký Chuyên Môn & Xác Thực KYC
-            </h1>
-            <p className="mt-1 text-base text-slate-600">
-              Để nhận lịch và hiển thị trên bộ lọc tìm kiếm của Phụ huynh, người giữ trẻ cần hoàn tất xác minh 3 bước bên dưới.
-            </p>
-          </div>
-
-          {/* Trạng thái duyệt hồ sơ */}
-          <div>
-            {status === "VERIFIED" ? (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 text-sm font-bold shadow-xs">
-                <ShieldCheck className="w-5 h-5 text-blue-600" />
-                Đã Cấp Tích Xanh KYC
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200 text-sm font-bold">
-                <Clock className="w-5 h-5 text-amber-600 animate-spin" />
-                Đang chờ Admin duyệt (24h)
-              </div>
-            )}
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveKyc} className="mt-8 space-y-8">
-          {/* KHỐI 1: TẢI ẢNH CCCD 2 MẶT */}
-          <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-                1
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Ảnh chụp Căn Cước Công Dân (CCCD 2 mặt)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Đặt thẻ ngay ngắn trên mặt phẳng tối màu, đảm bảo rõ 4 góc, không chói lóa sáng hay che khuất chữ.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {/* Mặt trước */}
-              <div className="space-y-2">
-                <span className="block text-sm font-bold text-slate-800">
-                  Mặt trước CCCD <span className="text-rose-500">*</span>
-                </span>
-                <div
-                  onClick={() => setIdFrontUploaded(!idFrontUploaded)}
-                  className={`h-48 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-4 cursor-pointer transition ${
-                    idFrontUploaded
-                      ? "bg-teal-50/50 border-teal-500 text-teal-800"
-                      : "bg-slate-50 border-slate-300 hover:border-teal-400 text-slate-600"
-                  }`}
-                >
-                  {idFrontUploaded ? (
-                    <>
-                      <CheckCircle2 className="w-10 h-10 text-teal-600 mb-2" />
-                      <span className="font-bold text-sm">Đã tải ảnh mặt trước CCCD</span>
-                      <span className="text-xs text-slate-500 mt-1">cccd_front_verified.jpg (Nhấp để thay thế)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="w-8 h-8 text-slate-400 mb-2" />
-                      <span className="font-semibold text-sm">Chụp hoặc Tải ảnh mặt trước</span>
-                      <span className="text-xs text-slate-400 mt-1">Hỗ trợ JPG, PNG (tối đa 5MB)</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Mặt sau */}
-              <div className="space-y-2">
-                <span className="block text-sm font-bold text-slate-800">
-                  Mặt sau CCCD <span className="text-rose-500">*</span>
-                </span>
-                <div
-                  onClick={() => setIdBackUploaded(!idBackUploaded)}
-                  className={`h-48 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-4 cursor-pointer transition ${
-                    idBackUploaded
-                      ? "bg-teal-50/50 border-teal-500 text-teal-800"
-                      : "bg-slate-50 border-slate-300 hover:border-teal-400 text-slate-600"
-                  }`}
-                >
-                  {idBackUploaded ? (
-                    <>
-                      <CheckCircle2 className="w-10 h-10 text-teal-600 mb-2" />
-                      <span className="font-bold text-sm">Đã tải ảnh mặt sau CCCD</span>
-                      <span className="text-xs text-slate-500 mt-1">cccd_back_verified.jpg (Nhấp để thay thế)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="w-8 h-8 text-slate-400 mb-2" />
-                      <span className="font-semibold text-sm">Chụp hoặc Tải ảnh mặt sau</span>
-                      <span className="text-xs text-slate-400 mt-1">Hỗ trợ JPG, PNG (tối đa 5MB)</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* KHỐI 2: LỰA CHỌN VAI TRÒ CHUYÊN MÔN */}
-          <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-                2
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Lựa chọn vai trò chuyên môn chính
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Hệ thống sẽ gắn thẻ năng lực tương ứng để phụ huynh tìm kiếm đúng nhu cầu.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {roles.map((r) => {
-                const isSelected = role === r.id;
-                return (
-                  <div
-                    key={r.id}
-                    onClick={() => setRole(r.id)}
-                    className={`p-5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                      isSelected
-                        ? "bg-teal-50/80 border-teal-600 shadow-xs"
-                        : "bg-slate-50 border-slate-200 hover:border-slate-300"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <h3 className="font-bold text-base text-slate-900">
-                          {r.title}
-                        </h3>
-                        <div
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                            isSelected
-                              ? "border-teal-600 bg-teal-600 text-white"
-                              : "border-slate-300"
-                          }`}
-                        >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {r.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* KHỐI 3: VĂN BẰNG & CHỨNG CHỈ NGHỀ */}
-          <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-                3
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Văn bằng đại học & Chứng chỉ sơ cấp cứu nhi khoa
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Đính kèm file PDF hoặc ảnh chụp bằng tốt nghiệp sư phạm, chứng chỉ CPR/sơ cứu, ngoại ngữ.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Award className="w-6 h-6 text-teal-600" />
-                  <div>
-                    <span className="font-bold text-sm text-slate-900 block">
-                      Bang_Cu_Nhan_Su_Pham_Mam_Non_DHSP.pdf
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Tải lên lúc 14:20 ngày 25/10/2026 • 2.4 MB
-                    </span>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  ✓ Đã kiểm duyệt
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <FileText className="w-6 h-6 text-teal-600" />
-                  <div>
-                    <span className="font-bold text-sm text-slate-900 block">
-                      Chung_Chi_So_Cap_Cuu_Nhi_Khoa_CPR_2024.jpg
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Tải lên lúc 14:22 ngày 25/10/2026 • 1.8 MB
-                    </span>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
-                  ✓ Đã kiểm duyệt
-                </span>
-              </div>
-
-              {/* Nút thêm chứng chỉ */}
-              <button
-                type="button"
-                className="w-full h-12 rounded-xl border-2 border-dashed border-teal-600 text-teal-700 hover:bg-teal-50 font-bold text-sm flex items-center justify-center gap-2 transition"
-              >
-                <Upload className="w-4 h-4" />
-                + Tải thêm văn bằng / chứng chỉ mới
-              </button>
-            </div>
-          </div>
-
-          {/* Nút Lưu & Gửi duyệt đạt chuẩn h-12 */}
-          <div className="flex items-center justify-between pt-4">
-            <Link
-              href="/caregiver/requests"
-              className="h-12 px-6 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-base transition flex items-center"
-            >
-              Về Trang Quản Lý Đơn
-            </Link>
-
-            <button
-              type="submit"
-              className="h-14 px-8 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-sm hover:shadow transition flex items-center gap-2"
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              Lưu & Cập Nhật Hồ Sơ Chuyên Môn
-            </button>
-          </div>
-        </form>
       </div>
+
+      {/* Submit Button */}
+      {canEdit && (
+        <button
+          id="submit-kyc-btn"
+          onClick={handleSubmit}
+          disabled={isSubmitting || !kyc.cccdFront || !kyc.cccdBack}
+          className="w-full h-14 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+        >
+          {isSubmitting ? (
+            <>
+              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Đang gửi hồ sơ...
+            </>
+          ) : (
+            <>
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              Gửi hồ sơ xác thực
+            </>
+          )}
+        </button>
+      )}
     </div>
   );
 }
-

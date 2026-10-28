@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+
+const inter = Inter({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,11 +24,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mầm Nhỏ — Nền tảng kết nối Phụ huynh và Người giữ trẻ",
+  title: "BéYêu - Kết nối Phụ huynh & Người giữ trẻ",
   description:
-    "Kết nối phụ huynh với người giữ trẻ, gia sư và người hướng dẫn kỹ năng chuyên nghiệp, an toàn, đã qua kiểm duyệt lý lịch & bằng cấp.",
+    "Hệ thống web kết nối phụ huynh với người giữ trẻ, gia sư và huấn luyện viên kỹ năng chuyên nghiệp, uy tín và an toàn.",
 };
 
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
 export default function RootLayout({
   children,
 }: {
