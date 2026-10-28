@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   TrendingUp,
   DollarSign,
@@ -29,7 +28,7 @@ interface Transaction {
 }
 
 export default function CaregiverEarningsPage() {
-  const [selectedMonth, setSelectedMonth] = useState("Tháng 10/2026");
+  // const [selectedMonth] = useState("Tháng 10/2026");
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
 

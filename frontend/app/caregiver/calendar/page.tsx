@@ -43,7 +43,10 @@ export default function CaregiverCalendarPage() {
   const [weekOffset] = useState(0);
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
-    setToday(new Date());
+    const timer = setTimeout(() => {
+      setToday(new Date());
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
   const getWeekLabel = () => {
     if (!today) return "...";

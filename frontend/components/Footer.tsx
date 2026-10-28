@@ -1,7 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Heart, ShieldCheck, PhoneCall, Mail, MapPin } from "lucide-react";
 
 export default function Footer() {
+  const pathname = usePathname();
+
+  // If in caregiver section, let CaregiverLayout handle its own footer
+  if (pathname.startsWith("/caregiver")) {
+    return null;
+  }
+
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -71,12 +81,12 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/caregiver/requests" className="hover:text-teal-700 transition">
+                <Link href="/caregiver/bookings" className="hover:text-teal-700 transition">
                   Xem và phản hồi yêu cầu đặt lịch
                 </Link>
               </li>
               <li>
-                <Link href="/caregiver/earnings" className="hover:text-teal-700 transition">
+                <Link href="/caregiver/income" className="hover:text-teal-700 transition">
                   Theo dõi thu nhập & sao kê ví
                 </Link>
               </li>
@@ -121,4 +131,3 @@ export default function Footer() {
     </footer>
   );
 }
-

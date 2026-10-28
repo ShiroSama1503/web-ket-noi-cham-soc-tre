@@ -14,17 +14,23 @@ import {
   Menu,
   X,
   PhoneCall,
-  Bell
+  Bell,
+  Users
 } from "lucide-react";
 
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // If in caregiver section, let CaregiverNav handle the header to avoid duplicate navigation
+  if (pathname.startsWith("/caregiver")) {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-xs">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Logo */}
+        {/* Brand Logo & Role Switcher */}
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-3 group">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-600 border border-teal-200 shadow-xs group-hover:scale-105 transition-transform">
@@ -35,10 +41,23 @@ export default function Navbar() {
                 Mầm Nhỏ
               </span>
               <span className="text-xs font-semibold text-teal-600">
-                Phân hệ Phụ huynh
+                Đồng hành cùng gia đình
               </span>
             </div>
           </Link>
+
+          {/* Quick role switch pill */}
+          <div className="hidden sm:flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 text-xs font-semibold">
+            <span className="px-3 py-1 rounded-full bg-teal-600 text-white font-bold shadow-xs">
+              Phụ huynh
+            </span>
+            <Link
+              href="/caregiver/bookings"
+              className="px-3 py-1 rounded-full text-slate-600 hover:text-slate-900 transition"
+            >
+              Người giữ trẻ →
+            </Link>
+          </div>
         </div>
 
         {/* Desktop Navigation Links */}
@@ -200,6 +219,14 @@ export default function Navbar() {
             >
               <Star className="w-5 h-5 text-teal-600" />
               Đánh giá & Phản hồi
+            </Link>
+            <Link
+              href="/caregiver/bookings"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 font-bold"
+            >
+              <Users className="w-5 h-5 text-emerald-600" />
+              Chuyển sang Kênh Người Giữ Trẻ →
             </Link>
           </div>
         </div>

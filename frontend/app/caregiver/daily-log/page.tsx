@@ -62,21 +62,26 @@ export default function CaregiverDailyLogPage() {
   const [description, setDescription] = useState<string>("");
   const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
-  const [activeShift, setActiveShift] = useState(true);
+  const [activeShift] = useState(true);
 
   // 1. Giữ lại biến now trong State để dòng 222 không bị lỗi thiếu biến
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
     // Chỉ chạy ở phía Client sau khi render xong -> hết lỗi Next.js
-    setNow(new Date());
+    const timer = setTimeout(() => {
+      setNow(new Date());
+    }, 0);
 
     // Cập nhật lại mỗi phút để mốc giờ "Hiện tại" luôn chạy đúng theo đồng hồ máy
     const interval = setInterval(() => {
       setNow(new Date());
     }, 60000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, []);
 
   // 2. Tạo chuỗi giờ hiện tại từ state `now`

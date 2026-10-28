@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 export const instant = false;
 
 import Link from "next/link";
@@ -11,7 +9,12 @@ import {
   Star,
   Camera,
   MessageSquare,
-  ChevronRight
+  Users,
+  Calendar,
+  ClipboardList,
+  TrendingUp,
+  ChevronRight,
+  Heart
 } from "lucide-react";
 
 type SkillCategory = {
@@ -116,52 +119,24 @@ export default async function Home() {
   const result = await getCategories();
 
   return (
-    <main className="min-h-screen bg-[#faf9f6] text-slate-800">
-      <header className="border-b border-[#e9e6df] bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dcebe1] text-xl">
-              ♡
-            </span>
-            <span>
-              <span className="block text-lg font-bold tracking-tight">
-                Mầm Nhỏ
-              </span>
-              <span className="text-xs text-slate-500">
-                Đồng hành cùng gia đình
-              </span>
-            </span>
-          </Link>
+    <main className="min-h-screen bg-slate-50 text-slate-800">
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-teal-50/70 via-slate-50 to-slate-50 pt-12 pb-20 border-b border-slate-200">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            {/* Cột trái: Tiêu đề & Kêu gọi hành động */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-100/70 text-teal-800 text-sm font-bold border border-teal-200">
+                <ShieldCheck className="w-4 h-4 text-teal-700" />
+                100% Bảo mẫu & Gia sư xác thực CCCD & Bằng Sư Phạm
+              </div>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium md:flex">
-            <a href="#gioi-thieu" className="transition hover:text-emerald-700">
-              Giới thiệu
-            </a>
-            <a href="#ky-nang" className="transition hover:text-emerald-700">
-              Danh mục kỹ năng
-            </a>
-          </nav>
-
-          <a
-            href="#ky-nang"
-            className="rounded-full bg-[#244c3b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#193b2c]"
-          >
-            Khám phá dịch vụ
-          </a>
-        </div>
-      </header>
-
-      <section id="gioi-thieu" className="mx-auto max-w-7xl px-6 py-16 md:py-24">
-        <div className="grid items-center gap-12 md:grid-cols-[1.15fr_0.85fr]">
-          <div>
-            <span className="inline-flex rounded-full bg-[#e6efe8] px-4 py-2 text-sm font-medium text-[#315c44]">
-              Chăm sóc · Học tập · Phát triển
-            </span>
-
-            <h1 className="mt-7 max-w-2xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">
-              Để mỗi ngày của trẻ là một ngày{" "}
-              <span className="text-[#4c8060]">lớn khôn.</span>
-            </h1>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
+                Để mỗi ngày của trẻ là một ngày{" "}
+                <span className="text-teal-600 underline decoration-teal-300 decoration-wavy">
+                  lớn khôn an toàn.
+                </span>
+              </h1>
 
               <p className="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl">
                 Nền tảng kết nối Phụ huynh với Người giữ trẻ, Gia sư kỹ năng và Huấn luyện viên thể chất. Minh bạch lý lịch, bảo vệ quyền lợi bằng hợp đồng điện tử và nhật ký ca làm trực tiếp.
@@ -178,11 +153,10 @@ export default async function Home() {
                 </Link>
 
                 <Link
-                  href="/parent/children"
+                  href="/caregiver/requests"
                   className="h-14 px-8 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border-2 border-slate-300 font-bold text-base sm:text-lg transition flex items-center gap-2"
                 >
-                  <Baby className="w-5 h-5 text-teal-600" />
-                  Quản Lý Hồ Sơ Của Bé
+                  Kênh Người Giữ Trẻ →
                 </Link>
               </div>
 
@@ -259,140 +233,214 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* QUICK LAUNCH PHÂN HỆ PHỤ HUYNH */}
+      {/* QUICK LAUNCH TIỆN ÍCH DÀNH CHO CẢ 2 PHÂN HỆ */}
       <section className="py-16 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-12">
           <span className="text-xs font-extrabold uppercase tracking-widest text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
-            Phân hệ Phụ huynh
+            Hệ sinh thái tính năng
           </span>
           <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Các Chức Năng Dành Cho Gia Đình
+            Trải Nghiệm Toàn Diện Cho Gia Đình & Người Giữ Trẻ
           </h2>
           <p className="mt-3 text-base text-slate-600">
-            Dễ dàng tìm kiếm bảo mẫu, theo dõi bé và giám sát nhật ký an toàn.
+            Dễ dàng truy cập nhanh các màn hình chức năng đã được xây dựng theo chuẩn trải nghiệm người dùng cao cấp.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Link
-            href="/parent/search"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Search className="w-6 h-6" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* Cụm 1: Phân hệ Phụ huynh */}
+          <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-2xl">
+                👨‍👩‍👧
               </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Tìm kiếm & Bộ lọc nâng cao
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Lọc người giữ trẻ theo quận huyện, kỹ năng chuyên môn to bản, khoảng giá và huy hiệu KYC.
-              </p>
+              <div>
+                <h3 className="text-xl font-extrabold text-slate-900">
+                  Phân Hệ Phụ Huynh
+                </h3>
+                <p className="text-xs text-slate-500">
+                  An tâm giám sát, chọn bảo mẫu chuẩn và theo dõi bé
+                </p>
+              </div>
             </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Khám phá bộ lọc <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
 
-          <Link
-            href="/parent/children"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Baby className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Hồ sơ trẻ nhỏ
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Khai báo cảnh báo dị ứng to màu đỏ, bệnh nền, thuốc thang và thói quen dỗ bé khi khóc.
-              </p>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Quản lý hồ sơ <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Link
+                href="/parent/search"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <Search className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Tìm kiếm & Bộ lọc
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Lọc theo giá, kỹ năng, quận huyện
+                </span>
+              </Link>
 
-          <Link
-            href="/parent/booking"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <CalendarCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Đặt lịch dịch vụ (Booking)
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Tiến trình 3 bước rõ ràng, minh bạch chi phí và thanh toán đặt cọc 30% qua VietQR.
-              </p>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Xem tiến trình đặt lịch <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
+              <Link
+                href="/parent/children"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <Baby className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Hồ sơ trẻ nhỏ
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Cảnh báo dị ứng, thói quen dỗ bé
+                </span>
+              </Link>
 
-          <Link
-            href="/parent/daily-log"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Camera className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Nhật ký hoạt động của con
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Dòng thời gian dọc hiển thị ảnh ăn, ngủ, học tập của bé theo thời gian thực và nút gọi khẩn cấp.
-              </p>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Xem nhật ký trực tiếp <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
+              <Link
+                href="/parent/booking"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <CalendarCheck className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Đặt lịch & Cọc VietQR
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Quy trình 3 bước minh bạch chi phí
+                </span>
+              </Link>
 
-          <Link
-            href="/parent/chat"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <MessageSquare className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Khung trò chuyện (Chat)
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Trò chuyện trực tiếp với người giữ trẻ, gửi ảnh dặn dò thuốc men và gọi điện thoại nhanh.
-              </p>
-            </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Mở khung chat <ChevronRight className="w-4 h-4" />
-            </div>
-          </Link>
+              <Link
+                href="/parent/daily-log"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <Camera className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Nhật ký hoạt động
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Timeline ảnh ăn ngủ học tập theo giờ
+                </span>
+              </Link>
 
-          <Link
-            href="/parent/reviews"
-            className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-teal-400 hover:shadow-lg transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Star className="w-6 h-6" />
+              <Link
+                href="/parent/chat"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <MessageSquare className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Khung Chat Real-time
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Trao đổi tin nhắn, gửi ảnh dặn dò
+                </span>
+              </Link>
+
+              <Link
+                href="/parent/reviews"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
+              >
+                <Star className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Đánh giá & Phản hồi
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Chấm 3 tiêu chí sao to 32px
+                </span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Cụm 2: Phân hệ Người giữ trẻ */}
+          <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-2xl">
+                👩‍🏫
               </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                Đánh giá & Phản hồi
-              </h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                Chấm điểm chất lượng sau ca làm việc với 3 tiêu chí sao to 32px và nhận xét chi tiết.
-              </p>
+              <div>
+                <h3 className="text-xl font-extrabold text-slate-900">
+                  Phân Hệ Người Giữ Trẻ
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Chủ động lịch trình, nhận đơn và gia tăng thu nhập
+                </p>
+              </div>
             </div>
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center text-xs font-bold text-teal-600 gap-1">
-              Đánh giá dịch vụ <ChevronRight className="w-4 h-4" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Link
+                href="/caregiver/requests"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <ClipboardList className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Yêu cầu đặt lịch
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Chấp nhận hoặc từ chối kèm lý do
+                </span>
+              </Link>
+
+              <Link
+                href="/caregiver/calendar"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <Calendar className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Lịch thông minh (Calendar)
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Chạm chuyển đổi rảnh/bận trong tuần
+                </span>
+              </Link>
+
+              <Link
+                href="/caregiver/parent-child/1"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <Users className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Hồ sơ Phụ huynh & Bé
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Cảnh báo dị ứng to màu đỏ, bản đồ nhà
+                </span>
+              </Link>
+
+              <Link
+                href="/caregiver/daily-log"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <Camera className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Cập nhật nhật ký ca làm
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Chụp ảnh, gán nhãn hoạt động nhanh
+                </span>
+              </Link>
+
+              <Link
+                href="/caregiver/earnings"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <TrendingUp className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Quản lý thu nhập
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Biểu đồ tuần/tháng, sao kê rút tiền
+                </span>
+              </Link>
+
+              <Link
+                href="/caregiver/kyc"
+                className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
+              >
+                <ShieldCheck className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-sm text-slate-900 block">
+                  Đăng ký KYC & Bằng cấp
+                </span>
+                <span className="text-xs text-slate-500 mt-0.5 block">
+                  Tải CCCD 2 mặt, chứng chỉ sư phạm
+                </span>
+              </Link>
             </div>
-          </Link>
+          </div>
         </div>
       </section>
 

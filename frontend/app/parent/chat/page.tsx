@@ -33,7 +33,7 @@ interface Conversation {
 }
 
 export default function RealtimeChatPage() {
-  const [conversations, setConversations] = useState<Conversation[]>([
+  const [conversations] = useState<Conversation[]>([
     {
       id: 1,
       caregiverName: "Cô Thu Hà (Giáo viên mầm non)",
