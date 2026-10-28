@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const DAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
 const TIME_SLOTS = [
@@ -41,15 +41,19 @@ export default function CaregiverCalendarPage() {
   const [tooltip, setTooltip] = useState<{ row: number; col: number } | null>(null);
   // Track current week offset
   const [weekOffset] = useState(0);
-
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
+  }, []);
   const getWeekLabel = () => {
-    const now = new Date();
-    const start = new Date(now);
-    start.setDate(now.getDate() - now.getDay() + 1 + weekOffset * 7);
+    if (!today) return "...";
+    const start = new Date(today);
+    start.setDate(today.getDate() - today.getDay() + 1 + weekOffset * 7);
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     const fmt = (d: Date) =>
       d.toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" });
+
     return `${fmt(start)} – ${fmt(end)}`;
   };
 

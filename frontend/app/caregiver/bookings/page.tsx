@@ -160,11 +160,10 @@ export default function CaregiverBookingsPage() {
               {REJECT_REASONS.map((reason) => (
                 <label
                   key={reason}
-                  className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                    rejectReason === reason
+                  className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${rejectReason === reason
                       ? "border-rose-400 bg-rose-50"
                       : "border-slate-200 hover:border-slate-300"
-                  }`}
+                    }`}
                 >
                   <input
                     type="radio"
@@ -209,22 +208,20 @@ export default function CaregiverBookingsPage() {
           <button
             id="tab-pending"
             onClick={() => setActiveTab("pending")}
-            className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-              activeTab === "pending"
+            className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${activeTab === "pending"
                 ? "bg-teal-600 text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
-            }`}
+              }`}
           >
             Chờ xử lý ({bookings.filter((b) => b.status === "pending").length})
           </button>
           <button
             id="tab-all"
             onClick={() => setActiveTab("all")}
-            className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-              activeTab === "all"
+            className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${activeTab === "all"
                 ? "bg-teal-600 text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
-            }`}
+              }`}
           >
             Tất cả ({bookings.length})
           </button>
@@ -250,11 +247,10 @@ export default function CaregiverBookingsPage() {
             return (
               <div
                 key={booking.id}
-                className={`bg-white rounded-3xl border shadow-sm transition-all duration-200 overflow-hidden ${
-                  booking.status === "pending"
+                className={`bg-white rounded-3xl border shadow-sm transition-all duration-200 overflow-hidden ${booking.status === "pending"
                     ? "border-orange-200 shadow-orange-50"
                     : "border-slate-200"
-                }`}
+                  }`}
               >
                 {/* Card Header */}
                 <div
@@ -263,7 +259,7 @@ export default function CaregiverBookingsPage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white font-bold flex-shrink-0">
+                      <div className="w-12 h-12 rounded-2xl bg-linear-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white font-bold flex-shrink-0">
                         {booking.parentName.charAt(3)}
                       </div>
                       <div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface LogEntry {
   id: string;
@@ -63,23 +63,47 @@ export default function CaregiverDailyLogPage() {
   const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
   const [activeShift, setActiveShift] = useState(true);
-  const [now] = useState(() => new Date());
 
-  const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  // 1. Giữ lại biến now trong State để dòng 222 không bị lỗi thiếu biến
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    // Chỉ chạy ở phía Client sau khi render xong -> hết lỗi Next.js
+    setNow(new Date());
+
+    // Cập nhật lại mỗi phút để mốc giờ "Hiện tại" luôn chạy đúng theo đồng hồ máy
+    const interval = setInterval(() => {
+      setNow(new Date());
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // 2. Tạo chuỗi giờ hiện tại từ state `now`
+  const currentTime = now
+    ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+    : "--:--";
 
   const handleSendLog = async () => {
     if (!selectedTag || !description.trim()) return;
     setIsSending(true);
+
     // TODO: POST /api/daily-log với dữ liệu và ảnh
     await new Promise((r) => setTimeout(r, 900));
+
+    // Lấy chính xác thời điểm người dùng bấm nút gửi
+    const submitDate = new Date();
+    const sendTime = `${String(submitDate.getHours()).padStart(2, "0")}:${String(submitDate.getMinutes()).padStart(2, "0")}`;
+
     const newEntry: LogEntry = {
       id: `e${Date.now()}`,
-      time: currentTime,
+      time: sendTime,
       tag: selectedTag,
       tagIcon: QUICK_TAGS.find((t) => t.label === selectedTag)?.icon || "📝",
       description: description.trim(),
-      sentAt: currentTime,
+      sentAt: sendTime,
     };
+
     setEntries((prev) => [...prev, newEntry]);
     setDescription("");
     setSelectedTag("");
@@ -145,8 +169,8 @@ export default function CaregiverDailyLogPage() {
                     id={`tag-${tag.label}`}
                     onClick={() => setSelectedTag(tag.label === selectedTag ? "" : tag.label)}
                     className={`h-12 px-3 rounded-xl border-2 text-sm font-semibold flex items-center gap-2 transition-all ${selectedTag === tag.label
-                        ? "border-teal-500 bg-teal-50 text-teal-700"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50"
+                      ? "border-teal-500 bg-teal-50 text-teal-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50"
                       }`}
                   >
                     <span>{tag.icon}</span>
@@ -215,7 +239,7 @@ export default function CaregiverDailyLogPage() {
         <div className="lg:col-span-3">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
             <h2 className="text-lg font-bold text-slate-900 mb-6">
-              Nhật ký hôm nay — {now.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" })}
+              Nhật ký hôm nay — {now?.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" })}
             </h2>
 
             {entries.length === 0 ? (
