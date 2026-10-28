@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
 
 const navItems = [
   {
@@ -63,7 +65,48 @@ const navItems = [
 
 export default function CaregiverNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const supabase = createClient();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUser(user);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await supabase.auth.signOut();
+    setUserMenuOpen(false);
+    router.push("/auth/login");
+    router.refresh();
+  };
+
+  const initials = (() => {
+    const name: string =
+      user?.user_metadata?.ho_ten ?? user?.email ?? "??";
+    const parts = name.trim().split(" ");
+    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  })();
+
+  const displayName: string =
+    user?.user_metadata?.ho_ten ?? user?.email ?? "Người dùng";
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
@@ -105,27 +148,107 @@ export default function CaregiverNav() {
 
           {/* Right side */}
           <div className="flex items-center gap-3">
-            {/* Notification Bell */}
-            <button
-              id="notification-bell"
-              className="relative w-12 h-12 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all"
-              aria-label="Thông báo"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <span className="absolute top-2 right-2 w-2 h-2 bg-orange-500 rounded-full"></span>
-            </button>
+            {loading ? (
+              <div className="w-24 h-9 bg-slate-100 rounded-xl animate-pulse" />
+            ) : user ? (
+              <>
+                {/* Notification Bell */}
+                <button
+                  className="relative w-11 h-11 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all"
+                  aria-label="Thông báo"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-orange-500 rounded-full" />
+                </button>
 
-            {/* Avatar */}
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white font-bold text-sm cursor-pointer">
-              TH
-            </div>
+                {/* User Menu Dropdown */}
+                <div className="relative">
+                  <button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="flex items-center gap-2 pl-1 pr-3 py-1.5 rounded-xl hover:bg-slate-50 border border-slate-200 transition-all"
+                    aria-label="Menu tài khoản"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
+                      {initials}
+                    </div>
+                    <span className="hidden sm:block text-sm font-semibold text-slate-700 max-w-[120px] truncate">
+                      {displayName}
+                    </span>
+                    <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {userMenuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
+                      <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
+                        <div className="px-4 py-3 border-b border-slate-100">
+                          <p className="text-sm font-bold text-slate-900 truncate">{displayName}</p>
+                          <p className="text-xs text-slate-500 truncate mt-0.5">{user.email}</p>
+                          <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-xs font-semibold border border-teal-200">
+                            Người giữ trẻ
+                          </span>
+                        </div>
+                        <Link
+                          href="/caregiver/profile"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                        >
+                          <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                          </svg>
+                          Hồ sơ của tôi
+                        </Link>
+                        <Link
+                          href="/caregiver/kyc"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                        >
+                          <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          Xác thực hồ sơ (KYC)
+                        </Link>
+                        <div className="border-t border-slate-100 mt-1 pt-1">
+                          <button
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                            {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/auth/login"
+                  className="px-4 py-2 rounded-xl text-sm font-bold text-teal-600 hover:bg-teal-50 transition-colors"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  href="/auth/register"
+                  className="px-4 py-2 rounded-xl text-sm font-bold bg-teal-600 text-white hover:bg-teal-700 transition-colors shadow-sm"
+                >
+                  Đăng ký
+                </Link>
+              </div>
+            )}
 
             {/* Mobile menu toggle */}
             <button
-              id="mobile-menu-btn"
-              className="lg:hidden w-12 h-12 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-50 transition-all"
+              className="lg:hidden w-11 h-11 flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-50 transition-all"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label="Menu"
             >
@@ -151,9 +274,7 @@ export default function CaregiverNav() {
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl mb-1 text-base font-medium transition-all ${
-                    isActive
-                      ? "bg-teal-50 text-teal-700"
-                      : "text-slate-600 hover:bg-slate-50"
+                    isActive ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   {item.icon}
@@ -161,6 +282,37 @@ export default function CaregiverNav() {
                 </Link>
               );
             })}
+            <div className="border-t border-slate-100 mt-2 pt-2">
+              {user ? (
+                <button
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                  {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
+                </button>
+              ) : (
+                <div className="flex gap-2 p-2">
+                  <Link
+                    href="/auth/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 py-2.5 text-center rounded-xl text-sm font-bold border border-slate-200 text-teal-700 hover:bg-teal-50"
+                  >
+                    Đăng nhập
+                  </Link>
+                  <Link
+                    href="/auth/register"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 py-2.5 text-center rounded-xl text-sm font-bold bg-teal-600 text-white hover:bg-teal-700"
+                  >
+                    Đăng ký
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
