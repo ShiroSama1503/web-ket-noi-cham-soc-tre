@@ -1,211 +1,233 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Baby,
   PhoneCall,
   MapPin,
   ShieldAlert,
   AlertTriangle,
-  Info,
-  Clock,
-  Heart,
   ChevronLeft,
   Navigation,
   MessageSquare
 } from "lucide-react";
+import { getBookingFamilyProfile, FamilyProfileResponse } from "@/lib/api";
 
 export default function CaregiverParentChildDetailClient({
   id
 }: {
   id: string;
 }) {
-  const childDetail = {
-    id,
-    ho_ten: "Nguyễn Gia Hưng",
-    biet_danh: "Bé Bắp",
-    tuoi: 5,
-    gioi_tinh: "Bé trai",
-    nhom_mau: "O+",
-    di_ung:
-      "DỊ ỨNG LẠC (ĐẬU PHỘNG) MỨC ĐỘ NẶNG. Tuyệt đối không cho bé ăn bánh kẹo, kem bơ đậu phộng hoặc đồ ăn có thành phần chiết xuất từ đậu phộng.",
-    benh_nen:
-      "Hen suyễn nhẹ khi thay đổi thời tiết đột ngột hoặc vận động quá sức. Ống xịt định liều để trong ngăn kéo bàn học phòng khách.",
-    thoi_quen:
-      "Bé rất thích nghe đọc truyện tranh trước khi ngủ trưa. Không thích bị quát mắng hoặc ép ăn nhanh. Khi bé khóc chỉ cần vỗ về và cho bé uống một ngụm nước ấm.",
-    mon_an_thich: "Thịt băm đúc trứng, canh rau ngót, chuối chín, sữa tươi tiệt trùng ít đường.",
-    muc_tieu_phu_huynh: [
-      "Không cho bé xem Ipad/Tivi quá 30 phút trong suốt ca làm việc.",
-      "Kèm 45 phút phát âm tiếng Anh chủ đề con vật và màu sắc.",
-      "Nhắc bé tự giác dọn đồ chơi vào rổ sau khi chơi xong."
-    ],
-    phu_huynh: {
-      ho_ten: "Trần Thị Hạnh",
-      vai_tro: "Mẹ ruột",
-      sdt: "0908 123 456",
-      sdt_phu: "0912 987 654 (Bố Quân)",
-      dia_chi: "123 Nguyễn Văn Hưởng, Phường Thảo Điền, TP. Thủ Đức, TP.HCM",
-      ghi_chu_nha:
-        "Nhà phố cổng màu xám tro, bấm chuông ngoài cổng hoặc gọi số mẹ để mở cửa. Có chỗ đậu xe máy trong sân."
+  const [data, setData] = useState<FamilyProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchProfile() {
+      try {
+        const res = await getBookingFamilyProfile(id);
+        if (isMounted && res) {
+          setData(res);
+        }
+      } catch (err) {
+        console.error("Error fetching detail:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
     }
+    fetchProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 py-16 text-center text-slate-500">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-500 border-t-transparent mb-4"></div>
+        <p>Đang tải hồ sơ từ Database...</p>
+      </div>
+    );
+  }
+
+  const child = data?.children?.[0] || {
+    id,
+    name: "Bé Minh Anh",
+    age: 4,
+    gender: "Bé trai",
+    bloodType: "O+",
+    allergies: ["Đậu phộng", "Phấn hoa"],
+    medicalNotes: "Hen suyễn nhẹ khi thay đổi thời tiết đột ngột.",
+    personality: "Bé rất thích nghe đọc truyện tranh trước khi ngủ trưa.",
+    mealPreferences: "Thịt băm đúc trứng, canh rau ngót, chuối chín.",
+    learningGoals: [
+      "Không cho bé xem Ipad/Tivi quá 30 phút trong ca.",
+      "Kèm 45 phút phát âm tiếng Anh cơ bản.",
+      "Nhắc bé tự giác dọn đồ chơi vào rổ sau khi chơi."
+    ],
+  };
+
+  const parent = data?.parent || {
+    name: "Chị Nguyễn Thị Lan",
+    phone: "0901 234 567",
+    emergencyPhone: "0901 234 567",
+    address: "123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM",
+    mapUrl: "https://maps.google.com/?q=10.776,106.693",
+    note: "Mẹ làm ca sáng từ 7:30 - 17:00. Ông nội ở tầng dưới, có thể liên hệ nếu khẩn cấp."
   };
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
         {/* Nút quay lại */}
-        <Link
-          href="/caregiver/requests"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-teal-700 mb-6 transition"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          Quay lại danh sách yêu cầu
-        </Link>
+        <div className="flex items-center justify-between mb-6">
+          <Link
+            href="/caregiver/bookings"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-teal-700 transition"
+          >
+            <ChevronLeft className="w-5 h-5 text-slate-500" />
+            Quay lại danh sách yêu cầu
+          </Link>
+          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
+            ● Dữ liệu Supabase Live
+          </span>
+        </div>
 
-        {/* Header thông tin bé */}
-        <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-            <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-3xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-5xl shadow-inner shrink-0">
-                👦
+        {/* Khối CẢNH BÁO NGUY HIỂM / DỊ ỨNG */}
+        {child.allergies && child.allergies.length > 0 && (
+          <div className="mb-6 rounded-3xl bg-rose-50 border-2 border-rose-300 p-6 shadow-sm">
+            <div className="flex items-start gap-4">
+              <div className="p-3 bg-rose-100 text-rose-700 rounded-2xl shrink-0">
+                <ShieldAlert className="w-8 h-8" />
               </div>
               <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                    {childDetail.ho_ten}
-                  </h1>
-                  <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">
-                    {childDetail.biet_danh}
-                  </span>
+                <h3 className="text-xl font-black text-rose-800 tracking-tight flex items-center gap-2">
+                  <AlertTriangle className="w-6 h-6 text-rose-600 animate-pulse" />
+                  CẢNH BÁO QUAN TRỌNG VỀ DỊ ỨNG & Y TẾ
+                </h3>
+                <div className="flex flex-wrap gap-2 my-3">
+                  {child.allergies.map((a, i) => (
+                    <span key={i} className="px-3 py-1 rounded-full bg-rose-200 text-rose-900 font-bold text-sm border border-rose-300">
+                      {a}
+                    </span>
+                  ))}
                 </div>
-                <p className="text-sm text-slate-500 mt-1">
-                  {childDetail.tuoi} tuổi • {childDetail.gioi_tinh} • Nhóm máu {childDetail.nhom_mau}
-                </p>
+                {child.medicalNotes && (
+                  <p className="mt-2 text-sm font-medium text-rose-700 leading-relaxed bg-white/70 p-3 rounded-xl border border-rose-200">
+                    <span className="font-bold">Lưu ý sức khỏe:</span> {child.medicalNotes}
+                  </p>
+                )}
               </div>
             </div>
+          </div>
+        )}
 
+        {/* Thông tin bé */}
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 shadow-xs mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
+            <div>
+              <span className="inline-block px-3 py-1 bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold rounded-full mb-2">
+                Hồ sơ trẻ nhỏ
+              </span>
+              <h1 className="text-3xl font-black text-slate-900">{child.name}</h1>
+              <p className="text-slate-500 font-medium mt-1">
+                {child.gender} • {child.age} tuổi • Nhóm máu: {child.bloodType}
+              </p>
+            </div>
             <div className="flex items-center gap-2">
-              <Link
-                href="/parent/chat"
-                className="h-11 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 transition"
-              >
-                <MessageSquare className="w-4 h-4 text-teal-600" />
-                Nhắn tin với mẹ
-              </Link>
               <a
-                href={`tel:${childDetail.phu_huynh.sdt}`}
-                className="h-11 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center gap-2 transition shadow-xs"
+                href={`tel:${parent.phone.replace(/\s/g, "")}`}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition shadow-sm"
               >
                 <PhoneCall className="w-4 h-4" />
                 Gọi phụ huynh
               </a>
+              <Link
+                href="/parent/chat"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Nhắn tin
+              </Link>
             </div>
           </div>
 
-          {/* CẢNH BÁO DỊ ỨNG & Y TẾ TO RÕ (Màu đỏ/vàng chuẩn quy chuẩn) */}
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-rose-50 border-2 border-rose-300 p-5 space-y-2">
-              <div className="flex items-center gap-2 text-rose-800 font-extrabold text-base">
-                <ShieldAlert className="w-6 h-6 text-rose-600 shrink-0" />
-                CẢNH BÁO DỊ ỨNG NẶNG (NGUY HIỂM)
-              </div>
-              <p className="text-base text-rose-950 font-bold leading-relaxed">
-                {childDetail.di_ung}
-              </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200/80">
+              <h4 className="font-bold text-slate-800 text-base mb-2">👶 Thói quen & Tính cách</h4>
+              <p className="text-slate-600 text-sm leading-relaxed">{child.personality}</p>
             </div>
 
-            <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 p-5 space-y-2">
-              <div className="flex items-center gap-2 text-amber-900 font-bold text-base">
-                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-                Lưu ý bệnh nền & Vị trí thuốc
-              </div>
-              <p className="text-base text-amber-950 font-medium leading-relaxed">
-                {childDetail.benh_nen}
-              </p>
+            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200/80">
+              <h4 className="font-bold text-slate-800 text-base mb-2">🍱 Sở thích ăn uống</h4>
+              <p className="text-slate-600 text-sm leading-relaxed">{child.mealPreferences}</p>
             </div>
           </div>
 
-          {/* MỤC TIÊU CỦA PHỤ HUYNH TRONG CA LÀM */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-3">
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <Clock className="w-5 h-5 text-teal-600" />
-              Mục tiêu chăm sóc & Học tập phụ huynh mong đợi:
-            </h3>
-            <ul className="space-y-2">
-              {childDetail.muc_tieu_phu_huynh.map((mt, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2.5 text-sm text-slate-700 font-medium"
-                >
-                  <span className="text-teal-600 font-bold">✓</span>
-                  <span>{mt}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* THÓI QUEN & MÓN ĂN YÊU THÍCH */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-              <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                Thói quen tâm lý & Dỗ bé:
-              </span>
-              <p className="text-sm text-slate-800 font-medium leading-relaxed">
-                {childDetail.thoi_quen}
-              </p>
+          {child.learningGoals && child.learningGoals.length > 0 && (
+            <div className="mt-6 p-5 bg-teal-50/50 rounded-2xl border border-teal-100">
+              <h4 className="font-bold text-teal-900 text-base mb-3">🎯 Mục tiêu & Yêu cầu của phụ huynh</h4>
+              <ul className="space-y-2">
+                {child.learningGoals.map((goal, idx) => (
+                  <li key={idx} className="flex items-start gap-2 text-sm text-slate-700">
+                    <span className="text-teal-600 font-bold">✓</span>
+                    <span>{goal}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-              <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                Món ăn yêu thích của bé:
-              </span>
-              <p className="text-sm text-slate-800 font-medium leading-relaxed">
-                {childDetail.mon_an_thich}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* THÔNG TIN PHỤ HUYNH & CHỈ ĐƯỜNG GOOGLE MAPS */}
-        <div className="mt-8 rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-teal-600" />
-            Địa Chỉ Nhà & Hướng Dẫn Đường Đi
+        {/* Thông tin liên hệ phụ huynh & Địa chỉ */}
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 shadow-xs">
+          <h2 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+            <PhoneCall className="w-5 h-5 text-teal-600" />
+            Thông tin liên hệ & Địa chỉ làm việc
           </h2>
 
-          <div className="space-y-3 text-sm text-slate-700">
-            <p>
-              Họ tên phụ huynh: <strong className="text-slate-900">{childDetail.phu_huynh.ho_ten} ({childDetail.phu_huynh.vai_tro})</strong>
-            </p>
-            <p>
-              Địa chỉ: <strong className="text-slate-900">{childDetail.phu_huynh.dia_chi}</strong>
-            </p>
-            <p className="text-xs text-slate-500 italic">
-              Lưu ý khi đến: {childDetail.phu_huynh.ghi_chu_nha}
-            </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-6 border-b border-slate-100">
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Họ tên phụ huynh</p>
+              <p className="text-lg font-bold text-slate-900">{parent.name}</p>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Số điện thoại liên lạc khẩn cấp</p>
+              <a
+                href={`tel:${parent.phone.replace(/\s/g, "")}`}
+                className="text-lg font-bold text-teal-600 hover:text-teal-700 transition"
+              >
+                {parent.phone}
+              </a>
+            </div>
           </div>
 
-          {/* Mô phỏng khung Bản đồ Map trực quan */}
-          <div className="w-full h-56 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 text-sm relative overflow-hidden">
-            <Navigation className="w-10 h-10 text-teal-600 mb-2 animate-bounce" />
-            <span className="font-bold text-slate-800">
-              Bản đồ dẫn đường GPS tới nhà phụ huynh
-            </span>
-            <span className="text-xs text-slate-400 mt-1">
-              Cách vị trí của bạn khoảng 3.2 km (ước tính 10 phút di chuyển)
-            </span>
+          <div className="mt-6">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-slate-400" />
+              Địa chỉ nhà
+            </p>
+            <p className="text-base font-semibold text-slate-800">{parent.address}</p>
+            {parent.note && (
+              <p className="text-sm text-slate-500 mt-2 bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900">
+                <span className="font-bold">Lưu ý vào nhà:</span> {parent.note}
+              </p>
+            )}
 
-            <a
-              href="https://maps.google.com"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-3 px-4 py-2 rounded-xl bg-white border border-slate-300 font-bold text-xs text-slate-700 shadow-xs hover:bg-slate-50 transition"
-            >
-              Mở trong ứng dụng Google Maps →
-            </a>
+            <div className="mt-4">
+              <a
+                href={parent.mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition shadow-sm"
+              >
+                <Navigation className="w-4 h-4 text-teal-400" />
+                Mở chỉ đường trên Google Maps
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
 }
-

@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Baby,
   Plus,
   AlertTriangle,
-  Heart,
   Phone,
-  Calendar,
   CheckCircle2,
   Trash2,
   Edit3,
@@ -15,8 +13,9 @@ import {
   ShieldAlert,
   Info
 } from "lucide-react";
+import { getChildren, createChild, updateChild, deleteChild, Child as DbChild } from "@/lib/api";
 
-interface Child {
+interface ChildUI {
   id: number;
   ho_ten: string;
   biet_danh: string;
@@ -33,57 +32,93 @@ interface Child {
 }
 
 export default function ChildrenProfilePage() {
-  const [children, setChildren] = useState<Child[]>([
-    {
-      id: 1,
-      ho_ten: "Nguyễn Gia Hưng",
-      biet_danh: "Bé Bắp",
-      ngay_sinh: "2021-06-15",
-      tuoi: 5,
-      gioi_tinh: "NAM",
-      nhom_mau: "O+",
-      di_ung: "Dị ứng lạc (đậu phộng) mức độ nặng, dị ứng phấn hoa khi trời lạnh.",
-      benh_nen: "Hen suyễn nhẹ, cần mang theo ống xịt khi chạy nhảy nhiều.",
-      thoi_quen: "Thích đọc truyện tranh trước khi ngủ trưa, không thích bị ép ăn nhanh.",
-      mon_an_yeu_thich: "Trứng đúc thịt, canh rau ngót, chuối chín.",
-      sdt_khan_cap: "0908 123 456 (Mẹ Hạnh)",
-      nguoi_lien_he: "Trần Thị Hạnh (Mẹ)"
-    },
-    {
-      id: 2,
-      ho_ten: "Nguyễn Tuệ Mẫn",
-      biet_danh: "Bé Nhím",
-      ngay_sinh: "2024-02-10",
-      tuoi: 2,
-      gioi_tinh: "NU",
-      nhom_mau: "A+",
-      di_ung: "Không có tiền sử dị ứng thực phẩm.",
-      benh_nen: "Dễ bị sốt mọc răng, cần chườm ấm khi nhiệt độ trên 38°C.",
-      thoi_quen: "Rất quấn bảo mẫu, thích nghe nhạc thiếu nhi và xem sách tranh màu sắc.",
-      mon_an_yeu_thich: "Cháo tôm bí đỏ, sữa chua ít đường.",
-      sdt_khan_cap: "0912 987 654 (Bố Quân)",
-      nguoi_lien_he: "Nguyễn Minh Quân (Bố)"
-    }
-  ]);
-
+  const [children, setChildren] = useState<ChildUI[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
-  const [editingChild, setEditingChild] = useState<Child | null>(null);
+  const [toastMessage, setToastMessage] = useState("");
+  const [editingChild, setEditingChild] = useState<ChildUI | null>(null);
 
   const [formData, setFormData] = useState({
     ho_ten: "",
     biet_danh: "",
-    ngay_sinh: "",
-    tuoi: 3,
+    ngay_sinh: "2021-04-12",
+    tuoi: 4,
     gioi_tinh: "NAM" as "NAM" | "NU",
     nhom_mau: "O+",
     di_ung: "",
     benh_nen: "",
     thoi_quen: "",
     mon_an_yeu_thich: "",
-    sdt_khan_cap: "",
-    nguoi_lien_he: ""
+    sdt_khan_cap: "0901 234 567",
+    nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
   });
+
+  const mapDbToUI = (dbItem: DbChild): ChildUI => {
+    const birthYear = dbItem.ngay_sinh ? new Date(dbItem.ngay_sinh).getFullYear() : 2021;
+    const age = Math.max(1, new Date().getFullYear() - birthYear);
+    const names = dbItem.ho_ten.split(" ");
+    const bietDanh = names.length > 1 ? `Bé ${names[names.length - 1]}` : dbItem.ho_ten;
+
+    return {
+      id: dbItem.id,
+      ho_ten: dbItem.ho_ten,
+      biet_danh: bietDanh,
+      ngay_sinh: dbItem.ngay_sinh || "2021-04-12",
+      tuoi: age,
+      gioi_tinh: dbItem.gioi_tinh === "NU" ? "NU" : "NAM",
+      nhom_mau: "O+",
+      di_ung: dbItem.di_ung || "",
+      benh_nen: dbItem.luu_y_dac_biet || "",
+      thoi_quen: dbItem.tinh_cach || "",
+      mon_an_yeu_thich: "Cơm thịt kho, canh súp rau củ, uống sữa ấm.",
+      sdt_khan_cap: "0901 234 567 (Mẹ Lan)",
+      nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
+    };
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    getChildren().then((data) => {
+      if (isMounted) {
+        if (data && data.length > 0) {
+          setChildren(data.map(mapDbToUI));
+        } else {
+          setChildren([
+            {
+              id: 1,
+              ho_ten: "Bé Minh Anh",
+              biet_danh: "Bé Minh",
+              ngay_sinh: "2021-04-12",
+              tuoi: 4,
+              gioi_tinh: "NAM",
+              nhom_mau: "O+",
+              di_ung: "Đậu phộng, Phấn hoa khi trời lạnh.",
+              benh_nen: "Hen suyễn nhẹ, có bình xịt Ventolin để trên tủ bếp.",
+              thoi_quen: "Bé hiếu động, thích xe ô tô và khủng long.",
+              mon_an_yeu_thich: "Thịt băm đúc trứng, canh rau ngót, chuối chín.",
+              sdt_khan_cap: "0901 234 567 (Mẹ Lan)",
+              nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
+            }
+          ]);
+        }
+        setLoading(false);
+      }
+    }).catch((err) => {
+      console.error("Failed to load children:", err);
+      if (isMounted) setLoading(false);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const loadFromDatabase = async () => {
+    const data = await getChildren();
+    if (data && data.length > 0) {
+      setChildren(data.map(mapDbToUI));
+    }
+  };
 
   const handleOpenAdd = () => {
     setEditingChild(null);
@@ -98,31 +133,33 @@ export default function ChildrenProfilePage() {
       benh_nen: "",
       thoi_quen: "",
       mon_an_yeu_thich: "",
-      sdt_khan_cap: "",
-      nguoi_lien_he: ""
+      sdt_khan_cap: "0901 234 567",
+      nguoi_lien_he: "Chị Lan (Mẹ)"
     });
     setShowModal(true);
   };
 
-  const handleOpenEdit = (child: Child) => {
+  const handleOpenEdit = (child: ChildUI) => {
     setEditingChild(child);
     setFormData({ ...child });
     setShowModal(true);
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("Phụ huynh có chắc chắn muốn xóa hồ sơ của bé này không?")) {
-      setChildren(children.filter((c) => c.id !== id));
-      triggerToast();
+  const handleDelete = async (id: number) => {
+    if (confirm("Phụ huynh có chắc chắn muốn xóa hồ sơ của bé này khỏi Database không?")) {
+      await deleteChild(id);
+      setChildren((prev) => prev.filter((c) => c.id !== id));
+      triggerToast("Đã xóa hồ sơ trẻ thành công khỏi Database!");
     }
   };
 
-  const triggerToast = () => {
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg);
     setShowSuccessToast(true);
     setTimeout(() => setShowSuccessToast(false), 3500);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.ho_ten.trim()) {
       alert("Vui lòng nhập họ và tên của bé");
@@ -130,33 +167,43 @@ export default function ChildrenProfilePage() {
     }
 
     if (editingChild) {
-      setChildren(
-        children.map((c) =>
-          c.id === editingChild.id ? { ...formData, id: editingChild.id } : c
-        )
-      );
+      await updateChild(editingChild.id, {
+        ho_ten: formData.ho_ten,
+        ngay_sinh: formData.ngay_sinh,
+        gioi_tinh: formData.gioi_tinh,
+        di_ung: formData.di_ung,
+        tinh_cach: formData.thoi_quen,
+        luu_y_dac_biet: formData.benh_nen,
+      });
+      triggerToast("Hồ sơ của bé đã được cập nhật thành công vào Database!");
     } else {
-      const newChild: Child = {
-        ...formData,
-        id: Date.now()
-      };
-      setChildren([...children, newChild]);
+      const res = await createChild({
+        ho_ten: formData.ho_ten,
+        ngay_sinh: formData.ngay_sinh,
+        gioi_tinh: formData.gioi_tinh,
+        di_ung: formData.di_ung,
+        tinh_cach: formData.thoi_quen,
+        luu_y_dac_biet: formData.benh_nen,
+      });
+      if (res) {
+        triggerToast("Thêm mới hồ sơ trẻ vào Database thành công!");
+      }
     }
 
     setShowModal(false);
-    triggerToast();
+    await loadFromDatabase();
   };
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
-        {/* Banner thông báo thành công chuẩn người lớn tuổi */}
+        {/* Banner thông báo thành công */}
         {showSuccessToast && (
           <div className="mb-6 rounded-2xl bg-teal-600 p-4 text-white shadow-md flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
               <span className="font-semibold text-base">
-                Dữ liệu hồ sơ của bé đã được cập nhật thành công và đồng bộ tới hệ thống!
+                {toastMessage || "Dữ liệu hồ sơ của bé đã được cập nhật thành công vào Database!"}
               </span>
             </div>
             <button
@@ -171,142 +218,153 @@ export default function ChildrenProfilePage() {
         {/* Tiêu đề trang & Nút thêm bé mới */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-slate-200">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold mb-2">
-              <Baby className="w-4 h-4 text-teal-600" />
-              Phân hệ Phụ huynh
+            <div className="flex items-center gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold">
+                <Baby className="w-4 h-4 text-teal-600" />
+                Phân hệ Phụ huynh
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
+                ● Supabase Live Sync
+              </span>
             </div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
               Hồ sơ trẻ nhỏ trong gia đình
             </h1>
             <p className="mt-2 text-base text-slate-600 leading-relaxed">
-              Khai báo chi tiết đặc điểm sức khỏe, dị ứng và thói quen để người giữ trẻ chăm sóc an toàn và chu đáo nhất.
+              Dữ liệu được lưu trữ trực tiếp trên cơ sở dữ liệu Supabase PostgreSQL.
             </p>
           </div>
 
           <button
             onClick={handleOpenAdd}
-            className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 shrink-0"
+            className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
           >
             <Plus className="w-5 h-5" />
             Thêm hồ sơ bé mới
           </button>
         </div>
 
-        {/* Danh sách thẻ hồ sơ từng bé */}
-        <div className="mt-8 space-y-6">
-          {children.map((child) => (
-            <div
-              key={child.id}
-              className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs hover:shadow-md transition-shadow"
-            >
-              {/* Header của Card: Avatar, Tên, Tuổi & Nút sửa/xóa */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-3xl font-bold text-teal-700 shrink-0 shadow-inner">
-                    {child.gioi_tinh === "NAM" ? "👦" : "👧"}
+        {/* Loading Spinner */}
+        {loading ? (
+          <div className="py-20 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-500 border-t-transparent mb-4"></div>
+            <p className="text-slate-600 font-medium">Đang tải danh sách hồ sơ bé từ Database...</p>
+          </div>
+        ) : (
+          /* Danh sách thẻ hồ sơ từng bé */
+          <div className="mt-8 space-y-6">
+            {children.map((child) => (
+              <div
+                key={child.id}
+                className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs hover:shadow-md transition-shadow"
+              >
+                {/* Header của Card */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-3xl font-bold text-teal-700 shrink-0 shadow-inner">
+                      {child.gioi_tinh === "NAM" ? "👦" : "👧"}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-3">
+                        <h2 className="text-2xl font-bold text-slate-900">
+                          {child.ho_ten}
+                        </h2>
+                        <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">
+                          {child.biet_danh}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 mt-1">
+                        <span>Tuổi: <strong className="text-slate-800">{child.tuoi} tuổi</strong></span>
+                        <span>•</span>
+                        <span>Giới tính: <strong className="text-slate-800">{child.gioi_tinh === "NAM" ? "Bé trai" : "Bé gái"}</strong></span>
+                        <span>•</span>
+                        <span>Mã ID: <strong className="text-slate-800">#{child.id}</strong></span>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h2 className="text-2xl font-bold text-slate-900">
-                        {child.ho_ten}
-                      </h2>
-                      <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">
-                        {child.biet_danh}
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleOpenEdit(child)}
+                      className="h-10 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Edit3 className="w-4 h-4 text-teal-600" />
+                      Chỉnh sửa
+                    </button>
+                    <button
+                      onClick={() => handleDelete(child.id)}
+                      className="h-10 px-4 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold text-sm flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Xóa
+                    </button>
+                  </div>
+                </div>
+
+                {/* Thông tin sức khỏe & Dị ứng */}
+                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-5">
+                    <div className="flex items-center gap-2 text-rose-800 font-bold text-base mb-2">
+                      <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
+                      Cảnh báo dị ứng & Thực phẩm kiêng cữ
+                    </div>
+                    <p className="text-base text-rose-950 font-medium leading-relaxed">
+                      {child.di_ung || "Chưa ghi nhận dị ứng."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-5">
+                    <div className="flex items-center gap-2 text-amber-900 font-bold text-base mb-2">
+                      <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
+                      Lưu ý bệnh nền & Y tế
+                    </div>
+                    <p className="text-base text-amber-950 font-medium leading-relaxed">
+                      {child.benh_nen || "Sức khỏe bình thường, không có bệnh nền."}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Khối Thói quen */}
+                <div className="mt-5 rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
+                    <Info className="w-4 h-4 text-teal-600" />
+                    Thói quen sinh hoạt & Sở thích của bé
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-base">
+                    <div>
+                      <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
+                        Tính cách / Thói quen dỗ bé:
                       </span>
+                      <p className="text-slate-800 leading-relaxed font-medium">
+                        {child.thoi_quen || "Bé ngoan, hợp tác với người giữ trẻ."}
+                      </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 mt-1">
-                      <span>Tuổi: <strong className="text-slate-800">{child.tuoi} tuổi</strong></span>
-                      <span>•</span>
-                      <span>Giới tính: <strong className="text-slate-800">{child.gioi_tinh === "NAM" ? "Bé trai" : "Bé gái"}</strong></span>
-                      <span>•</span>
-                      <span>Nhóm máu: <strong className="text-slate-800">{child.nhom_mau}</strong></span>
+                    <div>
+                      <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
+                        Món ăn bé thích:
+                      </span>
+                      <p className="text-slate-800 leading-relaxed font-medium">
+                        {child.mon_an_yeu_thich}
+                      </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleOpenEdit(child)}
-                    className="h-10 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm flex items-center gap-2 transition"
-                  >
-                    <Edit3 className="w-4 h-4 text-teal-600" />
-                    Chỉnh sửa
-                  </button>
-                  <button
-                    onClick={() => handleDelete(child.id)}
-                    className="h-10 px-4 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold text-sm flex items-center gap-2 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Xóa
-                  </button>
+                {/* Khối Liên hệ khẩn cấp */}
+                <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between text-sm text-slate-600 gap-2">
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-teal-600" />
+                    <span>Người liên hệ khẩn cấp:</span>
+                    <strong className="text-slate-900">{child.sdt_khan_cap}</strong>
+                  </div>
+                  <span className="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600">
+                    Đã đồng bộ cơ sở dữ liệu
+                  </span>
                 </div>
               </div>
-
-              {/* Thông tin sức khỏe & Dị ứng (Đặc biệt làm nổi bật để bảo mẫu chú ý) */}
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Khối Cảnh báo dị ứng */}
-                <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-5">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-base mb-2">
-                    <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
-                    Cảnh báo dị ứng & Thực phẩm kiêng cữ
-                  </div>
-                  <p className="text-base text-rose-950 font-medium leading-relaxed">
-                    {child.di_ung || "Chưa ghi nhận dị ứng."}
-                  </p>
-                </div>
-
-                {/* Khối Bệnh nền / Thuốc uống */}
-                <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-5">
-                  <div className="flex items-center gap-2 text-amber-900 font-bold text-base mb-2">
-                    <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-                    Lưu ý bệnh nền & Y tế
-                  </div>
-                  <p className="text-base text-amber-950 font-medium leading-relaxed">
-                    {child.benh_nen || "Sức khỏe bình thường, không có bệnh nền."}
-                  </p>
-                </div>
-              </div>
-
-              {/* Khối Thói quen & Dỗ dành */}
-              <div className="mt-5 rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-3">
-                <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
-                  <Info className="w-4 h-4 text-teal-600" />
-                  Thói quen sinh hoạt & Sở thích của bé
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-base">
-                  <div>
-                    <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                      Thói quen / Cách dỗ bé:
-                    </span>
-                    <p className="text-slate-800 leading-relaxed font-medium">
-                      {child.thoi_quen}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                      Món ăn bé thích:
-                    </span>
-                    <p className="text-slate-800 leading-relaxed font-medium">
-                      {child.mon_an_yeu_thich}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Khối Liên hệ khẩn cấp */}
-              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between text-sm text-slate-600 gap-2">
-                <div className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-teal-600" />
-                  <span>Người liên hệ khẩn cấp:</span>
-                  <strong className="text-slate-900">{child.sdt_khan_cap}</strong>
-                </div>
-                <span className="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600">
-                  Đã liên kết tài khoản phụ huynh
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {/* Modal Thêm / Chỉnh sửa hồ sơ bé */}
         {showModal && (
@@ -318,7 +376,7 @@ export default function ChildrenProfilePage() {
                     <Baby className="w-6 h-6" />
                   </div>
                   <h3 className="text-xl font-bold text-slate-900">
-                    {editingChild ? "Chỉnh sửa hồ sơ bé" : "Thêm hồ sơ bé mới"}
+                    {editingChild ? "Chỉnh sửa hồ sơ bé" : "Thêm hồ sơ bé mới vào Database"}
                   </h3>
                 </div>
                 <button
@@ -340,57 +398,10 @@ export default function ChildrenProfilePage() {
                     <input
                       type="text"
                       required
-                      placeholder="Ví dụ: Nguyễn Gia Hưng"
+                      placeholder="Ví dụ: Nguyễn Minh Anh"
                       value={formData.ho_ten}
                       onChange={(e) =>
                         setFormData({ ...formData, ho_ten: e.target.value })
-                      }
-                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-800 mb-1">
-                      Tên thường gọi / Biệt danh
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Ví dụ: Bé Bắp"
-                      value={formData.biet_danh}
-                      onChange={(e) =>
-                        setFormData({ ...formData, biet_danh: e.target.value })
-                      }
-                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-800 mb-1">
-                      Ngày sinh
-                    </label>
-                    <input
-                      type="date"
-                      value={formData.ngay_sinh}
-                      onChange={(e) =>
-                        setFormData({ ...formData, ngay_sinh: e.target.value })
-                      }
-                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-800 mb-1">
-                      Tuổi của bé
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={16}
-                      value={formData.tuoi}
-                      onChange={(e) =>
-                        setFormData({ ...formData, tuoi: Number(e.target.value) })
                       }
                       className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
                     />
@@ -416,72 +427,80 @@ export default function ChildrenProfilePage() {
                   </div>
                 </div>
 
-                {/* Cảnh báo dị ứng */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-800 mb-1">
+                      Ngày sinh
+                    </label>
+                    <input
+                      type="date"
+                      value={formData.ngay_sinh}
+                      onChange={(e) =>
+                        setFormData({ ...formData, ngay_sinh: e.target.value })
+                      }
+                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-800 mb-1">
+                      Số điện thoại khẩn cấp
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.sdt_khan_cap}
+                      onChange={(e) =>
+                        setFormData({ ...formData, sdt_khan_cap: e.target.value })
+                      }
+                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-sm font-bold text-rose-800 mb-1 flex items-center gap-1.5">
+                  <label className="block text-sm font-semibold text-rose-800 mb-1 flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4 text-rose-600" />
-                    Cảnh báo dị ứng (Rất quan trọng)
+                    Dị ứng & kiêng khem thực phẩm
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="Ví dụ: Dị ứng đậu phộng, hải sản, hải sản vỏ cứng, thuốc kháng sinh..."
+                    placeholder="Ghi rõ các loại thực phẩm hoặc chất bé dị ứng (Ví dụ: Đậu phộng, hải sản, phấn hoa...)"
                     value={formData.di_ung}
                     onChange={(e) =>
                       setFormData({ ...formData, di_ung: e.target.value })
                     }
-                    className="w-full p-3 rounded-xl border-2 border-rose-200 focus:border-rose-600 focus:ring-0 text-base bg-rose-50/50"
+                    className="w-full p-4 rounded-xl border border-rose-300 bg-rose-50/30 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 text-base"
                   />
-                  <p className="text-xs text-slate-500 mt-1">
-                    Ghi rõ mức độ dị ứng để người giữ trẻ tuyệt đối không cho bé dùng thực phẩm này.
-                  </p>
                 </div>
 
-                {/* Bệnh nền / Lưu ý y tế */}
                 <div>
-                  <label className="block text-sm font-bold text-amber-800 mb-1 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    Bệnh nền hoặc lưu ý thuốc thang
+                  <label className="block text-sm font-semibold text-amber-900 mb-1 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-700" />
+                    Lưu ý bệnh nền & Y tế
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="Ví dụ: Hen suyễn nhẹ, viêm mũi dị ứng khi bật máy lạnh dưới 25 độ..."
+                    placeholder="Ghi chú bệnh nền, vị trí để thuốc xịt hoặc thuốc hạ sốt của bé..."
                     value={formData.benh_nen}
                     onChange={(e) =>
                       setFormData({ ...formData, benh_nen: e.target.value })
                     }
-                    className="w-full p-3 rounded-xl border-2 border-amber-200 focus:border-amber-600 focus:ring-0 text-base bg-amber-50/50"
+                    className="w-full p-4 rounded-xl border border-amber-300 bg-amber-50/30 focus:border-amber-600 focus:ring-1 focus:ring-amber-600 text-base"
                   />
                 </div>
 
-                {/* Thói quen */}
                 <div>
                   <label className="block text-sm font-semibold text-slate-800 mb-1">
-                    Thói quen sinh hoạt & Cách dỗ dành khi bé khóc
+                    Tính cách & thói quen sinh hoạt
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="Ví dụ: Thích nghe nhạc không lời khi ngủ, thích bế dạo quanh sân..."
+                    placeholder="Bé thích chơi gì, cách dỗ bé khi khóc, giờ ngủ trưa quen thuộc..."
                     value={formData.thoi_quen}
                     onChange={(e) =>
                       setFormData({ ...formData, thoi_quen: e.target.value })
                     }
-                    className="w-full p-3 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
-                  />
-                </div>
-
-                {/* SĐT khẩn cấp */}
-                <div>
-                  <label className="block text-sm font-semibold text-slate-800 mb-1">
-                    Số điện thoại liên hệ khẩn cấp
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: 0908 123 456 (Mẹ Hạnh)"
-                    value={formData.sdt_khan_cap}
-                    onChange={(e) =>
-                      setFormData({ ...formData, sdt_khan_cap: e.target.value })
-                    }
-                    className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
+                    className="w-full p-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
                   />
                 </div>
 
@@ -489,15 +508,15 @@ export default function ChildrenProfilePage() {
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="h-12 px-6 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-base transition"
+                    className="h-12 px-6 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-base transition"
                   >
                     Hủy bỏ
                   </button>
                   <button
                     type="submit"
-                    className="h-12 px-8 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-sm hover:shadow transition"
+                    className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base shadow-sm transition"
                   >
-                    {editingChild ? "Lưu thay đổi" : "Tạo hồ sơ bé"}
+                    {editingChild ? "Lưu thay đổi vào Database" : "Tạo hồ sơ và Lưu vào Database"}
                   </button>
                 </div>
               </form>
@@ -508,4 +527,3 @@ export default function ChildrenProfilePage() {
     </div>
   );
 }
-

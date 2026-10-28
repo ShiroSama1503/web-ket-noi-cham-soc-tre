@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { useEffect } from "react";
 import {
   Heart,
   Search,
@@ -17,10 +18,29 @@ import {
   Bell,
   Users
 } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      setEmail(session?.user?.email ?? null);
+    });
+
+    return () => subscription.subscription.unsubscribe();
+  }, []);
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    router.push("/");
+  }
 
   // If in caregiver section, let CaregiverNav handle the header to avoid duplicate navigation
   if (pathname.startsWith("/caregiver")) {
@@ -150,12 +170,27 @@ export default function Navbar() {
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-600 animate-pulse" />
           </button>
 
-          {/* User Avatar */}
-          <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-            <div className="w-10 h-10 rounded-full bg-teal-100 text-teal-800 font-bold flex items-center justify-center border border-teal-300">
-              Mẹ H
+          {email ? (
+            <div className="flex items-center gap-2 border-l border-slate-200 pl-2">
+              <div className="hidden max-w-32 truncate text-xs font-semibold text-slate-700 sm:block">
+                {email}
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="min-h-12 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Đăng xuất
+              </button>
             </div>
-          </div>
+          ) : (
+            <Link
+              href="/auth"
+              className="flex min-h-12 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
+            >
+              Đăng nhập
+            </Link>
+          )}
 
           {/* Mobile Menu Button */}
           <button

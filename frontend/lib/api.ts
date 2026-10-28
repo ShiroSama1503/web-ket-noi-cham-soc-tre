@@ -1,128 +1,316 @@
-// lib/api.ts
-// Wrapper gọi Laravel API — tự động đính kèm Supabase JWT token
-import { createClient } from "@/lib/supabase/client";
+// API Client for fetching Caregivers, Parents, Children, and Bookings from Laravel & Supabase Database
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.LARAVEL_API_URL ||
+  "http://127.0.0.1:8000";
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+// --- Types ---
 
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-
-  if (session?.access_token) {
-    headers["Authorization"] = `Bearer ${session.access_token}`;
-  }
-
-  return headers;
-}
-
-async function request<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const headers = await getAuthHeaders();
-
-  const res = await fetch(`${API_URL}/api${path}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers,
-    },
-  });
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({ message: res.statusText }));
-    throw new ApiError(res.status, body?.message ?? "Lỗi không xác định");
-  }
-
-  return res.json() as Promise<T>;
-}
-
-// ── Caregiver endpoints ──────────────────────────────────────────────────────
-
-export const caregiverApi = {
-  /** GET /api/caregiver/profile */
-  getProfile: () => request<CaregiverProfileResponse>("/caregiver/profile"),
-
-  /** GET /api/caregiver/kyc */
-  getKyc: () => request<KycResponse>("/caregiver/kyc"),
-
-  /** GET /api/auth/me */
-  getMe: () => request<MeResponse>("/auth/me"),
-};
-
-// ── Type definitions ─────────────────────────────────────────────────────────
-
-export interface MeResponse {
-  authenticated: boolean;
-  user: ApplicationUser;
-}
-
-export interface ApplicationUser {
-  id: number;
-  auth_id: string;
-  ho_ten: string;
-  email: string;
-  vai_tro: "NGUOI_GIU_TRE" | "PHU_HUYNH" | "ADMIN" | "SUPER_ADMIN";
-  trang_thai: "ACTIVE" | "INACTIVE" | "BANNED";
-  so_dien_thoai: string | null;
-  created_at: string;
-}
-
-export interface CaregiverProfile {
-  id: number;
-  nguoi_dung_id: number;
-  gioi_thieu: string | null;
-  kinh_nghiem_nam: number;
-  diem_danh_gia_tb: number;
-  so_luot_danh_gia: number;
-  anh_dai_dien: string | null;
-  trang_thai_kyc: "CHUA_NOP" | "CHO_DUYET" | "DA_DUYET" | "TU_CHOI";
-  tinh_thanh_id: number | null;
-  phuong_xa_id: number | null;
-}
-
-export interface CaregiverSkill {
+export interface Skill {
   id: number;
   ten: string;
+  ma_slug?: string;
   nhom_ky_nang: string;
-  muc_do: string | null;
-  kinh_nghiem_nam: number | null;
+  mo_ta?: string;
+  muc_do?: string;
+  kinh_nghiem_nam?: number;
 }
 
-export interface CaregiverProfileResponse {
-  user: ApplicationUser;
-  profile: CaregiverProfile;
-  skills: CaregiverSkill[];
-}
-
-export interface KycDocument {
+export interface PricingPackage {
   id: number;
-  loai_giay_to: string;
-  ten_giay_to: string;
-  trang_thai_duyet: "CHO_DUYET" | "DA_DUYET" | "TU_CHOI";
-  ly_do_tu_choi: string | null;
-  thoi_diem_duyet: string | null;
+  ten_goi_dich_vu: string;
+  loai_dich_vu: string;
+  mo_ta?: string;
+  don_vi_tinh: string;
+  don_gia: number;
 }
 
-export interface KycResponse {
-  status: "CHUA_NOP" | "CHO_DUYET" | "DA_DUYET" | "TU_CHOI";
-  documents: KycDocument[];
+export interface Caregiver {
+  id: number;
+  ho_ten: string;
+  email: string;
+  so_dien_thoai?: string;
+  gioi_thieu: string;
+  kinh_nghiem_nam: number;
+  dia_chi_lam_viec: string;
+  diem_danh_gia_tb: number;
+  so_luot_danh_gia: number;
+  anh_dai_dien?: string;
+  trang_thai_kyc: string;
+  ten_tinh_thanh?: string;
+  ten_phuong_xa?: string;
+  ten_phu_huynh?: string;
+  hourly_rate?: number;
+  skills?: Skill[];
+  pricing_packages?: PricingPackage[];
 }
 
+export interface Child {
+  id: number;
+  phu_huynh_id: number;
+  ho_ten: string;
+  ngay_sinh?: string;
+  gioi_tinh: "NAM" | "NU" | "KHAC" | "CHUA_RO";
+  di_ung?: string;
+  tinh_cach?: string;
+  luu_y_dac_biet?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ChildPayload {
+  ho_ten: string;
+  ngay_sinh?: string;
+  gioi_tinh?: "NAM" | "NU" | "KHAC" | "CHUA_RO";
+  di_ung?: string;
+  tinh_cach?: string;
+  luu_y_dac_biet?: string;
+  phu_huynh_id?: number;
+}
+
+export interface FamilyProfileResponse {
+  booking: Record<string, unknown>;
+  parent: {
+    name: string;
+    phone: string;
+    emergencyPhone: string;
+    address: string;
+    mapUrl: string;
+    note?: string;
+  };
+  children: Array<{
+    id: string;
+    name: string;
+    age: number;
+    gender: string;
+    bloodType: string;
+    allergies: string[];
+    medicalNotes?: string;
+    personality?: string;
+    learningGoals: string[];
+    mealPreferences: string;
+    avatar?: string | null;
+  }>;
+  shiftDate: string;
+  shiftTime: string;
+}
+
+export interface DailyLogEntry {
+  id: number;
+  don_dat_lich_id: number;
+  loai_nhat_ky: string;
+  noi_dung: string;
+  thoi_diem: string;
+  nguoi_gui: string;
+}
+
+// --- API Functions ---
+
+/**
+ * Lấy danh sách kỹ năng từ Database
+ */
+export async function getSkillCategories(): Promise<Skill[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/skills/categories`, {
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("Failed to fetch skills");
+    const json = await res.json();
+    return json.data || [];
+  } catch (error) {
+    console.warn("getSkillCategories API offline, using fallback:", error);
+    return [
+      { id: 2, ten: "Chăm sóc trẻ an toàn", nhom_ky_nang: "CHAM_SOC" },
+      { id: 3, ten: "Toán tư duy cơ bản", nhom_ky_nang: "HOC_VAN" },
+      { id: 4, ten: "Tiếng Anh cơ bản", nhom_ky_nang: "NGOAI_NGU" },
+      { id: 5, ten: "Vận động thể chất", nhom_ky_nang: "THEO_THAO" },
+    ];
+  }
+}
+
+/**
+ * Lấy danh sách người giữ trẻ từ Database (có hỗ trợ lọc theo kỹ năng & tìm kiếm)
+ */
+export async function getCaregivers(params?: {
+  skillId?: number;
+  search?: string;
+}): Promise<Caregiver[]> {
+  try {
+    const query = new URLSearchParams();
+    if (params?.skillId) query.set("skill_id", String(params.skillId));
+    if (params?.search) query.set("search", params.search);
+
+    const url = `${API_BASE_URL}/api/caregivers${query.toString() ? "?" + query.toString() : ""}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to fetch caregivers");
+    const json = await res.json();
+    return json.data || [];
+  } catch (error) {
+    console.warn("getCaregivers API offline, using fallback:", error);
+    return [];
+  }
+}
+
+/**
+ * Lấy chi tiết người giữ trẻ theo ID từ Database
+ */
+export async function getCaregiverById(id: string | number) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/caregivers/${id}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("Failed to fetch caregiver");
+    return await res.json();
+  } catch (error) {
+    console.warn("getCaregiverById API offline:", error);
+    return null;
+  }
+}
+
+/**
+ * Lấy danh sách hồ sơ trẻ nhỏ từ Database
+ */
+export async function getChildren(parentId?: number): Promise<Child[]> {
+  try {
+    const url = `${API_BASE_URL}/api/children${parentId ? "?parent_id=" + parentId : ""}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to fetch children");
+    const json = await res.json();
+    return json.data || [];
+  } catch (error) {
+    console.warn("getChildren API offline:", error);
+    return [];
+  }
+}
+
+/**
+ * Thêm mới hồ sơ trẻ vào Database
+ */
+export async function createChild(data: ChildPayload): Promise<Child | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/children`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to create child");
+    const json = await res.json();
+    return json.data;
+  } catch (error) {
+    console.error("createChild error:", error);
+    return null;
+  }
+}
+
+/**
+ * Cập nhật thông tin trẻ trong Database
+ */
+export async function updateChild(
+  id: number,
+  data: Partial<ChildPayload>
+): Promise<Child | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/children/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update child");
+    const json = await res.json();
+    return json.data;
+  } catch (error) {
+    console.error("updateChild error:", error);
+    return null;
+  }
+}
+
+/**
+ * Xóa hồ sơ trẻ khỏi Database
+ */
+export async function deleteChild(id: number): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/children/${id}`, {
+      method: "DELETE",
+    });
+    return res.ok;
+  } catch (error) {
+    console.error("deleteChild error:", error);
+    return false;
+  }
+}
+
+/**
+ * Lấy hồ sơ Phụ huynh & Bé của một ca làm từ Database
+ */
+export async function getBookingFamilyProfile(
+  bookingId: string | number
+): Promise<FamilyProfileResponse | null> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/bookings/${bookingId}/family-profile`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) throw new Error("Failed to fetch family profile");
+    return await res.json();
+  } catch (error) {
+    console.warn("getBookingFamilyProfile error:", error);
+    return null;
+  }
+}
+
+/**
+ * Lấy danh sách các đơn đặt lịch từ Database
+ */
+export async function getBookings() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/bookings`, {
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error("Failed to fetch bookings");
+    const json = await res.json();
+    return json.data || [];
+  } catch (error) {
+    console.warn("getBookings error:", error);
+    return [];
+  }
+}
+
+/**
+ * Lấy nhật ký ca làm từ Database
+ */
+export async function getDailyLogs(bookingId?: number): Promise<DailyLogEntry[]> {
+  try {
+    const url = `${API_BASE_URL}/api/daily-logs${bookingId ? "?booking_id=" + bookingId : ""}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to fetch daily logs");
+    const json = await res.json();
+    return json.data || [];
+  } catch (error) {
+    console.warn("getDailyLogs error:", error);
+    return [];
+  }
+}
+
+/**
+ * Gửi cập nhật nhật ký ca làm vào Database
+ */
+export async function createDailyLog(payload: {
+  don_dat_lich_id: number;
+  loai_nhat_ky: string;
+  noi_dung: string;
+  nguoi_dung_id?: number;
+}) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/daily-logs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error("Failed to send daily log");
+    return await res.json();
+  } catch (error) {
+    console.error("createDailyLog error:", error);
+    return null;
+  }
+}

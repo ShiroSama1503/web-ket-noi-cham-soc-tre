@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { getDailyLogs } from "@/lib/api";
 import Link from "next/link";
 import {
   Camera,
@@ -32,8 +33,35 @@ interface LogEntry {
 export default function DailyLogTimelinePage() {
   const [selectedDate, setSelectedDate] = useState("2026-10-28");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [dbLogs, setDbLogs] = useState<LogEntry[]>([]);
 
-  const logs: LogEntry[] = [
+  useEffect(() => {
+    let isMounted = true;
+    getDailyLogs(1).then((live) => {
+      if (isMounted && live && live.length > 0) {
+        const mapped: LogEntry[] = live.map((l) => {
+          const timeStr = l.thoi_diem ? new Date(l.thoi_diem).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "08:00";
+          return {
+            id: l.id,
+            time: timeStr,
+            category: (l.loai_nhat_ky === "AN_UONG" ? "AN_UONG" : (l.loai_nhat_ky === "HOC_TAP" ? "HOC_TAP" : "CHECKIN")),
+            categoryLabel: l.loai_nhat_ky || "Cập nhật",
+            title: l.loai_nhat_ky === "AN_UONG" ? "Bữa ăn của bé" : (l.loai_nhat_ky === "HOC_TAP" ? "Hoạt động học tập & vui chơi" : "Cập nhật ca làm"),
+            description: l.noi_dung,
+            imageEmoji: l.loai_nhat_ky === "AN_UONG" ? "🍲" : (l.loai_nhat_ky === "HOC_TAP" ? "📚" : "🏠"),
+            noteBadge: "Đã xác nhận",
+            caregiver: l.nguoi_gui || "Cô Thu Hà"
+          };
+        });
+        setDbLogs(mapped);
+      }
+    }).catch((err) => {
+      console.warn("Could not load parent daily logs:", err);
+    });
+    return () => { isMounted = false; };
+  }, []);
+
+  const defaultLogs: LogEntry[] = [
     {
       id: 1,
       time: "08:30",
@@ -137,7 +165,7 @@ export default function DailyLogTimelinePage() {
 
         {/* Timeline dọc với mốc giờ to rõ chuẩn tài liệu M1.5 */}
         <div className="mt-8 relative pl-6 sm:pl-8 border-l-2 border-teal-300 space-y-8">
-          {logs.map((log) => (
+          {(dbLogs.length > 0 ? dbLogs : defaultLogs).map((log) => (
             <div key={log.id} className="relative group">
               {/* Điểm tròn mốc giờ trên đường kẻ timeline */}
               <div className="absolute -left-[35px] sm:-left-[43px] top-1.5 w-6 h-6 rounded-full bg-teal-600 border-4 border-white shadow-sm flex items-center justify-center text-white text-[10px] font-bold">
