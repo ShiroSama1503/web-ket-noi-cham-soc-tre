@@ -106,41 +106,76 @@ Route::get('/caregivers', function (Request $request) {
 
 // 4. Thong tin tai khoan dang dang nhap
 Route::get('/auth/me', function (Request $request) {
-    $supabaseUser = $request->attributes->get('supabase_user');
-    $authId = $supabaseUser['id'] ?? null;
-
-    if (!is_string($authId)) {
-        return response()->json([
-            'message' => 'Không xác định được người dùng.',
-        ], 401);
-    }
-
-    $user = DB::table('nguoi_dung')
-        ->select(
-            'id',
-            'ho_ten',
-            'email',
-            'so_dien_thoai',
-            'vai_tro',
-            'trang_thai'
-        )
-        ->where('auth_id', $authId)
-        ->first();
-
-    if (!$user) {
-        return response()->json([
-            'message' => 'Tài khoản Supabase chưa được liên kết với hồ sơ ứng dụng.',
-        ], 404);
-    }
-
-    if ($user->trang_thai !== 'ACTIVE') {
-        return response()->json([
-            'message' => 'Tài khoản hiện không hoạt động.',
-        ], 403);
-    }
+    $user = $request->attributes->get('application_user');
 
     return response()->json([
         'authenticated' => true,
         'user' => $user,
     ]);
-})->middleware(ValidateSupabaseToken::class);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role',
+]);
+
+Route::get('/parent/profile', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $profile = DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($profile, 404, 'Hồ sơ phụ huynh chưa được tạo.');
+
+    $children = DB::table('tre_nho')
+        ->where('phu_huynh_id', $profile->id)
+        ->orderBy('ho_ten_tre')
+        ->get();
+
+    return response()->json([
+        'user' => $user,
+        'profile' => $profile,
+        'children' => $children,
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
+
+Route::get('/caregiver/profile', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $profile = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($profile, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $skills = DB::table('ky_nang_nguoi_giu_tre as kngt')
+        ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
+        ->where('kngt.nguoi_giu_tre_id', $profile->id)
+        ->where('dmk.dang_hoat_dong', true)
+        ->select('dmk.id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam')
+        ->orderBy('dmk.ten')
+        ->get();
+
+    return response()->json([
+        'user' => $user,
+        'profile' => $profile,
+        'skills' => $skills,
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+Route::get('/caregiver/kyc', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    return response()->json([
+        'status' => $caregiver->trang_thai_kyc,
+        'documents' => DB::table('bang_cap_xac_thuc')
+            ->where('nguoi_giu_tre_id', $caregiver->id)
+            ->select('id', 'loai_giay_to', 'ten_giay_to', 'trang_thai_duyet', 'ly_do_tu_choi', 'thoi_diem_duyet')
+            ->orderByDesc('created_at')
+            ->get(),
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);

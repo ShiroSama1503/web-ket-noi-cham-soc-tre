@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const instant = false;
 
 import Link from "next/link";
@@ -114,24 +116,52 @@ export default async function Home() {
   const result = await getCategories();
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-800">
-      {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-teal-50/70 via-slate-50 to-slate-50 pt-12 pb-20 border-b border-slate-200">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Cột trái: Tiêu đề & Kêu gọi hành động */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-100/70 text-teal-800 text-sm font-bold border border-teal-200">
-                <ShieldCheck className="w-4 h-4 text-teal-700" />
-                100% Bảo mẫu & Gia sư xác thực CCCD & Bằng Sư Phạm
-              </div>
+    <main className="min-h-screen bg-[#faf9f6] text-slate-800">
+      <header className="border-b border-[#e9e6df] bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dcebe1] text-xl">
+              ♡
+            </span>
+            <span>
+              <span className="block text-lg font-bold tracking-tight">
+                Mầm Nhỏ
+              </span>
+              <span className="text-xs text-slate-500">
+                Đồng hành cùng gia đình
+              </span>
+            </span>
+          </Link>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-                Để mỗi ngày của trẻ là một ngày{" "}
-                <span className="text-teal-600 underline decoration-teal-300 decoration-wavy">
-                  lớn khôn an toàn.
-                </span>
-              </h1>
+          <nav className="hidden items-center gap-8 text-sm font-medium md:flex">
+            <a href="#gioi-thieu" className="transition hover:text-emerald-700">
+              Giới thiệu
+            </a>
+            <a href="#ky-nang" className="transition hover:text-emerald-700">
+              Danh mục kỹ năng
+            </a>
+          </nav>
+
+          <a
+            href="#ky-nang"
+            className="rounded-full bg-[#244c3b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#193b2c]"
+          >
+            Khám phá dịch vụ
+          </a>
+        </div>
+      </header>
+
+      <section id="gioi-thieu" className="mx-auto max-w-7xl px-6 py-16 md:py-24">
+        <div className="grid items-center gap-12 md:grid-cols-[1.15fr_0.85fr]">
+          <div>
+            <span className="inline-flex rounded-full bg-[#e6efe8] px-4 py-2 text-sm font-medium text-[#315c44]">
+              Chăm sóc · Học tập · Phát triển
+            </span>
+
+            <h1 className="mt-7 max-w-2xl text-4xl font-bold leading-tight tracking-tight md:text-6xl">
+              Để mỗi ngày của trẻ là một ngày{" "}
+              <span className="text-[#4c8060]">lớn khôn.</span>
+            </h1>
 
               <p className="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl">
                 Nền tảng kết nối Phụ huynh với Người giữ trẻ, Gia sư kỹ năng và Huấn luyện viên thể chất. Minh bạch lý lịch, bảo vệ quyền lợi bằng hợp đồng điện tử và nhật ký ca làm trực tiếp.
