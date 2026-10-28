@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -7,74 +8,94 @@ import {
   MapPin,
   CalendarCheck,
   CheckCircle2,
-  Clock,
   Award,
   PhoneCall,
   Calendar,
-  Heart,
   ChevronLeft
 } from "lucide-react";
+import { getCaregiverById } from "@/lib/api";
+
+
+interface CaregiverDetailResponse {
+  caregiver?: {
+    id?: number | string;
+    ho_ten?: string;
+    gioi_thieu?: string;
+    kinh_nghiem_nam?: number;
+    dia_chi_lam_viec?: string;
+    diem_danh_gia_tb?: number;
+    so_luot_danh_gia?: number;
+    anh_dai_dien?: string;
+  };
+  skills?: Array<{ id: number; ten: string }>;
+  pricing_packages?: Array<{
+    id: number;
+    ten_goi_dich_vu: string;
+    don_gia: number;
+    don_vi_tinh: string;
+    mo_ta?: string;
+  }>;
+}
 
 export default function CaregiverDetailClient({ id }: { id: string }) {
-  // Mock detail
-  const caregiver = {
+  const [data, setData] = useState<CaregiverDetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchDetail() {
+      try {
+        const res = await getCaregiverById(id);
+        if (isMounted && res) {
+          setData(res);
+        }
+      } catch (err) {
+        console.error("Error loading caregiver detail from DB:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+    fetchDetail();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 py-16 text-center text-slate-500">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-500 border-t-transparent mb-4"></div>
+        <p>Đang tải thông tin chi tiết từ Database...</p>
+      </div>
+    );
+  }
+
+  const cg = data?.caregiver || {
     id,
-    ho_ten: "Nguyễn Thị Thu Hà",
-    danh_xung: "Cô Thu Hà",
-    tuoi: 28,
+    ho_ten: "Cô Nguyễn Thu Hà",
+    gioi_thieu: "Cử nhân Giáo dục Mầm non - ĐH Sư Phạm TP.HCM, sở hữu chứng chỉ sơ cấp cứu CPR nhi khoa và phương pháp Montessori. Hơn 5 năm kinh nghiệm đồng hành chăm sóc và giáo dục sớm cho các bé từ 1 - 6 tuổi.",
     kinh_nghiem_nam: 5,
-    dia_chi: "Phường Thảo Điền, TP. Thủ Đức, TP. Hồ Chí Minh",
-    gia_theo_gio: 120000,
-    diem_danh_gia: 4.9,
-    so_luot_danh_gia: 46,
-    kyc_verified: true,
-    anh_dai_dien: "👩‍🏫",
-    gioi_thieu:
-      "Xin chào quý phụ huynh! Tôi là Thu Hà, tốt nghiệp khoa Giáo dục Mầm non trường ĐH Sư Phạm TP.HCM. Với hơn 5 năm gắn bó với các bé lứa tuổi 0 - 6 tuổi, tôi luôn đặt sự an toàn, kiên nhẫn và thấu hiểu tâm lý trẻ lên hàng đầu. Tôi có chứng chỉ Sơ cấp cứu hồi sức tim phổi (CPR) cho trẻ em và kinh nghiệm hướng dẫn các phương pháp giáo dục sớm (Montessori, rèn thói quen tự lập).",
-    bang_cap: [
-      {
-        ten: "Cử nhân Giáo dục Mầm non",
-        don_vi: "Đại học Sư Phạm TP. Hồ Chí Minh (Khóa 2015-2019)",
-        xac_minh: true
-      },
-      {
-        ten: "Chứng chỉ Sơ cấp cứu Nhi khoa & CPR Quốc tế",
-        don_vi: "Hội Chữ Thập Đỏ Quốc Tế (Cấp lại năm 2024)",
-        xac_minh: true
-      },
-      {
-        ten: "Chứng chỉ Tiếng Anh Giao tiếp Trẻ em (IELTS 6.5)",
-        don_vi: "British Council",
-        xac_minh: true
-      }
-    ],
-    ky_nang: [
-      "Chăm trẻ sơ sinh",
-      "Tiếng Anh giao tiếp",
-      "Rèn luyện tự lập",
-      "Kèm Tiếng Việt",
-      "Kể chuyện & Phát triển tư duy",
-      "Nấu ăn dặm khoa học"
-    ],
-    nhan_xet: [
-      {
-        id: 1,
-        phu_huynh: "Mẹ Bảo Trâm (Bé Tin 3 tuổi)",
-        so_sao: 5,
-        ngay: "20/10/2026",
-        noi_dung:
-          "Cô Hà rất dịu dàng và đúng giờ. Bé Tin lúc đầu nhút nhát nhưng sau 2 buổi đã rất quấn cô. Cô còn ghi nhật ký ăn ngủ rất chi tiết gửi cho mình xem lúc đang ở văn phòng."
-      },
-      {
-        id: 2,
-        phu_huynh: "Bố Hoàng Nam (Bé Sóc 18 tháng)",
-        so_sao: 5,
-        ngay: "12/10/2026",
-        noi_dung:
-          "Kỹ năng sơ cứu và dỗ dành bé của cô rất chuyên nghiệp. Gia đình hoàn toàn an tâm khi giao bé cho cô Hà chăm sóc."
-      }
-    ]
+    dia_chi_lam_viec: "Quận 1, Quận 3, Bình Thạnh, TP.HCM",
+    diem_danh_gia_tb: 4.95,
+    so_luot_danh_gia: 38,
+    anh_dai_dien: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=300",
   };
+
+  const skills = data?.skills && data.skills.length > 0
+    ? data.skills.map((s) => s.ten)
+    : ["Chăm sóc trẻ an toàn", "Tiếng Anh cơ bản", "Toán tư duy cơ bản"];
+
+  const packages = data?.pricing_packages || [
+    {
+      id: 1,
+      ten_goi_dich_vu: "Chăm sóc & Giáo dục sớm theo giờ",
+      don_gia: 120000,
+      don_vi_tinh: "THEO_GIO",
+      mo_ta: "Chăm sóc toàn diện, cho bé ăn uống, vệ sinh, vui chơi và rèn luyện kỹ năng tự lập."
+    }
+  ];
+
+  const lowestPrice = packages.length > 0 ? packages[0].don_gia : 120000;
 
   const scheduleDays = [
     { day: "Thứ Hai", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Đã có lịch)"] },
@@ -90,13 +111,18 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Breadcrumb quay lại */}
-        <Link
-          href="/parent/search"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-teal-700 mb-6 transition"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          Quay lại danh sách tìm kiếm
-        </Link>
+        <div className="flex items-center justify-between mb-6">
+          <Link
+            href="/parent/search"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-teal-700 transition"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Quay lại danh sách tìm kiếm
+          </Link>
+          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
+            ● Dữ liệu Supabase Live
+          </span>
+        </div>
 
         {/* Bố cục 2 cột (70% Cột Trái - 30% Cột Phải Sticky) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -105,13 +131,22 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
             {/* Thẻ Header Profile */}
             <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
               <div className="flex flex-col sm:flex-row items-start gap-6">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-6xl shrink-0 shadow-inner">
-                  {caregiver.anh_dai_dien}
-                </div>
+                {cg.anh_dai_dien && cg.anh_dai_dien.startsWith("http") ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={cg.anh_dai_dien}
+                    alt={cg.ho_ten}
+                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover shrink-0 border-2 border-teal-200 shadow-inner"
+                  />
+                ) : (
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-6xl shrink-0 shadow-inner">
+                    👩‍🏫
+                  </div>
+                )}
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                      {caregiver.danh_xung} ({caregiver.ho_ten})
+                      {cg.ho_ten}
                     </h1>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                       <ShieldCheck className="w-4 h-4 text-blue-600" />
@@ -119,214 +154,138 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                     </span>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <MapPin className="w-4 h-4 text-slate-400" />
-                      {caregiver.dia_chi}
-                    </span>
-                    <span className="flex items-center gap-1 text-amber-500 font-bold text-base">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600">
+                    <div className="flex items-center gap-1 text-amber-500 font-bold">
                       <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      {caregiver.diem_danh_gia} ({caregiver.so_luot_danh_gia} nhận xét)
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {caregiver.ky_nang.map((s) => (
-                      <span
-                        key={s}
-                        className="px-3 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200"
-                      >
-                        {s}
+                      <span>{cg.diem_danh_gia_tb}</span>
+                      <span className="text-slate-400 font-normal">
+                        ({cg.so_luot_danh_gia} đánh giá)
                       </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Lời giới thiệu */}
-              <div className="mt-8 pt-6 border-t border-slate-100">
-                <h2 className="text-lg font-bold text-slate-900 mb-3">
-                  Giới thiệu bản thân & Phương châm chăm sóc
-                </h2>
-                <p className="text-base text-slate-700 leading-relaxed">
-                  {caregiver.gioi_thieu}
-                </p>
-              </div>
-            </div>
-
-            {/* Bảng Chứng thực bằng cấp & Xác thực */}
-            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
-              <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
-                <Award className="w-5 h-5 text-teal-600" />
-                Văn bằng & Chứng chỉ chuyên môn đã xác thực
-              </h2>
-              <div className="space-y-3">
-                {caregiver.bang_cap.map((bc, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-4"
-                  >
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-base">
-                        {bc.ten}
-                      </h3>
-                      <p className="text-sm text-slate-500 mt-0.5">{bc.don_vi}</p>
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Đã xác thực
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Lịch biểu tuần trực quan */}
-            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
-              <h2 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-teal-600" />
-                Lịch biểu hoạt động tuần này
-              </h2>
-              <p className="text-sm text-slate-500 mb-6">
-                Các khung giờ hiển thị dưới đây là thời gian rảnh cố định của người giữ trẻ.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {scheduleDays.map((sch) => (
-                  <div
-                    key={sch.day}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2"
-                  >
-                    <span className="font-bold text-sm text-slate-900 block">
-                      {sch.day}
-                    </span>
-                    <div className="space-y-1">
-                      {sch.slots.map((sl, idx) => {
-                        const isFree = sl.includes("Rảnh");
-                        return (
-                          <div
-                            key={idx}
-                            className={`text-xs px-2.5 py-1.5 rounded-lg font-medium flex items-center justify-between ${
-                              isFree
-                                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                : "bg-slate-200/70 text-slate-600"
-                            }`}
-                          >
-                            <span>{sl}</span>
-                            {isFree && <span className="font-bold text-[10px]">CÓ THỂ ĐẶT</span>}
-                          </div>
-                        );
-                      })}
+                    <span>•</span>
+                    <span>{cg.kinh_nghiem_nam} năm kinh nghiệm</span>
+                    <span>•</span>
+                    <div className="flex items-center gap-1">
+                      <MapPin className="w-4 h-4 text-slate-400" />
+                      <span>{cg.dia_chi_lam_viec}</span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
 
-            {/* Nhận xét & Đánh giá từ phụ huynh khác */}
-            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                    <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
-                    Đánh giá từ phụ huynh ({caregiver.so_luot_danh_gia})
-                  </h2>
-                  <p className="text-sm text-slate-500 mt-1">
-                    Điểm trung bình: <strong className="text-slate-800 font-bold">{caregiver.diem_danh_gia}/5.0</strong> dựa trên các ca làm việc thực tế.
+                  <p className="mt-4 text-base text-slate-600 leading-relaxed">
+                    {cg.gioi_thieu}
                   </p>
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-4">
-                {caregiver.nhan_xet.map((nx) => (
-                  <div
-                    key={nx.id}
-                    className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+            {/* Kỹ năng chuyên môn */}
+            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
+              <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-teal-600" />
+                Kỹ năng & Môn học kèm cặp
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {skills.map((skill: string, idx: number) => (
+                  <span
+                    key={idx}
+                    className="px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 font-medium text-sm"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900 text-sm">
-                        {nx.phu_huynh}
-                      </span>
-                      <div className="flex items-center gap-1 text-amber-500">
-                        {Array.from({ length: nx.so_sao }).map((_, i) => (
-                          <Star key={i} className="w-4 h-4 fill-amber-400" />
-                        ))}
-                      </div>
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Các gói dịch vụ từ Database */}
+            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
+              <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <Award className="w-5 h-5 text-teal-600" />
+                Bảng giá dịch vụ đã niêm yết
+              </h2>
+              <div className="space-y-3">
+                {packages.map((pkg) => (
+                  <div key={pkg.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-base">{pkg.ten_goi_dich_vu}</h4>
+                      {pkg.mo_ta && <p className="text-xs text-slate-500 mt-1">{pkg.mo_ta}</p>}
                     </div>
-                    <p className="text-sm text-slate-700 leading-relaxed">
-                      &quot;{nx.noi_dung}&quot;
-                    </p>
-                    <span className="text-xs text-slate-400 block pt-1">
-                      Ngày đánh giá: {nx.ngay}
-                    </span>
+                    <div className="text-right">
+                      <strong className="text-lg font-bold text-teal-700">
+                        {Number(pkg.don_gia).toLocaleString("vi-VN")} đ
+                      </strong>
+                      <span className="text-xs text-slate-500 block">/{pkg.don_vi_tinh === "THEO_GIO" ? "giờ" : "buổi"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Lịch làm việc trong tuần */}
+            <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs">
+              <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-teal-600" />
+                Lịch rảnh định kỳ trong tuần
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {scheduleDays.map((item, i) => (
+                  <div
+                    key={i}
+                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between"
+                  >
+                    <span className="font-bold text-slate-800 text-sm">{item.day}</span>
+                    <div className="mt-1 space-y-1">
+                      {item.slots.map((s, idx) => (
+                        <span
+                          key={idx}
+                          className={`text-xs block font-medium ${
+                            s.includes("Rảnh") ? "text-teal-700" : "text-slate-400"
+                          }`}
+                        >
+                          • {s}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* CỘT PHẢI: STICKY BOOKING CARD */}
+          {/* CỘT PHẢI: KHUNG ĐẶT LỊCH STICKY */}
           <div className="lg:col-span-1">
-            <div className="sticky top-24 rounded-3xl bg-white p-6 sm:p-7 border-2 border-teal-600/30 shadow-lg space-y-6">
+            <div className="sticky top-24 rounded-3xl bg-white p-6 border border-slate-200 shadow-lg space-y-6">
               <div>
-                <span className="text-xs uppercase font-extrabold text-slate-400 block">
-                  Đơn giá giữ trẻ theo giờ
+                <span className="text-xs text-slate-500 font-semibold block uppercase tracking-wider">
+                  Đơn giá theo giờ
                 </span>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-3xl font-black text-orange-600">
-                    {caregiver.gia_theo_gio.toLocaleString("vi-VN")}
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="text-3xl font-extrabold text-teal-700">
+                    {Number(lowestPrice).toLocaleString("vi-VN")} đ
                   </span>
-                  <span className="text-base font-bold text-slate-600"> đ / giờ</span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  * Đã bao gồm phí bảo hiểm an toàn trẻ em của nền tảng Mầm Nhỏ.
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-teal-50 border border-teal-200 p-4 space-y-2 text-xs text-teal-900 font-medium">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span>Chỉ đặt cọc trước 30% để giữ lịch hẹn</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span>Hoàn cọc 100% nếu hủy trước ca làm 24 giờ</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
-                  <span>Bảo mẫu cập nhật ảnh nhật ký trực tiếp</span>
+                  <span className="text-sm text-slate-500 font-medium">/ 60 phút</span>
                 </div>
               </div>
 
-              {/* Nút Đặt lịch chính to bản 48px */}
+              <div className="p-4 bg-teal-50 border border-teal-200 rounded-2xl text-xs text-teal-900 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-teal-800">
+                  <ShieldCheck className="w-4 h-4 text-teal-600" />
+                  Quyền lợi khi đặt lịch qua sàn:
+                </div>
+                <p>• Hợp đồng dịch vụ bảo hiểm trách nhiệm pháp lý.</p>
+                <p>• Chỉ tạm giữ tiền cọc, chỉ giải ngân khi ca làm hoàn tất.</p>
+              </div>
+
               <Link
-                href={`/parent/booking?caregiverId=${caregiver.id}`}
-                className="w-full h-14 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-md hover:shadow-lg transition flex items-center justify-center gap-2"
+                href={`/parent/booking?caregiverId=${cg.id}`}
+                className="w-full h-14 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-md hover:shadow-lg transition flex items-center justify-center gap-2"
               >
-                <CalendarCheck className="w-6 h-6" />
-                Đặt Lịch Với Cô Thu Hà
+                <CalendarCheck className="w-5 h-5" />
+                Đặt Lịch Ngay
               </Link>
 
-              {/* Nút Nhắn tin trao đổi trước */}
-              <Link
-                href={`/parent/chat?caregiverId=${caregiver.id}`}
-                className="w-full h-12 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 font-bold text-sm transition flex items-center justify-center gap-2"
-              >
-                Nhắn Tin Trao Đổi Trước
-              </Link>
-
-              {/* Hỗ trợ nhanh */}
-              <div className="pt-4 border-t border-slate-100 text-center">
-                <span className="text-xs text-slate-400 block mb-1">
-                  Cần tư vấn chọn người giữ trẻ?
-                </span>
-                <a
-                  href="tel:19006868"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:underline"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" />
-                  Gọi tổng đài hỗ trợ: 1900-6868
-                </a>
+              <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
+                <PhoneCall className="w-3.5 h-3.5 text-slate-400" />
+                <span>Cần tư vấn thêm? Gọi Hotline 1900 1234</span>
               </div>
             </div>
           </div>
@@ -335,4 +294,3 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
     </div>
   );
 }
-

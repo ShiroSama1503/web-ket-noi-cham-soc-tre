@@ -1,40 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-
-// Mock data - sẽ thay bằng API GET /api/bookings/{id}/family-profile
-const mockFamilyProfile = {
-  bookingId: "BK001",
-  parent: {
-    name: "Chị Nguyễn Thị Lan",
-    phone: "0901 234 567",
-    emergencyPhone: "0901 234 567",
-    address: "123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM",
-    mapUrl: "https://maps.google.com/?q=10.776,106.693",
-    note: "Mẹ làm ca sáng từ 7:30 - 17:00. Ông nội ở tầng dưới, có thể liên hệ nếu khẩn cấp.",
-  },
-  children: [
-    {
-      id: "c1",
-      name: "Bé Minh Anh",
-      age: 4,
-      gender: "Bé trai",
-      bloodType: "O+",
-      allergies: ["Đậu phộng", "Phấn hoa"],
-      medicalNotes: "Hen suyễn nhẹ khi trời lạnh — có bình xịt Ventolin để trên tủ bếp.",
-      personality: "Bé hiếu động, thích xe ô tô và khủng long. Đôi khi bướng bỉnh khi buồn ngủ.",
-      learningGoals: [
-        "Không cho xem iPad quá 30 phút/ngày",
-        "Kèm 45 phút phát âm tiếng Anh buổi sáng",
-        "Giờ ngủ trưa: 12:30 - 14:00",
-      ],
-      mealPreferences: "Không ăn cà rốt. Thích cơm với thịt kho. Uống sữa 200ml sau bữa trưa.",
-      avatar: null,
-    },
-  ],
-  shiftDate: "2025-11-15",
-  shiftTime: "08:00 - 17:00",
-};
+import { getBookingFamilyProfile, FamilyProfileResponse } from "@/lib/api";
 
 const formatDate = (dateStr: string) =>
   new Date(dateStr).toLocaleDateString("vi-VN", {
@@ -45,20 +13,69 @@ const formatDate = (dateStr: string) =>
   });
 
 export default function FamilyProfileClient({ id }: { id: string }) {
-  const profile = mockFamilyProfile; // Fetch by id in actual integration
+  const [profile, setProfile] = useState<FamilyProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadData() {
+      try {
+        const data = await getBookingFamilyProfile(id);
+        if (isMounted && data) {
+          setProfile(data);
+        }
+      } catch (err) {
+        console.error("Error loading family profile from database:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+    loadData();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto py-16 text-center">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-500 border-t-transparent mb-4"></div>
+        <p className="text-slate-600 font-medium">Đang tải hồ sơ từ Database...</p>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="max-w-3xl mx-auto py-12 text-center">
+        <p className="text-slate-600 mb-4">Không tìm thấy hồ sơ phụ huynh & bé trong hệ thống.</p>
+        <Link
+          href="/caregiver/bookings"
+          className="px-6 py-2.5 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 transition"
+        >
+          Quay lại danh sách ca làm
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade-in-up max-w-3xl mx-auto">
       {/* Back */}
-      <Link
-        href="/caregiver/bookings"
-        className="inline-flex items-center gap-2 text-teal-600 hover:text-teal-700 font-semibold mb-6 transition-colors"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
-        Quay lại danh sách yêu cầu
-      </Link>
+      <div className="flex items-center justify-between mb-6">
+        <Link
+          href="/caregiver/bookings"
+          className="inline-flex items-center gap-2 text-teal-600 hover:text-teal-700 font-semibold transition-colors"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Quay lại danh sách yêu cầu
+        </Link>
+        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
+          ● Dữ liệu Supabase Live
+        </span>
+      </div>
 
       {/* Header */}
       <div className="mb-6">
@@ -120,7 +137,7 @@ export default function FamilyProfileClient({ id }: { id: string }) {
         <div key={child.id} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 mb-6">
           <div className="flex items-center gap-4 mb-6">
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-orange-300 to-orange-500 flex items-center justify-center text-white font-bold text-2xl flex-shrink-0">
-              {child.name.charAt(3)}
+              {child.name.slice(0, 2)}
             </div>
             <div>
               <h2 className="text-2xl font-bold text-slate-900">{child.name}</h2>

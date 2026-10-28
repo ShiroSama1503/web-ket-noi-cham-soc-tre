@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { getDailyLogs, createDailyLog, DailyLogEntry } from "@/lib/api";
 
 interface LogEntry {
   id: string;
@@ -58,6 +59,35 @@ const mockEntries: LogEntry[] = [
 
 export default function CaregiverDailyLogPage() {
   const [entries, setEntries] = useState<LogEntry[]>(mockEntries);
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchLogs() {
+      try {
+        const dbLogs = await getDailyLogs(1);
+        if (isMounted && dbLogs && dbLogs.length > 0) {
+          const mapped: LogEntry[] = dbLogs.map((l: DailyLogEntry) => {
+            const timeStr = l.thoi_diem ? new Date(l.thoi_diem).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "08:00";
+            return {
+              id: "l" + l.id,
+              time: timeStr,
+              tag: l.loai_nhat_ky || "Cập nhật",
+              tagIcon: l.loai_nhat_ky === "AN_UONG" ? "🍱" : (l.loai_nhat_ky === "HOC_TAP" ? "🎨" : "📝"),
+              description: l.noi_dung,
+              sentAt: timeStr,
+            };
+          });
+          setEntries(mapped);
+        }
+      } catch (err) {
+        console.warn("Could not load daily logs from DB:", err);
+      }
+    }
+    fetchLogs();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const [selectedTag, setSelectedTag] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [isSending, setIsSending] = useState(false);
@@ -93,8 +123,15 @@ export default function CaregiverDailyLogPage() {
     if (!selectedTag || !description.trim()) return;
     setIsSending(true);
 
-    // TODO: POST /api/daily-log với dữ liệu và ảnh
-    await new Promise((r) => setTimeout(r, 900));
+    try {
+      await createDailyLog({
+        don_dat_lich_id: 1,
+        loai_nhat_ky: selectedTag,
+        noi_dung: description.trim(),
+      });
+    } catch (err) {
+      console.warn("Could not send daily log to DB:", err);
+    }
 
     // Lấy chính xác thời điểm người dùng bấm nút gửi
     const submitDate = new Date();

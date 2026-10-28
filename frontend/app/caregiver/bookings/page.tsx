@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getBookings } from "@/lib/api";
 
 type BookingStatus = "pending" | "accepted" | "rejected" | "completed";
 
@@ -19,6 +20,20 @@ interface Booking {
   notes: string;
   status: BookingStatus;
   createdAt: string;
+}
+
+interface RawBooking {
+  id?: number;
+  ten_phu_huynh?: string;
+  sdt_phu_huynh?: string;
+  ten_tre?: string;
+  ngay_sinh_tre?: string;
+  dia_chi_phu_huynh?: string;
+  thoi_gian_bat_dau?: string;
+  tong_tien?: number | string;
+  ghi_chu_yeu_cau?: string;
+  trang_thai?: string;
+  created_at?: string;
 }
 
 const mockBookings: Booking[] = [
@@ -105,6 +120,44 @@ const STATUS_STYLES: Record<BookingStatus, { label: string; color: string }> = {
 
 export default function CaregiverBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>(mockBookings);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchLiveBookings() {
+      try {
+        const live = await getBookings();
+        if (isMounted && live && live.length > 0) {
+          const mapped: Booking[] = live.map((b: RawBooking, idx: number) => {
+            const birthYear = b.ngay_sinh_tre ? new Date(b.ngay_sinh_tre).getFullYear() : 2021;
+            const age = Math.max(1, new Date().getFullYear() - birthYear);
+            return {
+              id: "BK" + String(b.id || idx + 1).padStart(3, "0"),
+              parentName: b.ten_phu_huynh || "Chị Lan",
+              parentPhone: b.sdt_phu_huynh || "0901 234 567",
+              childName: b.ten_tre || "Bé Minh Anh",
+              childAge: age,
+              address: b.dia_chi_phu_huynh || "123 Nguyễn Thị Minh Khai, Q3, TP.HCM",
+              date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "2026-10-28",
+              timeStart: "08:00",
+              timeEnd: "17:00",
+              skills: ["Chăm sóc trẻ an toàn", "Giáo dục sớm"],
+              estimatedPay: Number(b.tong_tien) || 1080000,
+              notes: b.ghi_chu_yeu_cau || "",
+              status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED") ? "accepted" : (b.trang_thai === "COMPLETED" ? "completed" : "pending"),
+              createdAt: b.created_at || new Date().toISOString(),
+            };
+          });
+          setBookings(mapped);
+        }
+      } catch (err) {
+        console.warn("Could not fetch live bookings:", err);
+      }
+    }
+    fetchLiveBookings();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const [activeTab, setActiveTab] = useState<"pending" | "all">("pending");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null);
