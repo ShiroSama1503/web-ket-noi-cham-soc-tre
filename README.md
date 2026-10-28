@@ -15,15 +15,16 @@
 * **Quản lý Hồ sơ trẻ nhỏ (`/parent/children`):** Khai báo và quản lý hồ sơ của từng bé trong gia đình: nhóm máu, tiền sử bệnh nền, cảnh báo dị ứng thực phẩm nghiêm ngặt, thói quen sinh hoạt và món ăn yêu thích. Dữ liệu được lưu trữ và cập nhật trực tiếp trên Supabase Database.
 * **Tìm kiếm & Bộ lọc thông minh (`/parent/search`):** Tìm kiếm bảo mẫu/người giữ trẻ theo kỹ năng chuyên môn (Montessori, Chăm trẻ sơ sinh, Tiếng Anh giao tiếp, Toán tư duy, Vận động thể chất...), lọc theo khoảng giá theo giờ, khu vực địa bàn và trạng thái đã xác minh KYC.
 * **Chi tiết Người giữ trẻ (`/parent/caregiver/[id]`):** Xem chi tiết hồ sơ kinh nghiệm, văn bằng/chứng chỉ được sàn kiểm duyệt, bảng giá các gói dịch vụ niêm yết, lịch rảnh trong tuần và đánh giá từ các phụ huynh khác.
-* **Đặt lịch dịch vụ (`/parent/booking`):** Chọn bé, chọn khung giờ/gói dịch vụ, hệ thống tự động tính tổng tiền và số tiền cọc (25%) cần thanh toán.
+* **Đặt lịch dịch vụ (`/parent/booking`):** Chọn bé, chọn khung giờ/gói dịch vụ, hệ thống tự động tính tổng tiền và số tiền cọc 30%; yêu cầu được lưu với giao dịch cọc ở trạng thái chờ đối soát.
 * **Khung Chat thời gian thực (`/parent/chat`):** Trao đổi trực tiếp 1-1 giữa phụ huynh và người giữ trẻ trước và trong ca làm.
 * **Dòng thời gian Nhật ký ca làm (`/parent/daily-log`):** Giám sát tiến độ ca làm theo thời gian thực (check-in nhận trẻ, bữa ăn trưa, uống thuốc, giấc ngủ, học tập và ảnh đính kèm).
 * **Đánh giá & Phản hồi (`/parent/reviews`):** Đánh giá chất lượng dịch vụ theo sao (1-5★) và phản hồi chi tiết sau khi hoàn thành ca làm.
 
 #### 2. Phân hệ Người Giữ Trẻ (Caregiver Portal)
-* **Đăng ký chuyên môn & KYC (`/caregiver/kyc`):** Khai báo thông tin cá nhân, số năm kinh nghiệm, tải lên hình ảnh CCCD 2 mặt và các văn bằng/chứng chỉ nghiệp vụ sư phạm để ban quản trị phê duyệt.
+* **Đăng ký chuyên môn & KYC (`/caregiver/kyc`):** Tải trực tiếp CCCD 2 mặt và các văn bằng/chứng chỉ lên storage riêng của backend; tài liệu được lưu ở trạng thái chờ ban quản trị phê duyệt.
 * **Lịch làm việc thông minh (`/caregiver/calendar`):** Quản lý trạng thái Rảnh/Bận linh hoạt theo 3 ca mỗi ngày (Sáng: 08:00 - 12:00, Chiều: 13:30 - 17:30, Tối: 18:00 - 21:00) cho cả tuần.
 * **Quản lý Yêu cầu đặt lịch (`/caregiver/bookings`):** Danh sách các đơn đặt lịch từ phụ huynh, cho phép chấp nhận hoặc từ chối kèm lý do cụ thể.
+* **Lịch làm việc (`/caregiver/calendar`):** Đọc và lưu các khung giờ rảnh theo tuần; các ca đã được xác nhận không thể bị ghi đè.
 * **Hồ sơ Phụ huynh & Bé của ca làm (`/caregiver/bookings/[id]/family-profile`):** Hiển thị chi tiết liên hệ phụ huynh, địa chỉ làm việc kèm link mở Google Maps chỉ đường, đặc biệt là **khối cảnh báo dị ứng to màu đỏ** và các lưu ý y tế khẩn cấp của bé.
 * **Cập nhật Nhật ký ca làm (`/caregiver/daily-log`):** Gửi báo cáo ngắn theo thời gian thực kèm nhãn hoạt động nhanh (Ăn uống, Học tập, Sức khỏe, Nghỉ ngơi...) và chụp/tải ảnh xác nhận về cho phụ huynh.
 * **Quản lý Thu nhập & Ví (`/caregiver/income` & `/caregiver/earnings`):** Theo dõi số dư khả dụng, biểu đồ thống kê doanh thu theo tuần/tháng và lịch sử giao dịch thanh toán.
@@ -85,7 +86,7 @@ web-ket-noi-cham-soc-tre/
 │       │   └── Models/                # Eloquent Models (User, Caregiver, Skill...)
 │       ├── database/
 │       │   ├── migrations/            # Laravel Database Migrations
-│       │   └── seeders/               # DemoDataSeeder.php (Dữ liệu mẫu chuẩn)
+│       │   └── seeders/               # Seeders nghiệp vụ (không chứa dữ liệu mẫu)
 │       ├── routes/
 │       │   ├── api.php                # 16 REST API endpoints cho Frontend
 │       │   └── web.php                # Cổng vào Admin & Web routes
@@ -158,13 +159,7 @@ git checkout develop
    ```
    *(Nếu hệ thống chưa cấu hình đầy đủ ext-intl tạm thời, có thể dùng: `composer install --ignore-platform-req=ext-intl`)*
 
-4. **Nạp dữ liệu mẫu (Seeder) vào Supabase Database:**
-   ```bash
-   php artisan db:seed --class=DemoDataSeeder
-   ```
-   *(Lệnh này sẽ tự động nạp hồ sơ người giữ trẻ đã KYC, phụ huynh, hồ sơ các bé có cảnh báo dị ứng, đơn đặt lịch và nhật ký mẫu).*
-
-5. **Khởi chạy máy chủ Backend API:**
+4. **Khởi chạy máy chủ Backend API:**
    ```bash
    php artisan serve --port=8000
    ```
@@ -237,4 +232,3 @@ php artisan route:list --path=api
 * **Kho lưu trữ (Repository):** [https://github.com/jovee112/web-ket-noi-cham-soc-tre](https://github.com/jovee112/web-ket-noi-cham-soc-tre)
 * **Nhánh phát triển chính:** `develop`
 * **Bản quyền:** © 2025 – 2026 Mầm Nhỏ Team. All rights reserved.
-

@@ -1,29 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, LoaderCircle, LogOut, Pencil, X } from "lucide-react";
+import {
+  AccountProfile,
+  getAccountProfile,
+  updateAccountProfile,
+} from "@/lib/api";
+import { createClient } from "@/lib/supabase/client";
 
-// Mock data - sẽ được thay bằng API thực
-const mockProfile = {
-  name: "Nguyễn Thị Thu Hà",
+const emptyProfile = {
+  name: "",
   avatar: null,
-  age: 28,
-  phone: "0912 345 678",
-  address: "Quận 3, TP.HCM",
-  experience: "5 năm",
-  bio: "Tôi có 5 năm kinh nghiệm chăm sóc trẻ từ 6 tháng đến 10 tuổi. Tốt nghiệp Sư phạm Mầm non và có chứng chỉ sơ cấp cứu Nhi khoa. Tôi yêu trẻ, kiên nhẫn và tận tâm trong từng ca làm việc.",
-  rating: 4.9,
-  reviewCount: 42,
-  completedJobs: 156,
-  kyc_status: "verified", // 'pending' | 'verified' | 'rejected'
-  skills: [
-    { id: 1, name: "Chăm trẻ sơ sinh", level: "Chuyên nghiệp", category: "Chăm sóc cơ bản" },
-    { id: 2, name: "Tiếng Anh giao tiếp", level: "Trung cấp", category: "Học thuật" },
-    { id: 3, name: "Kèm Toán tiểu học", level: "Chuyên nghiệp", category: "Học thuật" },
-    { id: 4, name: "Vẽ tranh", level: "Cơ bản", category: "Năng khiếu nghệ thuật" },
-    { id: 5, name: "Yoga thiếu nhi", level: "Cơ bản", category: "Thể thao" },
-  ],
-  hourlyRate: 120000,
-  districts: ["Quận 1", "Quận 3", "Quận Bình Thạnh"],
+  age: 0,
+  phone: "",
+  address: "",
+  experience: "",
+  bio: "",
+  rating: 0,
+  reviewCount: 0,
+  completedJobs: 0,
+  kyc_status: "not_submitted",
+  skills: [] as Array<{ id: number; name: string; level: string; category: string }>,
+  hourlyRate: 0,
+  districts: [] as string[],
 };
 
 const levelColors: Record<string, string> = {
@@ -33,6 +34,15 @@ const levelColors: Record<string, string> = {
 };
 
 const KYC_STATUS_MAP = {
+  not_submitted: {
+    label: "Chưa gửi hồ sơ xác thực",
+    color: "bg-slate-50 text-slate-700 border-slate-200",
+    icon: (
+      <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    ),
+  },
   verified: {
     label: "Đã xác thực hồ sơ & Bằng cấp",
     color: "bg-blue-50 text-blue-700 border-blue-200",
@@ -63,27 +73,123 @@ const KYC_STATUS_MAP = {
 };
 
 export default function CaregiverProfilePage() {
-  const [profile] = useState(mockProfile);
+  const [profile, setProfile] = useState(emptyProfile);
   const [editMode, setEditMode] = useState(false);
+  const [name, setName] = useState(profile.name);
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState(profile.phone);
+  const [address, setAddress] = useState(profile.address);
+  const [experience, setExperience] = useState(profile.experience);
   const [bio, setBio] = useState(profile.bio);
-  const [hourlyRate, setHourlyRate] = useState(profile.hourlyRate);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
 
-  const kycStatus = KYC_STATUS_MAP[profile.kyc_status as keyof typeof KYC_STATUS_MAP];
+  useEffect(() => {
+    let active = true;
+    getAccountProfile()
+      .then((data: AccountProfile) => {
+        if (!active) return;
+        const caregiver = data.profile;
+        const nextProfile = {
+          ...emptyProfile,
+          name: data.user.ho_ten,
+          phone: data.user.so_dien_thoai ?? "",
+          address: caregiver?.dia_chi_lam_viec ?? "",
+          experience: caregiver?.kinh_nghiem_nam
+            ? `${caregiver.kinh_nghiem_nam} năm`
+            : "Chưa cập nhật",
+          bio: caregiver?.gioi_thieu ?? "",
+          kyc_status:
+            caregiver?.trang_thai_kyc?.toLowerCase() ?? "not_submitted",
+          skills: (data.skills ?? []).map((skill) => ({
+            id: skill.id,
+            name: skill.ten,
+            level: skill.muc_do ?? "Cơ bản",
+            category: skill.nhom_ky_nang,
+          })),
+          districts: caregiver?.dia_chi_lam_viec
+            ? [caregiver.dia_chi_lam_viec]
+            : [],
+        };
+        setProfile(nextProfile);
+        setEmail(data.user.email);
+        setName(nextProfile.name);
+        setPhone(nextProfile.phone);
+        setAddress(nextProfile.address);
+        setExperience(nextProfile.experience);
+        setBio(nextProfile.bio);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Không thể tải hồ sơ tài khoản.",
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const kycStatus =
+    KYC_STATUS_MAP[profile.kyc_status as keyof typeof KYC_STATUS_MAP] ??
+    KYC_STATUS_MAP.not_submitted;
 
   const handleSave = async () => {
     setIsLoading(true);
-    // TODO: Gọi API PATCH /api/caregiver/profile
-    await new Promise((r) => setTimeout(r, 1000));
-    setIsLoading(false);
-    setEditMode(false);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    try {
+      await updateAccountProfile({
+        ho_ten: name.trim(),
+        so_dien_thoai: phone.trim(),
+        gioi_thieu: bio.trim(),
+        kinh_nghiem_nam: Number.parseInt(experience, 10) || 0,
+        dia_chi_lam_viec: address.trim(),
+      });
+      setProfile((current) => ({
+        ...current,
+        name: name.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        experience: experience.trim() || "Chưa cập nhật",
+        bio: bio.trim(),
+        districts: address.trim() ? [address.trim()] : [],
+      }));
+      setEditMode(false);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Không thể cập nhật hồ sơ tài khoản.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
+  async function handleSignOut() {
+    setLoggingOut(true);
+    setLoadError(null);
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) {
+      setLoadError("Không thể đăng xuất. Vui lòng thử lại.");
+      setLoggingOut(false);
+      return;
+    }
+    router.push("/");
+    router.refresh();
+  }
+
   return (
-    <div className="animate-fade-in-up">
+    <div className={`animate-fade-in-up ${editMode ? "pb-28" : ""}`}>
       {/* Success Banner */}
       {saveSuccess && (
         <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3 text-green-800 font-semibold text-base">
@@ -93,22 +199,31 @@ export default function CaregiverProfilePage() {
           Đã lưu thông tin thành công!
         </div>
       )}
+      {loadError && (
+        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-700">
+          {loadError}
+        </div>
+      )}
 
       {/* Page Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Hồ Sơ Chuyên Môn</h1>
-          <p className="text-slate-500 mt-1">Quản lý thông tin cá nhân và kỹ năng chuyên môn của bạn</p>
+          <h1 className="text-3xl font-bold text-slate-900">Hồ sơ tài khoản</h1>
+          <p className="text-slate-500 mt-1">Xem thông tin tài khoản và hồ sơ chuyên môn của bạn</p>
         </div>
         <button
-          id="edit-profile-btn"
-          onClick={() => setEditMode(!editMode)}
-          className="h-12 px-6 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-base transition-all flex items-center gap-2"
+          type="button"
+          onClick={handleSignOut}
+          disabled={loggingOut}
+          aria-busy={loggingOut}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-bold text-rose-600 shadow-sm transition hover:bg-rose-50 active:scale-[.98] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 sm:w-auto"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-          </svg>
-          {editMode ? "Hủy chỉnh sửa" : "Chỉnh sửa"}
+          {loggingOut ? (
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          )}
+          {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
         </button>
       </div>
 
@@ -164,6 +279,46 @@ export default function CaregiverProfilePage() {
 
             {/* Bio */}
             <div className="mt-6 pt-6 border-t border-slate-100">
+              {editMode && (
+                <div className="mb-5 grid gap-4 sm:grid-cols-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    Họ và tên
+                    <input
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                      required
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Số điện thoại
+                    <input
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Kinh nghiệm (năm)
+                    <input
+                      type="number"
+                      min="0"
+                      max="80"
+                      value={experience.replace(/\D/g, "")}
+                      onChange={(event) => setExperience(event.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Địa chỉ làm việc
+                    <input
+                      value={address}
+                      onChange={(event) => setAddress(event.target.value)}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                    />
+                  </label>
+                </div>
+              )}
               <label className="block text-base font-semibold text-slate-800 mb-2">Giới thiệu bản thân</label>
               {editMode ? (
                 <textarea
@@ -178,22 +333,27 @@ export default function CaregiverProfilePage() {
               )}
             </div>
 
-            {/* Hourly rate edit */}
-            {editMode && (
-              <div className="mt-4">
-                <label className="block text-base font-semibold text-slate-800 mb-2">
-                  Giá dịch vụ (đồng/giờ)
-                </label>
-                <input
-                  id="hourly-rate-input"
-                  type="number"
-                  value={hourlyRate}
-                  onChange={(e) => setHourlyRate(Number(e.target.value))}
-                  className="w-full h-12 px-4 rounded-xl border-2 border-slate-200 focus:border-teal-600 focus:outline-none text-base text-slate-800"
-                />
-              </div>
-            )}
           </div>
+
+          {!editMode && (
+            <div className="rounded-3xl border border-teal-200 bg-teal-50 p-5">
+              <p className="text-sm text-teal-800">
+                Bạn muốn cập nhật thông tin cá nhân hoặc hồ sơ chuyên môn?
+              </p>
+              <button
+                id="edit-profile-btn"
+                type="button"
+                onClick={() => {
+                  setLoadError(null);
+                  setEditMode(true);
+                }}
+                className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 font-bold text-white shadow-sm transition hover:bg-teal-700 active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                Thay đổi thông tin tài khoản
+              </button>
+            </div>
+          )}
 
           {/* Skills Card */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8">
@@ -201,7 +361,10 @@ export default function CaregiverProfilePage() {
               <h3 className="text-xl font-bold text-slate-900">Kỹ Năng Chuyên Môn</h3>
               <button
                 id="add-skill-btn"
-                className="h-10 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-semibold text-sm transition-all flex items-center gap-1.5"
+                type="button"
+                disabled
+                title="Tính năng đang được phát triển"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-4 text-sm font-semibold text-teal-700 opacity-60 transition-all disabled:cursor-not-allowed"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -255,6 +418,12 @@ export default function CaregiverProfilePage() {
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-base text-slate-700">
                 <svg className="w-5 h-5 text-teal-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 9h18a2 2 0 002-2V7a2 2 0 00-2-2H3a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                {email || "Chưa cập nhật"}
+              </div>
+              <div className="flex items-center gap-3 text-base text-slate-700">
+                <svg className="w-5 h-5 text-teal-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 </svg>
                 {profile.phone}
@@ -296,26 +465,31 @@ export default function CaregiverProfilePage() {
 
       {/* Fixed Save Button (when in edit mode) */}
       {editMode && (
-        <div className="fixed bottom-6 right-6 z-40">
+        <div className="fixed inset-x-4 bottom-4 z-40 flex items-center gap-3 sm:inset-x-auto sm:bottom-6 sm:right-6">
+          <button
+            type="button"
+            onClick={() => setEditMode(false)}
+            className="inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 font-bold text-slate-700 shadow-lg transition hover:bg-slate-50 active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 sm:flex-none sm:px-6"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Hủy
+          </button>
           <button
             id="save-profile-btn"
+            type="button"
             onClick={handleSave}
             disabled={isLoading}
-            className="h-14 px-8 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center gap-3 disabled:opacity-60"
+            aria-busy={isLoading}
+            className="inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-4 text-base font-bold text-white shadow-lg transition-all hover:bg-teal-700 hover:shadow-xl active:scale-[.98] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 sm:flex-none sm:gap-3 sm:px-8 sm:text-lg"
           >
             {isLoading ? (
               <>
-                <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
+                <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
                 Đang lưu...
               </>
             ) : (
               <>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
+                <Check className="h-5 w-5" aria-hidden="true" />
                 Lưu thông tin
               </>
             )}

@@ -6,17 +6,14 @@ import {
   Star,
   ShieldCheck,
   CheckCircle2,
-  CalendarCheck,
-  Heart,
-  MessageSquare,
   ThumbsUp,
   Award
 } from "lucide-react";
 
 export default function ParentReviewPage() {
-  const [safetyRating, setSafetyRating] = useState<number>(5);
-  const [skillRating, setSkillRating] = useState<number>(5);
-  const [attitudeRating, setAttitudeRating] = useState<number>(5);
+  const [safetyRating, setSafetyRating] = useState<number>(0);
+  const [skillRating, setSkillRating] = useState<number>(0);
+  const [attitudeRating, setAttitudeRating] = useState<number>(0);
 
   const [comment, setComment] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -49,25 +46,9 @@ export default function ParentReviewPage() {
                 Đánh giá của bạn giúp cộng đồng phụ huynh lựa chọn người giữ trẻ uy tín và giúp bảo mẫu không ngừng nâng cao chất lượng chăm sóc.
               </p>
 
-              {/* Thông tin ca làm việc vừa kết thúc */}
-              <div className="mt-5 p-4 rounded-2xl bg-teal-50/70 border border-teal-200 flex items-center justify-between text-left max-w-md mx-auto">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-white border border-teal-200 flex items-center justify-center text-2xl shadow-xs">
-                    👩‍🏫
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-base">
-                      Cô Nguyễn Thị Thu Hà
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Ca làm ngày 28/10 • Chăm sóc Bé Bắp (4 giờ)
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-teal-200">
-                  Đã hoàn thành
-                </span>
-              </div>
+              <p className="mt-5 text-sm text-slate-500">
+                Chọn một ca đã hoàn thành để gửi đánh giá.
+              </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8">
@@ -190,7 +171,7 @@ export default function ParentReviewPage() {
                 <textarea
                   rows={4}
                   required
-                  placeholder="Ví dụ: Cô Thu Hà rất nhiệt tình và yêu trẻ. Bé nhà mình rất thích được cô kể chuyện và kèm học từ vựng tiếng Anh..."
+                  placeholder="Chia sẻ trải nghiệm thực tế của bạn..."
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   className="w-full p-4 rounded-2xl border border-slate-300 focus:border-teal-600 text-base leading-relaxed"
@@ -226,7 +207,7 @@ export default function ParentReviewPage() {
               Cảm Ơn Đánh Giá Của Bạn!
             </h2>
             <p className="max-w-md mx-auto text-base text-slate-600 leading-relaxed">
-              Phản hồi của bạn đã được ghi nhận vào hồ sơ công khai của <strong>Cô Nguyễn Thị Thu Hà</strong> và tích lũy điểm uy tín trên nền tảng Mầm Nhỏ.
+              Phản hồi của bạn đã được ghi nhận vào hồ sơ công khai của người giữ trẻ.
             </p>
 
             <div className="pt-4 flex flex-col sm:flex-row gap-3 justify-center">
@@ -249,4 +230,3 @@ export default function ParentReviewPage() {
     </div>
   );
 }
-

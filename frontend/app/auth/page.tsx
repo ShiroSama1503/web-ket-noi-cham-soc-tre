@@ -5,43 +5,26 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft, Heart, LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import {
+  ApplicationRole,
+  createApplicationProfile,
+  getOrCreateApplicationRole,
+  getRoleHome,
+} from "@/lib/auth-role";
 
 type AuthMode = "login" | "signup";
-type ApplicationRole = "PHU_HUYNH" | "NGUOI_GIU_TRE";
 
 export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [role, setRole] = useState<ApplicationRole>("PHU_HUYNH");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  async function createApplicationProfile(accessToken: string) {
-    const apiBase = (
-      process.env.NEXT_PUBLIC_LARAVEL_API_URL ||
-      process.env.LARAVEL_API_URL ||
-      "http://127.0.0.1:8000"
-    ).replace(/\/+$/, "");
-    const response = await fetch(`${apiBase}/api/auth/profile`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ name, role }),
-    });
-
-    if (!response.ok) {
-      const result = (await response.json().catch(() => null)) as {
-        message?: string;
-      } | null;
-      throw new Error(result?.message || "Không thể tạo hồ sơ ứng dụng.");
-    }
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,6 +43,7 @@ export default function AuthPage() {
               options: {
                 data: {
                   full_name: name,
+                  so_dien_thoai: phone.trim(),
                   role,
                 },
               },
@@ -71,15 +55,30 @@ export default function AuthPage() {
 
       if (mode === "signup") {
         if (result.data.session) {
-          await createApplicationProfile(result.data.session.access_token);
-          setMessage("Đăng ký thành công. Bạn có thể bắt đầu sử dụng dịch vụ.");
-        } else {
-          setMessage(
-            "Đăng ký thành công. Hãy kiểm tra email để xác nhận tài khoản trước khi đăng nhập.",
+          await createApplicationProfile(
+            result.data.session.access_token,
+            name,
+            role,
+            phone.trim(),
           );
+          router.replace(getRoleHome(role));
+          router.refresh();
+          return;
         }
+        setMessage(
+          "Đăng ký thành công. Hãy kiểm tra email để xác nhận tài khoản trước khi đăng nhập.",
+        );
       } else {
-        router.push("/");
+        if (!result.data.user || !result.data.session) {
+          throw new Error("Supabase không trả về phiên đăng nhập hợp lệ.");
+        }
+        const currentRole = await getOrCreateApplicationRole(
+          result.data.session.access_token,
+          result.data.user.user_metadata,
+          result.data.user.email ?? email.trim(),
+        );
+        router.replace(getRoleHome(currentRole));
+        router.refresh();
       }
     } catch (caughtError) {
       setError(
@@ -166,6 +165,20 @@ export default function AuthPage() {
                     <option value="PHU_HUYNH">Phụ huynh</option>
                     <option value="NGUOI_GIU_TRE">Người giữ trẻ / Gia sư</option>
                   </select>
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-base font-semibold text-slate-800">
+                    Số điện thoại
+                  </span>
+                  <input
+                    required
+                    type="tel"
+                    maxLength={20}
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    className="h-12 w-full rounded-xl border-2 border-slate-200 px-4 text-base outline-none focus:border-teal-600"
+                    placeholder="Ví dụ: 0901234567"
+                  />
                 </label>
               </>
             )}

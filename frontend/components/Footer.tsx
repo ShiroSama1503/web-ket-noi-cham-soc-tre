@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, ShieldCheck, PhoneCall, Mail, MapPin } from "lucide-react";
+import { Heart, ShieldCheck } from "lucide-react";
 
 export default function Footer() {
   const pathname = usePathname();
@@ -15,7 +15,7 @@ export default function Footer() {
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           {/* Col 1: Brand Info */}
           <div className="space-y-4 md:col-span-1">
             <Link href="/" className="flex items-center gap-2.5">
@@ -93,34 +93,10 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Col 4: Hỗ trợ khẩn cấp */}
-          <div className="rounded-2xl bg-slate-50 p-5 border border-slate-200 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-rose-600" />
-              Tổng đài hỗ trợ 24/7
-            </h3>
-            <p className="text-xs text-slate-500">
-              Ưu tiên giải quyết tình huống khẩn cấp và bảo hiểm tai nạn trẻ nhỏ.
-            </p>
-            <a
-              href="tel:19006868"
-              className="block text-center py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-base shadow-xs transition"
-            >
-              Hotline: 1900-6868
-            </a>
-            <div className="pt-2 text-xs text-slate-500 space-y-1">
-              <p className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-slate-400" /> hotro@mamnho.vn
-              </p>
-              <p className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" /> TP. Hồ Chí Minh & Hà Nội
-              </p>
-            </div>
-          </div>
         </div>
 
         <div className="mt-8 border-t border-slate-200 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© 2026 Mầm Nhỏ — Đồ án Web kết nối Phụ huynh và Người giữ trẻ.</p>
+          <p>© 2026 Mầm Nhỏ — Web kết nối Phụ huynh và Người giữ trẻ.</p>
           <div className="flex gap-4">
             <span className="hover:text-slate-800 cursor-pointer">Điều khoản dịch vụ</span>
             <span className="hover:text-slate-800 cursor-pointer">Chính sách bảo mật</span>

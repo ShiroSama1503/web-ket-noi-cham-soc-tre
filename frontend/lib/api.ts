@@ -1,9 +1,27 @@
 // API Client for fetching Caregivers, Parents, Children, and Bookings from Laravel & Supabase Database
+import { createClient } from "@/lib/supabase/client";
 
 export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_LARAVEL_API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  process.env.LARAVEL_API_URL ||
   "http://127.0.0.1:8000";
+
+async function apiFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const supabase = createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (session?.access_token) {
+    headers.set("Authorization", `Bearer ${session.access_token}`);
+  }
+
+  return fetch(input, { ...init, headers });
+}
 
 // --- Types ---
 
@@ -66,34 +84,33 @@ export interface ChildPayload {
   di_ung?: string;
   tinh_cach?: string;
   luu_y_dac_biet?: string;
-  phu_huynh_id?: number;
 }
 
 export interface FamilyProfileResponse {
   booking: Record<string, unknown>;
   parent: {
     name: string;
-    phone: string;
-    emergencyPhone: string;
-    address: string;
-    mapUrl: string;
+    phone: string | null;
+    emergencyPhone: string | null;
+    address: string | null;
+    mapUrl: string | null;
     note?: string;
   };
   children: Array<{
     id: string;
     name: string;
-    age: number;
-    gender: string;
-    bloodType: string;
+    age: number | null;
+    gender: string | null;
+    bloodType: string | null;
     allergies: string[];
     medicalNotes?: string;
     personality?: string;
     learningGoals: string[];
-    mealPreferences: string;
+    mealPreferences: string | null;
     avatar?: string | null;
   }>;
-  shiftDate: string;
-  shiftTime: string;
+  shiftDate: string | null;
+  shiftTime: string | null;
 }
 
 export interface DailyLogEntry {
@@ -105,6 +122,88 @@ export interface DailyLogEntry {
   nguoi_gui: string;
 }
 
+export interface AvailabilitySlot {
+  id?: number;
+  day: number;
+  start: string;
+  end: string;
+}
+
+export interface BookingPayment {
+  amount: number;
+  status: string;
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+  transfer_content: string;
+}
+
+export interface BookingCreationResponse {
+  message: string;
+  booking_id: number;
+  payment: BookingPayment;
+}
+
+export interface AccountProfile {
+  user: {
+    id: number;
+    ho_ten: string;
+    email: string;
+    so_dien_thoai?: string | null;
+    vai_tro: "PHU_HUYNH" | "NGUOI_GIU_TRE";
+  };
+  profile: {
+    gioi_thieu?: string | null;
+    kinh_nghiem_nam?: number | null;
+    dia_chi_lam_viec?: string | null;
+    trang_thai_kyc?: string | null;
+    dia_chi_chi_tiet?: string | null;
+  } | null;
+  skills?: Array<{
+    id: number;
+    ten: string;
+    nhom_ky_nang: string;
+    muc_do?: string | null;
+    kinh_nghiem_nam?: number | null;
+  }>;
+}
+
+export interface AccountProfilePayload {
+  ho_ten: string;
+  so_dien_thoai?: string;
+  gioi_thieu?: string;
+  kinh_nghiem_nam?: number;
+  dia_chi_lam_viec?: string;
+  dia_chi_chi_tiet?: string;
+}
+
+export async function getAccountProfile(): Promise<AccountProfile> {
+  const res = await apiFetch(`${API_BASE_URL}/api/auth/profile`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error("Không thể tải hồ sơ tài khoản.");
+  }
+  return res.json();
+}
+
+export async function updateAccountProfile(
+  data: AccountProfilePayload,
+): Promise<AccountProfile> {
+  const res = await apiFetch(`${API_BASE_URL}/api/auth/profile`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = (await res.json().catch(() => null)) as {
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể cập nhật hồ sơ tài khoản.");
+  }
+  return result as AccountProfile;
+}
+
 // --- API Functions ---
 
 /**
@@ -112,20 +211,15 @@ export interface DailyLogEntry {
  */
 export async function getSkillCategories(): Promise<Skill[]> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/skills/categories`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/skills/categories`, {
       cache: "no-store",
     });
     if (!res.ok) throw new Error("Failed to fetch skills");
     const json = await res.json();
     return json.data || [];
   } catch (error) {
-    console.warn("getSkillCategories API offline, using fallback:", error);
-    return [
-      { id: 2, ten: "Chăm sóc trẻ an toàn", nhom_ky_nang: "CHAM_SOC" },
-      { id: 3, ten: "Toán tư duy cơ bản", nhom_ky_nang: "HOC_VAN" },
-      { id: 4, ten: "Tiếng Anh cơ bản", nhom_ky_nang: "NGOAI_NGU" },
-      { id: 5, ten: "Vận động thể chất", nhom_ky_nang: "THEO_THAO" },
-    ];
+    console.error("getSkillCategories API unavailable:", error);
+    return [];
   }
 }
 
@@ -142,7 +236,7 @@ export async function getCaregivers(params?: {
     if (params?.search) query.set("search", params.search);
 
     const url = `${API_BASE_URL}/api/caregivers${query.toString() ? "?" + query.toString() : ""}`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to fetch caregivers");
     const json = await res.json();
     return json.data || [];
@@ -157,7 +251,7 @@ export async function getCaregivers(params?: {
  */
 export async function getCaregiverById(id: string | number) {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/caregivers/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/caregivers/${id}`, {
       cache: "no-store",
     });
     if (!res.ok) throw new Error("Failed to fetch caregiver");
@@ -171,10 +265,11 @@ export async function getCaregiverById(id: string | number) {
 /**
  * Lấy danh sách hồ sơ trẻ nhỏ từ Database
  */
-export async function getChildren(parentId?: number): Promise<Child[]> {
+export async function getChildren(): Promise<Child[]> {
   try {
-    const url = `${API_BASE_URL}/api/children${parentId ? "?parent_id=" + parentId : ""}`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(`${API_BASE_URL}/api/children`, {
+      cache: "no-store",
+    });
     if (!res.ok) throw new Error("Failed to fetch children");
     const json = await res.json();
     return json.data || [];
@@ -189,7 +284,7 @@ export async function getChildren(parentId?: number): Promise<Child[]> {
  */
 export async function createChild(data: ChildPayload): Promise<Child | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/children`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/children`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -211,7 +306,7 @@ export async function updateChild(
   data: Partial<ChildPayload>
 ): Promise<Child | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/children/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/children/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -230,7 +325,7 @@ export async function updateChild(
  */
 export async function deleteChild(id: number): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/children/${id}`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/children/${id}`, {
       method: "DELETE",
     });
     return res.ok;
@@ -244,19 +339,173 @@ export async function deleteChild(id: number): Promise<boolean> {
  * Lấy hồ sơ Phụ huynh & Bé của một ca làm từ Database
  */
 export async function getBookingFamilyProfile(
-  bookingId: string | number
-): Promise<FamilyProfileResponse | null> {
-  try {
-    const res = await fetch(
-      `${API_BASE_URL}/api/bookings/${bookingId}/family-profile`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) throw new Error("Failed to fetch family profile");
-    return await res.json();
-  } catch (error) {
-    console.warn("getBookingFamilyProfile error:", error);
-    return null;
+  bookingId: string | number,
+  options?: { signal?: AbortSignal },
+): Promise<FamilyProfileResponse> {
+  const normalizedBookingId = String(bookingId).trim();
+  if (!/^\d+$/.test(normalizedBookingId) || Number(normalizedBookingId) <= 0) {
+    throw new Error("Mã đặt lịch không hợp lệ.");
   }
+
+  const res = await apiFetch(
+    `${API_BASE_URL}/api/bookings/${normalizedBookingId}/family-profile`,
+    { cache: "no-store", signal: options?.signal },
+  );
+  const result = (await res.json().catch(() => null)) as
+    | (FamilyProfileResponse & { message?: string })
+    | { message?: string }
+    | null;
+
+  if (!res.ok) {
+    throw new Error(
+      result && "message" in result && result.message
+        ? result.message
+        : "Không thể tải hồ sơ phụ huynh và bé.",
+    );
+  }
+
+  return result as FamilyProfileResponse;
+}
+
+export async function getCaregiverAvailability(): Promise<{
+  slots: AvailabilitySlot[];
+  booked: AvailabilitySlot[];
+}> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/availability`, {
+    cache: "no-store",
+  });
+  const result = (await res.json().catch(() => null)) as {
+    slots?: AvailabilitySlot[];
+    booked?: AvailabilitySlot[];
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể tải lịch rảnh.");
+  }
+  return {
+    slots: result?.slots || [],
+    booked: result?.booked || [],
+  };
+}
+
+export async function updateCaregiverAvailability(
+  slots: AvailabilitySlot[],
+): Promise<void> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/availability`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slots }),
+  });
+  const result = (await res.json().catch(() => null)) as {
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể cập nhật lịch rảnh.");
+  }
+}
+
+export async function submitCaregiverKyc(formData: FormData): Promise<{
+  status: string;
+  message: string;
+}> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/kyc`, {
+    method: "POST",
+    body: formData,
+  });
+  const result = (await res.json().catch(() => null)) as {
+    status?: string;
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể gửi hồ sơ xác thực.");
+  }
+  return {
+    status: result?.status || "PENDING",
+    message: result?.message || "Hồ sơ xác thực đã được gửi.",
+  };
+}
+
+export async function getCaregiverKyc(): Promise<{
+  status: string;
+  documents: Array<{
+    id: number;
+    loai_giay_to: string;
+    ten_giay_to: string;
+    trang_thai_duyet: string;
+    ly_do_tu_choi?: string | null;
+  }>;
+}> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/kyc`, {
+    cache: "no-store",
+  });
+  const result = (await res.json().catch(() => null)) as {
+    status?: string;
+    documents?: Array<{
+      id: number;
+      loai_giay_to: string;
+      ten_giay_to: string;
+      trang_thai_duyet: string;
+      ly_do_tu_choi?: string | null;
+    }>;
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể tải trạng thái xác thực.");
+  }
+  return {
+    status: result?.status || "NOT_SUBMITTED",
+    documents: result?.documents || [],
+  };
+}
+
+export async function updateBookingStatus(
+  id: string | number,
+  status: "ACCEPTED" | "REJECTED",
+  reason?: string,
+): Promise<Record<string, unknown>> {
+  const normalizedId = String(id).replace(/^BK/i, "");
+  if (!/^\d+$/.test(normalizedId)) {
+    throw new Error("Mã đặt lịch không hợp lệ.");
+  }
+
+  const res = await apiFetch(`${API_BASE_URL}/api/bookings/${normalizedId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, reason }),
+  });
+  const result = (await res.json().catch(() => null)) as {
+    data?: Record<string, unknown>;
+    message?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể cập nhật trạng thái đặt lịch.");
+  }
+  return result?.data || {};
+}
+
+export async function createBooking(payload: {
+  nguoi_giu_tre_id: number;
+  tre_nho_id: number;
+  bang_gia_dich_vu_id: number;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  ghi_chu_yeu_cau?: string;
+}): Promise<BookingCreationResponse> {
+  const res = await apiFetch(`${API_BASE_URL}/api/bookings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = (await res.json().catch(() => null)) as
+    | BookingCreationResponse
+    | { message?: string }
+    | null;
+  if (!res.ok) {
+    throw new Error(result && "message" in result && result.message
+      ? result.message
+      : "Không thể tạo yêu cầu đặt lịch.");
+  }
+  return result as BookingCreationResponse;
 }
 
 /**
@@ -264,7 +513,7 @@ export async function getBookingFamilyProfile(
  */
 export async function getBookings() {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/bookings`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/bookings`, {
       cache: "no-store",
     });
     if (!res.ok) throw new Error("Failed to fetch bookings");
@@ -282,7 +531,7 @@ export async function getBookings() {
 export async function getDailyLogs(bookingId?: number): Promise<DailyLogEntry[]> {
   try {
     const url = `${API_BASE_URL}/api/daily-logs${bookingId ? "?booking_id=" + bookingId : ""}`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to fetch daily logs");
     const json = await res.json();
     return json.data || [];
@@ -302,7 +551,7 @@ export async function createDailyLog(payload: {
   nguoi_dung_id?: number;
 }) {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/daily-logs`, {
+    const res = await apiFetch(`${API_BASE_URL}/api/daily-logs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

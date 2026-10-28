@@ -4,6 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  ApplicationRole,
+  createApplicationProfile,
+  getRoleHome,
+} from "@/lib/auth-role";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -21,6 +26,7 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [role, setRole] = useState<ApplicationRole>("PHU_HUYNH");
 
   const update = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -61,7 +67,8 @@ export default function RegisterPage() {
         data: {
           ho_ten: form.ho_ten.trim(),
           so_dien_thoai: form.so_dien_thoai.trim(),
-          vai_tro: "NGUOI_GIU_TRE",
+          vai_tro: role,
+          role,
         },
         emailRedirectTo: redirectUrl,
       },
@@ -83,7 +90,23 @@ export default function RegisterPage() {
 
     // Nếu Confirm email trong Supabase đã tắt -> Supabase trả về session ngay lập tức
     if (signUpData?.session) {
-      router.push("/caregiver/profile");
+      try {
+        await createApplicationProfile(
+          signUpData.session.access_token,
+          form.ho_ten.trim(),
+          role,
+          form.so_dien_thoai.trim(),
+        );
+      } catch (caughtError) {
+        setError(
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Không thể tạo hồ sơ ứng dụng.",
+        );
+        setLoading(false);
+        return;
+      }
+      router.push(getRoleHome(role));
       router.refresh();
       return;
     }
@@ -130,7 +153,10 @@ export default function RegisterPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
             </svg>
           </Link>
-          <h1 className="text-2xl font-extrabold text-slate-900">Đăng ký Người giữ trẻ</h1>
+          <Link href="/" className="block text-sm font-semibold text-teal-700 hover:text-teal-800 mb-3">
+            Về trang chủ
+          </Link>
+          <h1 className="text-2xl font-extrabold text-slate-900">Đăng ký tài khoản</h1>
           <p className="text-slate-500 mt-1">Bước {step}/2: {step === 1 ? "Thông tin cá nhân" : "Tạo mật khẩu"}</p>
         </div>
 
@@ -188,11 +214,27 @@ export default function RegisterPage() {
                 <input
                   type="tel"
                   required
+                  maxLength={20}
                   value={form.so_dien_thoai}
                   onChange={(e) => update("so_dien_thoai", e.target.value)}
-                  placeholder="0901 234 567"
+                  placeholder="Nhập số điện thoại"
                   className="w-full h-12 px-4 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5" htmlFor="role">
+                  Vai trò sử dụng
+                </label>
+                <select
+                  id="role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as ApplicationRole)}
+                  className="w-full h-12 px-4 rounded-xl border border-slate-300 bg-white text-base focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition"
+                >
+                  <option value="PHU_HUYNH">Phụ huynh</option>
+                  <option value="NGUOI_GIU_TRE">Người giữ trẻ / Gia sư</option>
+                </select>
               </div>
 
               <button

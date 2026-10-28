@@ -40,4 +40,10 @@ return [
         'publishable_key' => env('SUPABASE_PUBLISHABLE_KEY'),
     ],
 
+    'booking_payment' => [
+        'bank_name' => env('BOOKING_PAYMENT_BANK_NAME'),
+        'account_number' => env('BOOKING_PAYMENT_ACCOUNT_NUMBER'),
+        'account_name' => env('BOOKING_PAYMENT_ACCOUNT_NAME'),
+    ],
+
 ];

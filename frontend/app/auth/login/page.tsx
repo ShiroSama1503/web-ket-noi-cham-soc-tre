@@ -4,32 +4,61 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getOrCreateApplicationRole,
+  getRoleHome,
+} from "@/lib/auth-role";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") ?? "/caregiver/profile";
+  const requestedRedirect = searchParams.get("redirect");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const callbackError = searchParams.get("error");
+  const callbackErrorMessage =
+    callbackError === "profile_failed"
+      ? "Không thể tạo hồ sơ ứng dụng sau khi xác nhận email."
+      : callbackError === "confirm_failed"
+        ? "Liên kết xác nhận email không hợp lệ hoặc đã hết hạn."
+        : null;
+  const visibleError = error ?? callbackErrorMessage;
 
   const supabase = createClient();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) router.replace(redirectTo);
+      if (session) {
+        getOrCreateApplicationRole(
+          session.access_token,
+          session.user.user_metadata,
+          session.user.email ?? "",
+        )
+          .then((role) => {
+            if (role) router.replace(getRoleHome(role));
+          })
+          .catch(async (caughtError) => {
+            await supabase.auth.signOut();
+            setError(
+              caughtError instanceof Error
+                ? caughtError.message
+                : "Không thể xác định vai trò tài khoản.",
+            );
+          });
+      }
     });
-  }, [redirectTo, router, supabase.auth]);
+  }, [router, supabase.auth]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const { error: authError } = await supabase.auth.signInWithPassword({
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -46,7 +75,32 @@ function LoginForm() {
       return;
     }
 
-    router.push(redirectTo);
+    try {
+      if (!data.user || !data.session) {
+        throw new Error("Supabase không trả về phiên đăng nhập hợp lệ.");
+      }
+      const role = await getOrCreateApplicationRole(
+        data.session.access_token,
+        data.user.user_metadata,
+        data.user.email ?? email.trim(),
+      );
+      const requestedPath =
+        requestedRedirect &&
+        ((role === "PHU_HUYNH" && requestedRedirect.startsWith("/parent/")) ||
+          (role === "NGUOI_GIU_TRE" && requestedRedirect.startsWith("/caregiver/")))
+          ? requestedRedirect
+          : getRoleHome(role);
+      router.push(requestedPath);
+    } catch (caughtError) {
+      await supabase.auth.signOut();
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Không thể xác định vai trò tài khoản.",
+      );
+      setLoading(false);
+      return;
+    }
     router.refresh();
   };
 
@@ -59,18 +113,21 @@ function LoginForm() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
           </svg>
         </Link>
+        <Link href="/" className="block text-sm font-semibold text-teal-700 hover:text-teal-800 mb-3">
+          Về trang chủ
+        </Link>
         <h1 className="text-2xl font-extrabold text-slate-900">Đăng nhập BéYêu</h1>
-        <p className="text-slate-500 mt-1 text-base">Dành cho Người giữ trẻ</p>
+        <p className="text-slate-500 mt-1 text-base">Dành cho phụ huynh và người giữ trẻ</p>
       </div>
 
       {/* Card */}
       <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
-        {error && (
+        {visibleError && (
           <div className="mb-5 flex items-start gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm leading-relaxed">
             <svg className="w-5 h-5 flex-shrink-0 mt-0.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <div>{error}</div>
+            <div>{visibleError}</div>
           </div>
         )}
 

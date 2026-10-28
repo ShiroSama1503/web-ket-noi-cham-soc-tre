@@ -1,6 +1,7 @@
 "use client";
 
-import { JSX, useState } from "react";
+import { JSX, useEffect, useState } from "react";
+import { getCaregiverKyc, submitCaregiverKyc } from "@/lib/api";
 
 type KycStatus = "not_started" | "pending" | "verified" | "rejected";
 
@@ -65,15 +66,48 @@ const STATUS_INFO: Record<KycStatus, { label: string; desc: string; color: strin
 
 export default function CaregiverKycPage() {
   const [kyc, setKyc] = useState<KycState>({
-    status: "rejected", // Change to test different states
+    status: "not_started",
     cccdFront: null,
     cccdBack: null,
     role: "caregiver",
     certificates: [],
-    rejectionReason: "CCCD ảnh bị mờ — Vui lòng chụp lại ở điều kiện ánh sáng tốt hơn.",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    getCaregiverKyc()
+      .then((result) => {
+        if (!isMounted) return;
+        const status: KycStatus =
+          result.status === "PENDING"
+            ? "pending"
+            : result.status === "VERIFIED"
+              ? "verified"
+              : result.status === "REJECTED"
+                ? "rejected"
+                : "not_started";
+        const rejectionReason = result.documents.find(
+          (document) => document.ly_do_tu_choi,
+        )?.ly_do_tu_choi ?? undefined;
+        setKyc((previous) => ({ ...previous, status, rejectionReason }));
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Không thể tải trạng thái hồ sơ xác thực.",
+          );
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const statusInfo = STATUS_INFO[kyc.status];
 
@@ -93,13 +127,33 @@ export default function CaregiverKycPage() {
   };
 
   const handleSubmit = async () => {
+    if (!kyc.cccdFront || !kyc.cccdBack) return;
     setIsSubmitting(true);
-    // TODO: POST /api/caregiver/kyc với FormData
-    await new Promise((r) => setTimeout(r, 1200));
-    setKyc((prev) => ({ ...prev, status: "pending" }));
-    setIsSubmitting(false);
-    setSubmitSuccess(true);
-    setTimeout(() => setSubmitSuccess(false), 4000);
+    setErrorMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("cccd_front", kyc.cccdFront);
+      formData.append("cccd_back", kyc.cccdBack);
+      formData.append("role", kyc.role);
+      kyc.certificates.forEach((certificate) => {
+        formData.append("certificates[]", certificate);
+      });
+
+      const result = await submitCaregiverKyc(formData);
+      setKyc((previous) => ({ ...previous, status: "pending" }));
+      setSubmitSuccess(true);
+      window.setTimeout(() => setSubmitSuccess(false), 4000);
+      if (result.status !== "PENDING") {
+        setErrorMessage("Hồ sơ đã được tiếp nhận nhưng trạng thái cần được kiểm tra lại.");
+      }
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Không thể gửi hồ sơ xác thực.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const canEdit = kyc.status === "not_started" || kyc.status === "rejected";
@@ -108,11 +162,23 @@ export default function CaregiverKycPage() {
     <div className="animate-fade-in-up max-w-3xl mx-auto">
       {/* Success Banner */}
       {submitSuccess && (
-        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-2xl flex items-center gap-3 text-green-800 font-semibold text-base">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-4 right-4 top-4 z-[70] mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-base font-semibold text-emerald-800 shadow-lg sm:left-auto sm:right-6 sm:max-w-md"
+        >
           <svg className="w-6 h-6 text-green-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
           Hồ sơ đã được gửi thành công! Chúng tôi sẽ kiểm tra trong vòng 24 giờ.
+        </div>
+      )}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800"
+        >
+          {errorMessage}
         </div>
       )}
 
@@ -268,9 +334,11 @@ export default function CaregiverKycPage() {
       {canEdit && (
         <button
           id="submit-kyc-btn"
+          type="button"
           onClick={handleSubmit}
           disabled={isSubmitting || !kyc.cccdFront || !kyc.cccdBack}
-          className="w-full h-14 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+          aria-busy={isSubmitting}
+          className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-teal-600 text-lg font-bold text-white shadow-md transition-all hover:bg-teal-700 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
         >
           {isSubmitting ? (
             <>

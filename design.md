@@ -93,7 +93,7 @@ Tất cả các nút đều phải đạt chiều cao tối thiểu **48px** (`h
   </label>
   <input 
     type="text" 
-    placeholder="Ví dụ: Bé Nguyễn Gia Hưng" 
+    placeholder="Nhập họ và tên của trẻ"
     className="w-full h-12 px-4 rounded-xl border-2 border-slate-200 focus:border-teal-600 focus:ring-0 text-base text-slate-800 placeholder-slate-400 bg-white"
   />
   <p className="text-sm text-slate-500">Nhập đúng tên thường gọi để người giữ trẻ tiện xưng hô.</p>
@@ -163,7 +163,7 @@ Tất cả các nút đều phải đạt chiều cao tối thiểu **48px** (`h
     - Hiển thị 2 hoặc 3 cột trên Desktop, 1 cột lớn trên Mobile/Tablet.
     - Cấu trúc từng Card:
       - Ảnh chân dung thật (bo tròn, nét mặt rõ, có tick xanh "Verified Badge").
-      - Tên người giữ trẻ + Tuổi + Kinh nghiệm (ví dụ: *Cô Thu Hà - 5 năm kinh nghiệm mầm non*).
+      - Tên người giữ trẻ + Tuổi + Kinh nghiệm.
       - Đánh giá sao to vàng (`4.9 ★ (42 nhận xét)`).
       - Các thẻ kỹ năng chính (tối đa 3 thẻ nổi bật).
       - Giá dịch vụ theo giờ hiển thị to bản, màu cam đậm: `120.000 đ/giờ`.

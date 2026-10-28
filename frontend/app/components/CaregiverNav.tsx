@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
@@ -72,7 +72,7 @@ export default function CaregiverNav() {
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -87,7 +87,7 @@ export default function CaregiverNav() {
       setLoading(false);
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [supabase]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -113,7 +113,11 @@ export default function CaregiverNav() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[72px]">
           {/* Logo */}
-          <Link href="/caregiver/profile" className="flex items-center gap-2 flex-shrink-0">
+          <Link
+            href="/"
+            aria-label="Về trang chủ"
+            className="flex items-center gap-2 flex-shrink-0"
+          >
             <div className="w-10 h-10 rounded-2xl bg-teal-600 flex items-center justify-center shadow-sm">
               <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -127,6 +131,15 @@ export default function CaregiverNav() {
 
           {/* Desktop Nav */}
           <nav className="hidden lg:flex items-center gap-1">
+            <Link
+              href="/"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10.5L12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6" />
+              </svg>
+              Trang chủ
+            </Link>
             {navItems.map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
               return (
@@ -266,6 +279,16 @@ export default function CaregiverNav() {
         {/* Mobile Nav */}
         {menuOpen && (
           <div className="lg:hidden py-3 border-t border-slate-100">
+            <Link
+              href="/"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl mb-1 text-base font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10.5L12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6" />
+              </svg>
+              Trang chủ
+            </Link>
             {navItems.map((item) => {
               const isActive = pathname === item.href;
               return (

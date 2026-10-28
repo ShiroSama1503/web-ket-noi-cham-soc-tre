@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import PublicShell from "./components/PublicShell";
+import AppTaskbar from "./components/AppTaskbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,8 +15,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-slate-50">{children}</body>
+    <html
+      lang="vi"
+      data-scroll-behavior="smooth"
+      className="h-full scroll-smooth antialiased"
+    >
+      <body className="min-h-full bg-slate-50">
+        <AppTaskbar />
+        <div className="min-h-screen pl-[88px]">
+          <PublicShell>{children}</PublicShell>
+        </div>
+      </body>
     </html>
   );
 }

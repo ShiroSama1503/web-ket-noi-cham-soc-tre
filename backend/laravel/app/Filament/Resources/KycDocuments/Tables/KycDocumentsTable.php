@@ -11,7 +11,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class KycDocumentsTable
@@ -64,9 +63,7 @@ class KycDocumentsTable
                     ->label('Xem tài liệu')
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->url(fn (KycDocument $record): string => Storage::disk(
-                        app()->environment('local') && DB::connection()->getDriverName() === 'sqlite'
-                            ? 'local'
-                            : 'supabase',
+                        (string) config('filesystems.default'),
                     )->temporaryUrl($record->duong_dan_storage, now()->addSeconds(60)))
                     ->openUrlInNewTab(),
                 Action::make('approve')

@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import {
+  getCaregiverAvailability,
+  updateCaregiverAvailability,
+} from "@/lib/api";
 
 const DAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
 const TIME_SLOTS = [
@@ -16,21 +20,9 @@ const TIME_SLOTS = [
 // 0 = trống, 1 = rảnh, 2 = đã đặt
 type SlotState = 0 | 1 | 2;
 
-const initialSlots: SlotState[][] = [
-  [0, 1, 1, 0, 0, 0, 0], // 06-08
-  [0, 1, 1, 1, 1, 0, 0], // 08-10
-  [0, 0, 2, 2, 0, 0, 0], // 10-12  (đã đặt)
-  [0, 0, 0, 0, 0, 1, 1], // 12-14
-  [1, 1, 0, 0, 2, 1, 1], // 14-16  (thứ 6 đã đặt)
-  [1, 1, 1, 1, 0, 0, 0], // 16-18
-  [0, 0, 0, 0, 0, 0, 0], // 18-20
-];
-
-const bookedInfo: Record<string, { childName: string; address: string; parentName: string }> = {
-  "2-2": { childName: "Bé Minh Anh", address: "123 Nguyễn Thị Minh Khai, Q.3", parentName: "Chị Lan" },
-  "2-3": { childName: "Bé Minh Anh", address: "123 Nguyễn Thị Minh Khai, Q.3", parentName: "Chị Lan" },
-  "4-4": { childName: "Bé Gia Hưng", address: "45 Lê Lợi, Q.1", parentName: "Anh Hùng" },
-};
+const initialSlots: SlotState[][] = TIME_SLOTS.map(() =>
+  DAYS.map(() => 0 as SlotState)
+);
 
 export default function CaregiverCalendarPage() {
   const [slots, setSlots] = useState<SlotState[][]>(
@@ -38,15 +30,50 @@ export default function CaregiverCalendarPage() {
   );
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [tooltip, setTooltip] = useState<{ row: number; col: number } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Track current week offset
   const [weekOffset] = useState(0);
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setToday(new Date());
-    }, 0);
-    return () => clearTimeout(timer);
+    const todayTimer = window.setTimeout(() => setToday(new Date()), 0);
+
+    let isMounted = true;
+    getCaregiverAvailability()
+      .then(({ slots: availableSlots, booked }) => {
+        if (!isMounted) return;
+        const nextSlots = initialSlots.map((row) => [...row]);
+        availableSlots.forEach((slot) => {
+          const row = TIME_SLOTS.indexOf(`${slot.start.slice(0, 5)} - ${slot.end.slice(0, 5)}`);
+          const col = slot.day - 1;
+          if (row >= 0 && col >= 0 && col < DAYS.length) {
+            nextSlots[row][col] = 1;
+          }
+        });
+        booked.forEach((slot) => {
+          const row = TIME_SLOTS.indexOf(`${slot.start.slice(0, 5)} - ${slot.end.slice(0, 5)}`);
+          const col = slot.day - 1;
+          if (row >= 0 && col >= 0 && col < DAYS.length) {
+            nextSlots[row][col] = 2;
+          }
+        });
+        setSlots(nextSlots);
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setErrorMessage(
+            error instanceof Error ? error.message : "Không thể tải lịch rảnh.",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      window.clearTimeout(todayTimer);
+      isMounted = false;
+    };
   }, []);
   const getWeekLabel = () => {
     if (!today) return "...";
@@ -75,11 +102,26 @@ export default function CaregiverCalendarPage() {
 
   const handleSave = async () => {
     setIsSaving(true);
-    // TODO: Gọi API PUT /api/caregiver/availability
-    await new Promise((r) => setTimeout(r, 900));
-    setIsSaving(false);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    setErrorMessage(null);
+
+    try {
+      const selectedSlots = slots.flatMap((row, rowIndex) =>
+        row.flatMap((state, colIndex) => {
+          if (state !== 1) return [];
+          const [start, end] = TIME_SLOTS[rowIndex].split(" - ");
+          return [{ day: colIndex + 1, start, end }];
+        }),
+      );
+      await updateCaregiverAvailability(selectedSlots);
+      setSaveSuccess(true);
+      window.setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Không thể cập nhật lịch rảnh.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const slotClass = (state: SlotState) => {
@@ -101,6 +143,14 @@ export default function CaregiverCalendarPage() {
           Đã cập nhật lịch rảnh thành công!
         </div>
       )}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800"
+        >
+          {errorMessage}
+        </div>
+      )}
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
@@ -115,10 +165,12 @@ export default function CaregiverCalendarPage() {
           <button
             id="save-calendar-btn"
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || isLoading}
             className="h-12 px-6 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-base shadow-sm transition-all flex items-center gap-2 disabled:opacity-60"
           >
-            {isSaving ? (
+            {isLoading ? (
+              "Đang tải..."
+            ) : isSaving ? (
               <>
                 <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -175,22 +227,18 @@ export default function CaregiverCalendarPage() {
                 </td>
                 {DAYS.map((_, colIdx) => {
                   const state = slots[rowIdx][colIdx];
-                  const bookedKey = `${rowIdx}-${colIdx}`;
-                  const booked = bookedInfo[bookedKey];
                   return (
                     <td key={colIdx} className="py-2 px-2 text-center">
                       <div className="relative">
                         <button
                           id={`slot-${rowIdx}-${colIdx}`}
                           onClick={() => toggleSlot(rowIdx, colIdx)}
-                          onMouseEnter={() => state === 2 && setTooltip({ row: rowIdx, col: colIdx })}
-                          onMouseLeave={() => setTooltip(null)}
                           className={`w-full min-h-[48px] rounded-xl border text-xs font-medium transition-all duration-150 ${slotClass(state)}`}
                           aria-label={`${slot} ${DAYS[colIdx]}: ${state === 2 ? "Đã đặt" : state === 1 ? "Rảnh" : "Trống"}`}
                         >
                           {state === 2 ? (
                             <span className="text-xs leading-tight px-1">
-                              {booked?.childName || "Đã đặt"}
+                              Đã đặt
                             </span>
                           ) : state === 1 ? (
                             "Rảnh"
@@ -198,15 +246,6 @@ export default function CaregiverCalendarPage() {
                             ""
                           )}
                         </button>
-                        {/* Tooltip for booked slots */}
-                        {tooltip?.row === rowIdx && tooltip?.col === colIdx && booked && (
-                          <div className="absolute z-20 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-lg">
-                            <p className="font-semibold text-sm">{booked.childName}</p>
-                            <p className="text-slate-300 mt-1">PH: {booked.parentName}</p>
-                            <p className="text-slate-300">{booked.address}</p>
-                            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-2 h-2 bg-slate-900 rotate-45"></div>
-                          </div>
-                        )}
                       </div>
                     </td>
                   );

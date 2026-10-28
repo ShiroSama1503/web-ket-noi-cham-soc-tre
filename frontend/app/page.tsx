@@ -13,9 +13,8 @@ import {
   Calendar,
   ClipboardList,
   TrendingUp,
-  ChevronRight,
-  Heart
 } from "lucide-react";
+import ScrollReveal from "./components/ScrollReveal";
 
 type SkillCategory = {
   id: number;
@@ -31,51 +30,6 @@ type CategoriesResult = {
   error: boolean;
 };
 
-const defaultCategories: SkillCategory[] = [
-  {
-    id: 1,
-    ten: "Chăm sóc trẻ sơ sinh & Ăn dặm",
-    ma_slug: "cham-soc-so-sinh",
-    nhom_ky_nang: "CHAM_SOC",
-    mo_ta: "Bảo mẫu có chứng chỉ điều dưỡng nhi, cẩn thận trong việc chăm sóc vệ sinh, thực đơn ăn dặm và theo dõi thân nhiệt của bé."
-  },
-  {
-    id: 2,
-    ten: "Kèm Tiếng Anh Giao Tiếp Sớm",
-    ma_slug: "tieng-anh-giao-tiep",
-    nhom_ky_nang: "NGOAI_NGU",
-    mo_ta: "Gia sư phát âm chuẩn, kích hoạt phản xạ ngôn ngữ tự nhiên thông qua bài hát, flashcard và trò chơi tương tác."
-  },
-  {
-    id: 3,
-    ten: "Kèm Toán Tư Duy & Tiếng Việt",
-    ma_slug: "toan-tieng-viet",
-    nhom_ky_nang: "HOC_VAN",
-    mo_ta: "Phương pháp học thông qua hình khối, kể chuyện và rèn chữ đẹp giúp bé chuẩn bị hành trang vững chắc vào lớp 1."
-  },
-  {
-    id: 4,
-    ten: "Huấn Luyện Bơi Lội & Cứu Hộ",
-    ma_slug: "boi-loi-an-toan",
-    nhom_ky_nang: "THE_THAO",
-    mo_ta: "Giáo viên thể chất hướng dẫn kỹ năng sinh tồn dưới nước, phòng chống đuối nước và rèn luyện thể lực dẻo dai."
-  },
-  {
-    id: 5,
-    ten: "Năng Khiếu Đàn Piano & Âm Nhạc",
-    ma_slug: "dan-piano-am-nhac",
-    nhom_ky_nang: "NANG_KHIEU",
-    mo_ta: "Dạy xướng âm, bấm phím đàn piano và cảm thụ âm nhạc nuôi dưỡng tâm hồn và sự tập trung của trẻ."
-  },
-  {
-    id: 6,
-    ten: "Mỹ Thuật Sáng Tạo & Vẽ Tranh",
-    ma_slug: "my-thuat-ve-tranh",
-    nhom_ky_nang: "NANG_KHIEU",
-    mo_ta: "Khơi gợi óc tưởng tượng và khả năng phối màu qua các chất liệu sáp dầu, màu nước và thủ công tái chế."
-  }
-];
-
 async function getCategories(): Promise<CategoriesResult> {
   const apiBase = (
     process.env.LARAVEL_API_URL || "http://127.0.0.1:8000"
@@ -88,7 +42,7 @@ async function getCategories(): Promise<CategoriesResult> {
     });
 
     if (!response.ok) {
-      return { count: defaultCategories.length, data: defaultCategories, error: false };
+      return { count: 0, data: [], error: true };
     }
 
     const result = (await response.json()) as {
@@ -96,10 +50,7 @@ async function getCategories(): Promise<CategoriesResult> {
       data?: SkillCategory[];
     };
 
-    const data =
-      Array.isArray(result.data) && result.data.length > 0
-        ? result.data
-        : defaultCategories;
+    const data = Array.isArray(result.data) ? result.data : [];
 
     return {
       count: data.length,
@@ -107,11 +58,7 @@ async function getCategories(): Promise<CategoriesResult> {
       error: false
     };
   } catch {
-    return {
-      count: defaultCategories.length,
-      data: defaultCategories,
-      error: false
-    };
+    return { count: 0, data: [], error: true };
   }
 }
 
@@ -119,26 +66,37 @@ export default async function Home() {
   const result = await getCategories();
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-800">
+    <main className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-800">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-teal-50/70 via-slate-50 to-slate-50 pt-12 pb-20 border-b border-slate-200">
+      <section
+        id="gioi-thieu"
+        className="relative flex min-h-[calc(100vh-1rem)] scroll-mt-6 items-center overflow-hidden border-b border-slate-200 bg-slate-50 py-16 sm:py-20"
+      >
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[url('/home-hero.svg')] bg-cover bg-center"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-white/30"
+        />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <ScrollReveal className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Cột trái: Tiêu đề & Kêu gọi hành động */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-100/70 text-teal-800 text-sm font-bold border border-teal-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-4 py-2 text-sm font-bold text-teal-800 shadow-sm backdrop-blur-sm">
                 <ShieldCheck className="w-4 h-4 text-teal-700" />
                 100% Bảo mẫu & Gia sư xác thực CCCD & Bằng Sư Phạm
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
                 Để mỗi ngày của trẻ là một ngày{" "}
-                <span className="text-teal-600 underline decoration-teal-300 decoration-wavy">
+                <span className="text-teal-600 underline decoration-teal-300">
                   lớn khôn an toàn.
                 </span>
               </h1>
 
-              <p className="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl">
+              <p className="max-w-2xl text-lg leading-relaxed text-slate-700 sm:text-xl">
                 Nền tảng kết nối Phụ huynh với Người giữ trẻ, Gia sư kỹ năng và Huấn luyện viên thể chất. Minh bạch lý lịch, bảo vệ quyền lợi bằng hợp đồng điện tử và nhật ký ca làm trực tiếp.
               </p>
 
@@ -146,15 +104,15 @@ export default async function Home() {
               <div className="flex flex-wrap gap-4 pt-2">
                 <Link
                   href="/parent/search"
-                  className="h-14 px-8 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base sm:text-lg shadow-md hover:shadow-lg transition flex items-center gap-2"
+                  className="flex h-14 items-center gap-2 rounded-2xl bg-teal-600 px-8 text-base font-bold text-white shadow-md transition hover:bg-teal-700 hover:shadow-lg sm:text-lg"
                 >
                   <Search className="w-5 h-5" />
                   Tìm Người Giữ Trẻ Ngay
                 </Link>
 
                 <Link
-                  href="/caregiver/requests"
-                  className="h-14 px-8 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border-2 border-slate-300 font-bold text-base sm:text-lg transition flex items-center gap-2"
+                  href="/caregiver/bookings"
+                  className="flex h-14 items-center gap-2 rounded-2xl border-2 border-slate-300 bg-white/90 px-8 text-base font-bold text-slate-800 shadow-sm backdrop-blur-sm transition hover:bg-white hover:shadow-md sm:text-lg"
                 >
                   Kênh Người Giữ Trẻ →
                 </Link>
@@ -174,68 +132,38 @@ export default async function Home() {
               </div>
             </div>
 
-            {/* Cột phải: Thẻ demo hồ sơ nổi bật */}
+            {/* Cột phải: Hồ sơ nổi bật từ dữ liệu thực */}
             <div className="lg:col-span-5">
               <div className="rounded-3xl bg-white p-7 sm:p-8 border-2 border-slate-200 shadow-xl space-y-6">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                     <ShieldCheck className="w-4 h-4 text-blue-600" />
-                    Hồ sơ tiêu biểu tuần
+                    Hồ sơ nổi bật
                   </span>
-                  <div className="flex items-center gap-1 text-amber-500 font-black text-sm">
-                    <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    4.9 (46 nhận xét)
-                  </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                  <div className="w-18 h-18 rounded-2xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-5xl shrink-0 shadow-inner">
-                    👩‍🏫
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900">
-                      Cô Nguyễn Thị Thu Hà
-                    </h2>
-                    <p className="text-xs text-slate-500 font-medium">
-                      5 năm kinh nghiệm mầm non • Thảo Điền, TP. Thủ Đức
-                    </p>
-                    <span className="inline-block mt-1 text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
-                      Cử nhân ĐH Sư Phạm TP.HCM
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-sm text-slate-600 leading-relaxed italic">
-                  &quot;Tôi luôn ưu tiên an toàn, thấu hiểu tâm lý trẻ và hướng dẫn các phương pháp rèn luyện tự lập theo khoa học.&quot;
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Hồ sơ người giữ trẻ sẽ xuất hiện khi dữ liệu đã được phê duyệt.
                 </p>
-
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-slate-400 block font-semibold">
-                      Đơn giá giờ
-                    </span>
-                    <span className="text-2xl font-black text-orange-600">
-                      120.000 đ
-                    </span>
-                    <span className="text-xs text-slate-500 font-semibold"> / giờ</span>
-                  </div>
-                  <Link
-                    href="/parent/booking?caregiverId=1"
-                    className="h-11 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-xs transition flex items-center gap-1.5"
-                  >
-                    <CalendarCheck className="w-4 h-4" />
-                    Đặt lịch ngay
-                  </Link>
-                </div>
+                <Link
+                  href="/parent/search"
+                  className="h-11 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-xs transition inline-flex items-center gap-1.5"
+                >
+                  <Search className="w-4 h-4" />
+                  Tìm hồ sơ đang hoạt động
+                </Link>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
       {/* QUICK LAUNCH TIỆN ÍCH DÀNH CHO CẢ 2 PHÂN HỆ */}
-      <section className="py-16 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-12">
+      <section
+        id="tinh-nang"
+        className="mx-auto max-w-7xl scroll-mt-6 px-4 py-20 sm:px-6 lg:px-8"
+      >
+        <ScrollReveal className="mx-auto mb-12 max-w-3xl text-center">
           <span className="text-xs font-extrabold uppercase tracking-widest text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
             Hệ sinh thái tính năng
           </span>
@@ -245,9 +173,9 @@ export default async function Home() {
           <p className="mt-3 text-base text-slate-600">
             Dễ dàng truy cập nhanh các màn hình chức năng đã được xây dựng theo chuẩn trải nghiệm người dùng cao cấp.
           </p>
-        </div>
+        </ScrollReveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <ScrollReveal className="grid grid-cols-1 gap-8 md:grid-cols-2" delay={100}>
           {/* Cụm 1: Phân hệ Phụ huynh */}
           <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
@@ -363,7 +291,7 @@ export default async function Home() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Link
-                href="/caregiver/requests"
+                href="/caregiver/bookings"
                 className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
               >
                 <ClipboardList className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
@@ -389,7 +317,7 @@ export default async function Home() {
               </Link>
 
               <Link
-                href="/caregiver/parent-child/1"
+                href="/caregiver/bookings"
                 className="p-4 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition group"
               >
                 <Users className="w-5 h-5 text-emerald-600 mb-2 group-hover:scale-110 transition-transform" />
@@ -441,13 +369,16 @@ export default async function Home() {
               </Link>
             </div>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* DANH MỤC KỸ NĂNG TÍCH HỢP LARAVEL API */}
-      <section className="py-16 bg-white border-t border-slate-200">
+      <section
+        id="ky-nang"
+        className="scroll-mt-6 border-t border-slate-200 bg-white py-20"
+      >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <ScrollReveal className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
                 Đa dạng lĩnh vực
@@ -462,10 +393,10 @@ export default async function Home() {
             >
               Xem tất cả người giữ trẻ →
             </Link>
-          </div>
+          </ScrollReveal>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {result.data.map((cat, idx) => (
+          <ScrollReveal className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" delay={100}>
+            {result.data.length > 0 ? result.data.map((cat, idx) => (
               <div
                 key={cat.id}
                 className="p-6 rounded-3xl bg-slate-50 border border-slate-200 hover:border-teal-300 hover:shadow-md transition group"
@@ -485,8 +416,12 @@ export default async function Home() {
                   </Link>
                 </div>
               </div>
-            ))}
-          </div>
+            )) : (
+              <div className="sm:col-span-2 lg:col-span-3 rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-slate-600">
+                Chưa có danh mục kỹ năng hoạt động.
+              </div>
+            )}
+          </ScrollReveal>
         </div>
       </section>
     </main>

@@ -5,16 +5,10 @@ import { getDailyLogs } from "@/lib/api";
 import Link from "next/link";
 import {
   Camera,
-  Clock,
-  PhoneCall,
-  CheckCircle2,
   Calendar,
-  AlertCircle,
   Eye,
   X,
-  MessageSquare,
-  ShieldCheck,
-  Heart
+  MessageSquare
 } from "lucide-react";
 
 interface LogEntry {
@@ -31,13 +25,13 @@ interface LogEntry {
 }
 
 export default function DailyLogTimelinePage() {
-  const [selectedDate, setSelectedDate] = useState("2026-10-28");
+  const [selectedDate, setSelectedDate] = useState("");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [dbLogs, setDbLogs] = useState<LogEntry[]>([]);
 
   useEffect(() => {
     let isMounted = true;
-    getDailyLogs(1).then((live) => {
+    getDailyLogs().then((live) => {
       if (isMounted && live && live.length > 0) {
         const mapped: LogEntry[] = live.map((l) => {
           const timeStr = l.thoi_diem ? new Date(l.thoi_diem).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "08:00";
@@ -50,7 +44,7 @@ export default function DailyLogTimelinePage() {
             description: l.noi_dung,
             imageEmoji: l.loai_nhat_ky === "AN_UONG" ? "🍲" : (l.loai_nhat_ky === "HOC_TAP" ? "📚" : "🏠"),
             noteBadge: "Đã xác nhận",
-            caregiver: l.nguoi_gui || "Cô Thu Hà"
+            caregiver: l.nguoi_gui || "Chưa cập nhật"
           };
         });
         setDbLogs(mapped);
@@ -60,53 +54,6 @@ export default function DailyLogTimelinePage() {
     });
     return () => { isMounted = false; };
   }, []);
-
-  const defaultLogs: LogEntry[] = [
-    {
-      id: 1,
-      time: "08:30",
-      category: "CHECKIN",
-      categoryLabel: "Bắt đầu ca làm",
-      title: "Bảo mẫu đã có mặt tại nhà & nhận trẻ",
-      description: "Cô Thu Hà đã đến đúng giờ. Bé Bắp vui vẻ chào cô và bắt đầu vào bàn chuẩn bị sách vở.",
-      imageEmoji: "🏠",
-      noteBadge: "Đúng giờ 100%",
-      caregiver: "Cô Thu Hà"
-    },
-    {
-      id: 2,
-      time: "10:00",
-      category: "HOC_TAP",
-      categoryLabel: "Học tập & Rèn luyện",
-      title: "Hoàn thành 2 trang bài tập toán tư duy & 10 từ vựng tiếng Anh",
-      description: "Bé rất tập trung, tự giác làm bài tập hình học và đọc phát âm to, chuẩn các từ vựng chủ đề động vật.",
-      imageEmoji: "📚",
-      noteBadge: "Hoàn thành mục tiêu",
-      caregiver: "Cô Thu Hà"
-    },
-    {
-      id: 3,
-      time: "11:45",
-      category: "AN_UONG",
-      categoryLabel: "Bữa ăn trưa",
-      title: "Bé ăn hết 1 bát cơm đầy thịt đúc trứng & canh rau ngót",
-      description: "Bé tự xúc ăn không cần dỗ, uống hết 1 hộp sữa tươi. Tuyệt đối không tiếp xúc với đậu phộng hay thực phẩm lạ.",
-      imageEmoji: "🍲",
-      noteBadge: "Ăn ngoan, không dị ứng",
-      caregiver: "Cô Thu Hà"
-    },
-    {
-      id: 4,
-      time: "12:30",
-      category: "NGU_TRUA",
-      categoryLabel: "Giấc ngủ trưa",
-      title: "Bé đã vào phòng ngủ ngoan",
-      description: "Cô đọc cho bé nghe truyện 'Cậu bé Tích Chu' trong 15 phút. Bé ngủ say, thân nhiệt đo lúc 12:45 là 36.6°C ổn định.",
-      imageEmoji: "🛏️",
-      noteBadge: "Nhiệt độ 36.6°C bình thường",
-      caregiver: "Cô Thu Hà"
-    }
-  ];
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -122,7 +69,7 @@ export default function DailyLogTimelinePage() {
               Nhật Ký Chăm Bé Hôm Nay
             </h1>
             <p className="mt-1 text-base text-slate-600">
-              Bé: <strong className="text-slate-900">Nguyễn Gia Hưng (Bé Bắp)</strong> • Bảo mẫu phụ trách: <strong className="text-teal-700">Cô Thu Hà</strong>
+              Nhật ký sẽ hiển thị khi có ca làm và dữ liệu từ hệ thống.
             </p>
           </div>
 
@@ -134,13 +81,6 @@ export default function DailyLogTimelinePage() {
               <MessageSquare className="w-4 h-4" />
               Chat với bảo mẫu
             </Link>
-            <a
-              href="tel:0908123456"
-              className="h-12 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md transition flex items-center gap-2"
-            >
-              <PhoneCall className="w-4 h-4" />
-              Gọi trực tiếp
-            </a>
           </div>
         </div>
 
@@ -159,13 +99,13 @@ export default function DailyLogTimelinePage() {
 
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-            Ca làm đang diễn ra bình thường
+            Chưa có ca làm đang diễn ra
           </div>
         </div>
 
         {/* Timeline dọc với mốc giờ to rõ chuẩn tài liệu M1.5 */}
         <div className="mt-8 relative pl-6 sm:pl-8 border-l-2 border-teal-300 space-y-8">
-          {(dbLogs.length > 0 ? dbLogs : defaultLogs).map((log) => (
+          {dbLogs.length > 0 ? dbLogs.map((log) => (
             <div key={log.id} className="relative group">
               {/* Điểm tròn mốc giờ trên đường kẻ timeline */}
               <div className="absolute -left-[35px] sm:-left-[43px] top-1.5 w-6 h-6 rounded-full bg-teal-600 border-4 border-white shadow-sm flex items-center justify-center text-white text-[10px] font-bold">
@@ -217,7 +157,11 @@ export default function DailyLogTimelinePage() {
                 </div>
               </div>
             </div>
-          ))}
+          )) : (
+            <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+              Chưa có nhật ký cho ngày đã chọn.
+            </p>
+          )}
         </div>
 
         {/* Modal xem ảnh lớn */}
@@ -258,4 +202,3 @@ export default function DailyLogTimelinePage() {
     </div>
   );
 }
-

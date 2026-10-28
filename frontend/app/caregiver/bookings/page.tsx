@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getBookings } from "@/lib/api";
+import { getBookings, updateBookingStatus } from "@/lib/api";
 
 type BookingStatus = "pending" | "accepted" | "rejected" | "completed";
 
@@ -36,73 +36,6 @@ interface RawBooking {
   created_at?: string;
 }
 
-const mockBookings: Booking[] = [
-  {
-    id: "BK001",
-    parentName: "Chị Nguyễn Thị Lan",
-    parentPhone: "0901 234 567",
-    childName: "Bé Minh Anh",
-    childAge: 4,
-    address: "123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM",
-    date: "2025-11-15",
-    timeStart: "08:00",
-    timeEnd: "17:00",
-    skills: ["Chăm trẻ sơ sinh", "Tiếng Anh giao tiếp"],
-    estimatedPay: 1080000,
-    notes: "Bé không ăn đậu phộng (dị ứng). Cho bé học 45 phút tiếng Anh buổi sáng.",
-    status: "pending",
-    createdAt: "2025-11-10T08:30:00",
-  },
-  {
-    id: "BK002",
-    parentName: "Anh Trần Văn Hùng",
-    parentPhone: "0912 345 678",
-    childName: "Bé Gia Hưng",
-    childAge: 7,
-    address: "45 Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM",
-    date: "2025-11-18",
-    timeStart: "14:00",
-    timeEnd: "17:00",
-    skills: ["Kèm Toán tiểu học"],
-    estimatedPay: 360000,
-    notes: "Bé đang học lớp 2. Cần kèm phép nhân và chia.",
-    status: "pending",
-    createdAt: "2025-11-11T14:00:00",
-  },
-  {
-    id: "BK003",
-    parentName: "Chị Phạm Thu Hà",
-    parentPhone: "0934 567 890",
-    childName: "Bé Khánh My",
-    childAge: 6,
-    address: "78 Đinh Tiên Hoàng, Phường 3, Quận Bình Thạnh, TP.HCM",
-    date: "2025-11-12",
-    timeStart: "08:00",
-    timeEnd: "12:00",
-    skills: ["Vẽ tranh", "Tiếng Anh giao tiếp"],
-    estimatedPay: 480000,
-    notes: "Bé rất thích vẽ. Cho bé tô màu tranh trẻ em kết hợp học từ vựng tiếng Anh.",
-    status: "accepted",
-    createdAt: "2025-11-08T09:00:00",
-  },
-  {
-    id: "BK004",
-    parentName: "Chị Lê Thị Bích",
-    parentPhone: "0978 123 456",
-    childName: "Bé Tuấn Anh",
-    childAge: 3,
-    address: "12 Pasteur, Quận 1, TP.HCM",
-    date: "2025-11-05",
-    timeStart: "09:00",
-    timeEnd: "18:00",
-    skills: ["Chăm trẻ sơ sinh"],
-    estimatedPay: 1080000,
-    notes: "",
-    status: "completed",
-    createdAt: "2025-11-01T08:00:00",
-  },
-];
-
 const REJECT_REASONS = [
   "Bận việc đột xuất",
   "Khoảng cách quá xa",
@@ -119,7 +52,7 @@ const STATUS_STYLES: Record<BookingStatus, { label: string; color: string }> = {
 };
 
 export default function CaregiverBookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>(mockBookings);
+  const [bookings, setBookings] = useState<Booking[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -128,22 +61,26 @@ export default function CaregiverBookingsPage() {
         const live = await getBookings();
         if (isMounted && live && live.length > 0) {
           const mapped: Booking[] = live.map((b: RawBooking, idx: number) => {
-            const birthYear = b.ngay_sinh_tre ? new Date(b.ngay_sinh_tre).getFullYear() : 2021;
-            const age = Math.max(1, new Date().getFullYear() - birthYear);
+            const birthYear = b.ngay_sinh_tre ? new Date(b.ngay_sinh_tre).getFullYear() : null;
+            const age = birthYear ? Math.max(0, new Date().getFullYear() - birthYear) : 0;
             return {
               id: "BK" + String(b.id || idx + 1).padStart(3, "0"),
-              parentName: b.ten_phu_huynh || "Chị Lan",
-              parentPhone: b.sdt_phu_huynh || "0901 234 567",
-              childName: b.ten_tre || "Bé Minh Anh",
+              parentName: b.ten_phu_huynh || "Chưa cập nhật",
+              parentPhone: b.sdt_phu_huynh || "",
+              childName: b.ten_tre || "Chưa cập nhật",
               childAge: age,
-              address: b.dia_chi_phu_huynh || "123 Nguyễn Thị Minh Khai, Q3, TP.HCM",
-              date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "2026-10-28",
-              timeStart: "08:00",
-              timeEnd: "17:00",
-              skills: ["Chăm sóc trẻ an toàn", "Giáo dục sớm"],
-              estimatedPay: Number(b.tong_tien) || 1080000,
+              address: b.dia_chi_phu_huynh || "Chưa cập nhật",
+              date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "",
+              timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
+              timeEnd: "",
+              skills: [],
+              estimatedPay: Number(b.tong_tien) || 0,
               notes: b.ghi_chu_yeu_cau || "",
-              status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED") ? "accepted" : (b.trang_thai === "COMPLETED" ? "completed" : "pending"),
+              status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED" || b.trang_thai === "CONFIRMED" || b.trang_thai === "WAITING_PARENT_CONFIRMATION")
+                ? "accepted"
+                : (b.trang_thai === "COMPLETED"
+                  ? "completed"
+                  : (b.trang_thai === "REJECTED" ? "rejected" : "pending")),
               createdAt: b.created_at || new Date().toISOString(),
             };
           });
@@ -163,6 +100,7 @@ export default function CaregiverBookingsPage() {
   const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null);
   const [rejectReason, setRejectReason] = useState<string>(REJECT_REASONS[0]);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const displayedBookings =
     activeTab === "pending"
@@ -171,26 +109,52 @@ export default function CaregiverBookingsPage() {
 
   const handleAccept = async (id: string) => {
     setLoadingId(id);
-    // TODO: Gọi API PATCH /api/bookings/{id}/accept
-    await new Promise((r) => setTimeout(r, 800));
-    setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: "accepted" } : b))
-    );
-    setLoadingId(null);
+    setErrorMessage(null);
+    try {
+      await updateBookingStatus(id, "ACCEPTED");
+      const refreshed = await getBookings();
+      setBookings(refreshed.map((b: RawBooking, idx: number) => ({
+        id: "BK" + String(b.id || idx + 1).padStart(3, "0"),
+        parentName: b.ten_phu_huynh || "Chưa cập nhật",
+        parentPhone: b.sdt_phu_huynh || "",
+        childName: b.ten_tre || "Chưa cập nhật",
+        childAge: b.ngay_sinh_tre ? Math.max(0, new Date().getFullYear() - new Date(b.ngay_sinh_tre).getFullYear()) : 0,
+        address: b.dia_chi_phu_huynh || "Chưa cập nhật",
+        date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "",
+        timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
+        timeEnd: "",
+        skills: [],
+        estimatedPay: Number(b.tong_tien) || 0,
+        notes: b.ghi_chu_yeu_cau || "",
+        status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED" || b.trang_thai === "CONFIRMED" || b.trang_thai === "WAITING_PARENT_CONFIRMATION")
+          ? "accepted"
+          : (b.trang_thai === "COMPLETED" ? "completed" : (b.trang_thai === "REJECTED" ? "rejected" : "pending")),
+        createdAt: b.created_at || new Date().toISOString(),
+      })));
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : "Không thể chấp nhận yêu cầu.");
+    } finally {
+      setLoadingId(null);
+    }
   };
 
   const handleReject = async () => {
     if (!rejectModal) return;
     setLoadingId(rejectModal.id);
-    // TODO: Gọi API PATCH /api/bookings/{id}/reject với reason
-    await new Promise((r) => setTimeout(r, 800));
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === rejectModal.id ? { ...b, status: "rejected" } : b
-      )
-    );
-    setLoadingId(null);
-    setRejectModal(null);
+    setErrorMessage(null);
+    try {
+      await updateBookingStatus(rejectModal.id, "REJECTED", rejectReason);
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === rejectModal.id ? { ...b, status: "rejected" } : b
+        )
+      );
+      setRejectModal(null);
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : "Không thể từ chối yêu cầu.");
+    } finally {
+      setLoadingId(null);
+    }
   };
 
   const formatDate = (dateStr: string) => {
@@ -203,6 +167,14 @@ export default function CaregiverBookingsPage() {
 
   return (
     <div className="animate-fade-in-up">
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800"
+        >
+          {errorMessage}
+        </div>
+      )}
       {/* Reject Modal */}
       {rejectModal && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">

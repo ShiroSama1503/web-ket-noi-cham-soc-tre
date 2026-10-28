@@ -2,18 +2,6 @@
 
 import { useState } from "react";
 
-const mockIncome = {
-  thisMonth: 8640000,
-  completedJobs: 18,
-  pendingAmount: 1200000,
-  weeklyData: [
-    { week: "T1", amount: 1200000 },
-    { week: "T2", amount: 2400000 },
-    { week: "T3", amount: 1800000 },
-    { week: "T4", amount: 3240000 },
-  ],
-};
-
 interface Transaction {
   id: string;
   date: string;
@@ -26,52 +14,12 @@ interface Transaction {
   status: "paid" | "processing";
 }
 
-const mockTransactions: Transaction[] = [
-  {
-    id: "TX001",
-    date: "2025-11-12",
-    childName: "Bé Khánh My",
-    parentName: "Chị Phạm Thu Hà",
-    hours: 4,
-    hourlyRate: 120000,
-    platformFee: 48000,
-    netAmount: 432000,
-    status: "paid",
-  },
-  {
-    id: "TX002",
-    date: "2025-11-08",
-    childName: "Bé Minh Anh",
-    parentName: "Chị Nguyễn Thị Lan",
-    hours: 9,
-    hourlyRate: 120000,
-    platformFee: 108000,
-    netAmount: 972000,
-    status: "paid",
-  },
-  {
-    id: "TX003",
-    date: "2025-11-05",
-    childName: "Bé Tuấn Anh",
-    parentName: "Chị Lê Thị Bích",
-    hours: 9,
-    hourlyRate: 120000,
-    platformFee: 108000,
-    netAmount: 972000,
-    status: "paid",
-  },
-  {
-    id: "TX004",
-    date: "2025-11-15",
-    childName: "Bé Minh Anh",
-    parentName: "Chị Nguyễn Thị Lan",
-    hours: 9,
-    hourlyRate: 120000,
-    platformFee: 108000,
-    netAmount: 972000,
-    status: "processing",
-  },
-];
+const incomeSummary = {
+  thisMonth: 0,
+  completedJobs: 0,
+  pendingAmount: 0,
+  weeklyData: [] as Array<{ week: string; amount: number }>,
+};
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat("vi-VN").format(amount) + "đ";
@@ -84,8 +32,8 @@ const formatDate = (dateStr: string) =>
   });
 
 export default function CaregiverIncomePage() {
-  const [transactions] = useState<Transaction[]>(mockTransactions);
-  const maxWeekly = Math.max(...mockIncome.weeklyData.map((d) => d.amount));
+  const [transactions] = useState<Transaction[]>([]);
+  const maxWeekly = 0;
 
   return (
     <div className="animate-fade-in-up">
@@ -108,7 +56,7 @@ export default function CaregiverIncomePage() {
             <span className="text-base font-medium text-slate-600">Thu nhập tháng này</span>
           </div>
           <div className="text-3xl font-bold text-green-600">
-            {formatCurrency(mockIncome.thisMonth)}
+            {formatCurrency(incomeSummary.thisMonth)}
           </div>
           <div className="text-sm text-slate-400 mt-1">Tháng 11/2025</div>
         </div>
@@ -123,7 +71,7 @@ export default function CaregiverIncomePage() {
             </div>
             <span className="text-base font-medium text-slate-600">Ca đã hoàn thành</span>
           </div>
-          <div className="text-3xl font-bold text-slate-800">{mockIncome.completedJobs}</div>
+          <div className="text-3xl font-bold text-slate-800">{incomeSummary.completedJobs}</div>
           <div className="text-sm text-slate-400 mt-1">Tháng này</div>
         </div>
 
@@ -138,7 +86,7 @@ export default function CaregiverIncomePage() {
             <span className="text-base font-medium text-slate-600">Đang chờ đối soát</span>
           </div>
           <div className="text-3xl font-bold text-orange-600">
-            {formatCurrency(mockIncome.pendingAmount)}
+            {formatCurrency(incomeSummary.pendingAmount)}
           </div>
           <div className="text-sm text-slate-400 mt-1">Sẽ quyết toán trong 3-5 ngày</div>
         </div>
@@ -148,8 +96,8 @@ export default function CaregiverIncomePage() {
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 mb-8">
         <h2 className="text-xl font-bold text-slate-900 mb-6">Doanh thu theo tuần</h2>
         <div className="flex items-end gap-4 h-40">
-          {mockIncome.weeklyData.map((week) => {
-            const height = Math.round((week.amount / maxWeekly) * 100);
+          {incomeSummary.weeklyData.length > 0 ? incomeSummary.weeklyData.map((week) => {
+            const height = maxWeekly ? Math.round((week.amount / maxWeekly) * 100) : 0;
             return (
               <div key={week.week} className="flex-1 flex flex-col items-center gap-2">
                 <span className="text-xs font-semibold text-teal-600">
@@ -164,7 +112,9 @@ export default function CaregiverIncomePage() {
                 <span className="text-sm font-semibold text-slate-600">{week.week}</span>
               </div>
             );
-          })}
+          }) : (
+            <p className="w-full text-center text-slate-500">Chưa có dữ liệu doanh thu.</p>
+          )}
         </div>
       </div>
 

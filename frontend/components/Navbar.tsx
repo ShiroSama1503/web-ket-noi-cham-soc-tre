@@ -14,23 +14,46 @@ import {
   Star,
   Menu,
   X,
-  PhoneCall,
   Bell,
   Users
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import {
+  ApplicationRole,
+  getApplicationRole,
+} from "@/lib/auth-role";
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
+  const [role, setRole] = useState<ApplicationRole | null>(null);
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+    const loadAccount = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user ?? null;
+      setEmail(user?.email ?? null);
+      setRole(
+        user && session
+          ? await getApplicationRole(session.access_token).catch(() => null)
+          : null,
+      );
+    };
+    loadAccount();
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       setEmail(session?.user?.email ?? null);
+      if (!session?.user) {
+        setRole(null);
+      } else {
+        getApplicationRole(session.access_token)
+          .then(setRole)
+          .catch(() => setRole(null));
+      }
     });
 
     return () => subscription.subscription.unsubscribe();
@@ -41,6 +64,8 @@ export default function Navbar() {
     await supabase.auth.signOut();
     router.push("/");
   }
+
+  const showParentNavigation = !email || role === "PHU_HUYNH";
 
   // If in caregiver section, let CaregiverNav handle the header to avoid duplicate navigation
   if (pathname.startsWith("/caregiver")) {
@@ -68,20 +93,31 @@ export default function Navbar() {
 
           {/* Quick role switch pill */}
           <div className="hidden sm:flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 text-xs font-semibold">
-            <span className="px-3 py-1 rounded-full bg-teal-600 text-white font-bold shadow-xs">
-              Phụ huynh
-            </span>
-            <Link
-              href="/caregiver/bookings"
-              className="px-3 py-1 rounded-full text-slate-600 hover:text-slate-900 transition"
-            >
-              Người giữ trẻ →
-            </Link>
+            {showParentNavigation ? (
+              <>
+                <span className="px-3 py-1 rounded-full bg-teal-600 text-white font-bold shadow-xs">
+                  Phụ huynh
+                </span>
+                <Link
+                  href="/caregiver/bookings"
+                  className="px-3 py-1 rounded-full text-slate-600 hover:text-slate-900 transition"
+                >
+                  Người giữ trẻ →
+                </Link>
+              </>
+            ) : (
+              <Link
+                href="/caregiver/profile"
+                className="px-3 py-1 rounded-full bg-teal-600 text-white font-bold shadow-xs"
+              >
+                Kênh người giữ trẻ
+              </Link>
+            )}
           </div>
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-1 font-medium text-sm text-slate-700">
+        {showParentNavigation && <nav className="hidden lg:flex items-center gap-1 font-medium text-sm text-slate-700">
           <Link
             href="/parent/search"
             className={`flex items-center gap-2 px-3 py-2 rounded-xl transition ${
@@ -148,18 +184,10 @@ export default function Navbar() {
             <Star className="w-4 h-4 text-teal-600" />
             Đánh giá
           </Link>
-        </nav>
+        </nav>}
 
         {/* Right CTA / Hotline & Profile */}
         <div className="flex items-center gap-3">
-          <a
-            href="tel:19006868"
-            className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition"
-          >
-            <PhoneCall className="w-3.5 h-3.5 text-rose-600" />
-            <span>Hotline khẩn: 1900-6868</span>
-          </a>
-
           {/* Notification Bell */}
           <button
             type="button"
@@ -207,6 +235,18 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
           <div className="flex flex-col gap-2 pt-2">
+            {!showParentNavigation && (
+              <Link
+                href="/caregiver/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 font-bold"
+              >
+                <Users className="w-5 h-5 text-emerald-600" />
+                Kênh Người Giữ Trẻ
+              </Link>
+            )}
+            {showParentNavigation && (
+              <>
             <Link
               href="/parent/search"
               onClick={() => setMobileMenuOpen(false)}
@@ -255,14 +295,16 @@ export default function Navbar() {
               <Star className="w-5 h-5 text-teal-600" />
               Đánh giá & Phản hồi
             </Link>
-            <Link
-              href="/caregiver/bookings"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 font-bold"
-            >
-              <Users className="w-5 h-5 text-emerald-600" />
-              Chuyển sang Kênh Người Giữ Trẻ →
-            </Link>
+                <Link
+                  href="/caregiver/bookings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 font-bold"
+                >
+                  <Users className="w-5 h-5 text-emerald-600" />
+                  Chuyển sang Kênh Người Giữ Trẻ →
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

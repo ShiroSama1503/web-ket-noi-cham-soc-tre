@@ -40,7 +40,7 @@ class ApplicationUsersTable
                     })
                     ->sortable(),
                 TextColumn::make('caregiverProfile.trang_thai_kyc')
-                    ->label('Verified Badge / KYC')
+                    ->label('Trạng thái KYC')
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'VERIFIED' => 'Đã xác minh',

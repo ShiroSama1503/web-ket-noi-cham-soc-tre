@@ -70,42 +70,22 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
     );
   }
 
-  const cg = data?.caregiver || {
-    id,
-    ho_ten: "Cô Nguyễn Thu Hà",
-    gioi_thieu: "Cử nhân Giáo dục Mầm non - ĐH Sư Phạm TP.HCM, sở hữu chứng chỉ sơ cấp cứu CPR nhi khoa và phương pháp Montessori. Hơn 5 năm kinh nghiệm đồng hành chăm sóc và giáo dục sớm cho các bé từ 1 - 6 tuổi.",
-    kinh_nghiem_nam: 5,
-    dia_chi_lam_viec: "Quận 1, Quận 3, Bình Thạnh, TP.HCM",
-    diem_danh_gia_tb: 4.95,
-    so_luot_danh_gia: 38,
-    anh_dai_dien: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=300",
-  };
+  if (!data?.caregiver) {
+    return (
+      <div className="min-h-screen bg-slate-50 py-16 px-4 text-center">
+        <p className="text-slate-600">Không tìm thấy hồ sơ người giữ trẻ.</p>
+        <Link href="/parent/search" className="mt-4 inline-flex text-teal-700 font-semibold">
+          Quay lại danh sách tìm kiếm
+        </Link>
+      </div>
+    );
+  }
 
-  const skills = data?.skills && data.skills.length > 0
-    ? data.skills.map((s) => s.ten)
-    : ["Chăm sóc trẻ an toàn", "Tiếng Anh cơ bản", "Toán tư duy cơ bản"];
-
-  const packages = data?.pricing_packages || [
-    {
-      id: 1,
-      ten_goi_dich_vu: "Chăm sóc & Giáo dục sớm theo giờ",
-      don_gia: 120000,
-      don_vi_tinh: "THEO_GIO",
-      mo_ta: "Chăm sóc toàn diện, cho bé ăn uống, vệ sinh, vui chơi và rèn luyện kỹ năng tự lập."
-    }
-  ];
-
-  const lowestPrice = packages.length > 0 ? packages[0].don_gia : 120000;
-
-  const scheduleDays = [
-    { day: "Thứ Hai", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Đã có lịch)"] },
-    { day: "Thứ Ba", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Rảnh)"] },
-    { day: "Thứ Tư", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Đã có lịch)"] },
-    { day: "Thứ Năm", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Rảnh)"] },
-    { day: "Thứ Sáu", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Rảnh)"] },
-    { day: "Thứ Bảy", slots: ["08:00 - 12:00 (Rảnh)", "13:30 - 17:30 (Rảnh)"] },
-    { day: "Chủ Nhật", slots: ["Nghỉ theo lịch gia đình"] }
-  ];
+  const cg = data.caregiver;
+  const skills = (data.skills ?? []).map((s) => s.ten);
+  const packages = data.pricing_packages ?? [];
+  const lowestPrice = packages[0]?.don_gia;
+  const scheduleDays: Array<{ day: string; slots: string[] }> = [];
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -119,9 +99,6 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
             <ChevronLeft className="w-4 h-4" />
             Quay lại danh sách tìm kiếm
           </Link>
-          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
-            ● Dữ liệu Supabase Live
-          </span>
         </div>
 
         {/* Bố cục 2 cột (70% Cột Trái - 30% Cột Phải Sticky) */}
@@ -185,14 +162,14 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                 Kỹ năng & Môn học kèm cặp
               </h2>
               <div className="flex flex-wrap gap-2">
-                {skills.map((skill: string, idx: number) => (
+                {skills.length > 0 ? skills.map((skill: string, idx: number) => (
                   <span
                     key={idx}
                     className="px-4 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 font-medium text-sm"
                   >
                     {skill}
                   </span>
-                ))}
+                )) : <p className="text-sm text-slate-500">Chưa có thông tin kỹ năng.</p>}
               </div>
             </div>
 
@@ -203,7 +180,7 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                 Bảng giá dịch vụ đã niêm yết
               </h2>
               <div className="space-y-3">
-                {packages.map((pkg) => (
+                {packages.length > 0 ? packages.map((pkg) => (
                   <div key={pkg.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                     <div>
                       <h4 className="font-bold text-slate-900 text-base">{pkg.ten_goi_dich_vu}</h4>
@@ -216,7 +193,7 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                       <span className="text-xs text-slate-500 block">/{pkg.don_vi_tinh === "THEO_GIO" ? "giờ" : "buổi"}</span>
                     </div>
                   </div>
-                ))}
+                )) : <p className="text-sm text-slate-500">Chưa có bảng giá dịch vụ.</p>}
               </div>
             </div>
 
@@ -227,7 +204,7 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                 Lịch rảnh định kỳ trong tuần
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {scheduleDays.map((item, i) => (
+                {scheduleDays.length > 0 ? scheduleDays.map((item, i) => (
                   <div
                     key={i}
                     className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between"
@@ -246,7 +223,7 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                       ))}
                     </div>
                   </div>
-                ))}
+                )) : <p className="text-sm text-slate-500">Chưa có lịch làm việc được công khai.</p>}
               </div>
             </div>
           </div>
@@ -260,7 +237,9 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                 </span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-extrabold text-teal-700">
-                    {Number(lowestPrice).toLocaleString("vi-VN")} đ
+                    {lowestPrice !== undefined
+                      ? `${Number(lowestPrice).toLocaleString("vi-VN")} đ`
+                      : "Chưa cập nhật"}
                   </span>
                   <span className="text-sm text-slate-500 font-medium">/ 60 phút</span>
                 </div>

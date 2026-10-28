@@ -3,16 +3,11 @@
 import { useState } from "react";
 import {
   TrendingUp,
-  DollarSign,
   CalendarCheck,
-  CreditCard,
-  ArrowUpRight,
   Download,
   CheckCircle2,
   Clock,
   Wallet,
-  ShieldCheck,
-  ChevronRight
 } from "lucide-react";
 
 interface Transaction {
@@ -28,82 +23,15 @@ interface Transaction {
 }
 
 export default function CaregiverEarningsPage() {
-  // const [selectedMonth] = useState("Tháng 10/2026");
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
 
-  // KPI statistics
-  const monthlyTotal = 8640000;
-  const completedJobs = 18;
-  const availableBalance = 3840000;
-  const pendingDeposit = 1440000;
-
-  // Weekly breakdown
-  const weeklyData = [
-    { week: "Tuần 1 (01 - 07/10)", amount: 1920000, height: "45%" },
-    { week: "Tuần 2 (08 - 14/10)", amount: 2400000, height: "60%" },
-    { week: "Tuần 3 (15 - 21/10)", amount: 1920000, height: "45%" },
-    { week: "Tuần 4 (22 - 28/10)", amount: 2400000, height: "60%" }
-  ];
-
-  // Transaction history
-  const transactions: Transaction[] = [
-    {
-      id: "MN-TX-8821",
-      date: "28/10/2026",
-      childName: "Nguyễn Gia Hưng (Bé Bắp)",
-      parentName: "Trần Thị Hạnh",
-      hours: 4,
-      grossAmount: 480000,
-      platformFee: 0,
-      netEarnings: 480000,
-      status: "SETTLED"
-    },
-    {
-      id: "MN-TX-8819",
-      date: "26/10/2026",
-      childName: "Phạm Minh Tin (Bé Tin)",
-      parentName: "Lê Bảo Trâm",
-      hours: 4,
-      grossAmount: 480000,
-      platformFee: 0,
-      netEarnings: 480000,
-      status: "SETTLED"
-    },
-    {
-      id: "MN-TX-8815",
-      date: "24/10/2026",
-      childName: "Nguyễn Gia Hưng (Bé Bắp)",
-      parentName: "Trần Thị Hạnh",
-      hours: 4,
-      grossAmount: 480000,
-      platformFee: 0,
-      netEarnings: 480000,
-      status: "SETTLED"
-    },
-    {
-      id: "MN-TX-8809",
-      date: "22/10/2026",
-      childName: "Vũ Hải An (Bé Ken)",
-      parentName: "Nguyễn Thu Thảo",
-      hours: 5,
-      grossAmount: 600000,
-      platformFee: 0,
-      netEarnings: 600000,
-      status: "SETTLED"
-    },
-    {
-      id: "MN-TX-8802",
-      date: "20/10/2026",
-      childName: "Nguyễn Gia Hưng (Bé Bắp)",
-      parentName: "Trần Thị Hạnh",
-      hours: 4,
-      grossAmount: 480000,
-      platformFee: 0,
-      netEarnings: 480000,
-      status: "PROCESSING"
-    }
-  ];
+  const monthlyTotal = 0;
+  const completedJobs = 0;
+  const availableBalance = 0;
+  const pendingDeposit = 0;
+  const weeklyData: Array<{ week: string; amount: number; height: string }> = [];
+  const transactions: Transaction[] = [];
 
   const handleWithdraw = (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,4 +343,3 @@ export default function CaregiverEarningsPage() {
     </div>
   );
 }
-

@@ -4,25 +4,29 @@ Laravel 13 API and Filament admin panel for the parent/caregiver platform.
 
 ## Setup
 
-### Demo quản trị cục bộ
+PHP 8.3+ must have the `intl`, `mbstring`, and `pdo_pgsql` extensions enabled
+when the application is configured to use Supabase PostgreSQL. Verify the
+active CLI runtime before starting Laravel:
 
-On a fresh local checkout, set up a disposable SQLite demo without Supabase:
+```bash
+php -m | grep -E "^(intl|mbstring|pdo_pgsql)$"
+```
 
-1. Run `composer install`, copy `.env.example` to `.env`, and run `php artisan key:generate`.
-2. Run `php artisan demo:setup-admin`. This command is limited to `APP_ENV=local` with SQLite, refuses to overwrite existing demo tables, creates sample users/skills/KYC/bookings, and prints a randomly generated temporary admin password.
-3. Run `php artisan serve --host=127.0.0.1 --port=8000`, then sign in at `http://127.0.0.1:8000/admin` with the credentials printed by the command.
-
-The local demo uses synthetic information and a clearly marked placeholder document; it does not connect to or alter a Supabase project. Do not use the generated demo password in another environment.
+On Windows, enable the matching extensions in the `php.ini` used by
+`php --ini`, then restart the Laravel server. The application health endpoint
+returns HTTP 503 while the database driver or connection is unavailable.
 
 ### Cài đặt với Supabase
 
 1. Run `composer install`, copy `.env.example` to `.env`, set `APP_KEY` with `php artisan key:generate`, and configure the Supabase PostgreSQL connection (`DB_CONNECTION=pgsql` and the project's database credentials).
 2. Configure Supabase Auth with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 3. Run `../../database/schema_v2_final.sql` and then `../../database/rls_policies.sql` from the repository root in a fresh Supabase development project. These SQL files are not Laravel migrations; do not run them against a production database without reviewing it.
-4. Configure the private Supabase Storage S3 endpoint, credentials, and bucket in the `SUPABASE_STORAGE_*` variables. KYC documents are opened using a 60-second signed URL.
+4. For production, set `FILESYSTEM_DISK=supabase` and configure the private Supabase Storage S3 endpoint, credentials, and bucket in the `SUPABASE_STORAGE_*` variables. For local development, `FILESYSTEM_DISK=local` is supported. KYC documents are always uploaded and opened through the same configured disk using a 60-second signed URL.
 5. Create the first admin with `php artisan make:filament-user`; assign its `role` as `SUPER_ADMIN` (or `ADMIN`) and `is_active` as `true`. Sign in at `/admin`.
 
 The application database must contain the 22 tables from `../../database/schema_v2_final.sql` before the admin dashboard or business API endpoints can run. Laravel `users` is the separate Filament admin account table; app users authenticate through Supabase Auth. PHP's `intl` extension is also required by Filament.
+
+The authenticated business API includes caregiver KYC upload (`POST /api/caregiver/kyc`), weekly availability (`GET|PUT /api/caregiver/availability`), caregiver booking decisions (`PATCH /api/bookings/{id}/status`), and parent booking creation (`POST /api/bookings`). Configure `BOOKING_PAYMENT_BANK_NAME`, `BOOKING_PAYMENT_ACCOUNT_NUMBER`, and `BOOKING_PAYMENT_ACCOUNT_NAME` before showing bank-transfer instructions. Created deposit ledger entries remain `PENDING` until a trusted reconciliation/webhook process marks them successful.
 
 ## Quyền truy cập
 

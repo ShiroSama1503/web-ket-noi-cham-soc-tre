@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Search,
   MapPin,
   Star,
   ShieldCheck,
-  CalendarCheck,
-  Award,
   Check
 } from "lucide-react";
 import { getCaregivers, getSkillCategories, Caregiver as DbCaregiver, Skill as DbSkill } from "@/lib/api";
@@ -33,16 +32,18 @@ interface CaregiverUI {
   lich_trong_tuan: string;
 }
 
-export default function CaregiverSearchPage() {
+function CaregiverSearchContent() {
+  const searchParams = useSearchParams();
+  const requestedSkill = searchParams.get("skill");
   const [caregivers, setCaregivers] = useState<CaregiverUI[]>([]);
   const [skillList, setSkillList] = useState<string[]>(["Tất cả"]);
   const [loading, setLoading] = useState(true);
 
   const [selectedSkill, setSelectedSkill] = useState("Tất cả");
   const [selectedCity, setSelectedCity] = useState("Tất cả");
-  const [selectedDistrict, setSelectedDistrict] = useState("Tất cả");
+  const selectedDistrict = "Tất cả";
   const [maxPrice, setMaxPrice] = useState(300000);
-  const [onlyVerified, setOnlyVerified] = useState(true);
+  const onlyVerified = true;
   const [searchKeyword, setSearchKeyword] = useState("");
 
   useEffect(() => {
@@ -55,7 +56,13 @@ export default function CaregiverSearchPage() {
         ]);
 
         if (catList && catList.length > 0) {
-          setSkillList(["Tất cả", ...catList.map((c: DbSkill) => c.ten)]);
+          const skills = catList.map((c: DbSkill) => c.ten);
+          setSkillList(["Tất cả", ...skills]);
+          setSelectedSkill(
+            requestedSkill && skills.includes(requestedSkill)
+              ? requestedSkill
+              : "Tất cả"
+          );
         }
 
         if (cgList && cgList.length > 0) {
@@ -73,7 +80,7 @@ export default function CaregiverSearchPage() {
               dia_chi: c.dia_chi_lam_viec || "TP. Hồ Chí Minh",
               quan_huyen: c.ten_phuong_xa || "Quận 1",
               tinh_thanh: c.ten_tinh_thanh || "TP. Hồ Chí Minh",
-              gia_theo_gio: c.hourly_rate || 120000,
+              gia_theo_gio: c.hourly_rate || 0,
               diem_danh_gia: Number(c.diem_danh_gia_tb) || 4.9,
               so_luot_danh_gia: c.so_luot_danh_gia || 25,
               kyc_verified: c.trang_thai_kyc === "VERIFIED",
@@ -94,7 +101,7 @@ export default function CaregiverSearchPage() {
     }
 
     loadData();
-  }, []);
+  }, [requestedSkill]);
 
   const filteredCaregivers = caregivers.filter((c) => {
     if (selectedSkill !== "Tất cả" && !c.ky_nang.includes(selectedSkill)) {
@@ -135,9 +142,6 @@ export default function CaregiverSearchPage() {
                   <Search className="w-3.5 h-3.5 text-teal-600" />
                   Bộ lọc tìm kiếm thông minh
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
-                  ● Dữ liệu Supabase Live
-                </span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
                 Tìm Người Giữ Trẻ & Gia Sư Kỹ Năng
@@ -165,7 +169,7 @@ export default function CaregiverSearchPage() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Ví dụ: Thu Hà, Tiếng Anh, Quận 1..."
+                  placeholder="Tìm theo tên, kỹ năng hoặc khu vực..."
                   value={searchKeyword}
                   onChange={(e) => setSearchKeyword(e.target.value)}
                   className="w-full h-12 pl-11 pr-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
@@ -357,5 +361,19 @@ export default function CaregiverSearchPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CaregiverSearchPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 px-4 py-20 text-center text-slate-600">
+          Đang tải bộ lọc tìm kiếm...
+        </div>
+      }
+    >
+      <CaregiverSearchContent />
+    </Suspense>
   );
 }

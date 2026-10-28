@@ -50,31 +50,19 @@ export default function CaregiverParentChildDetailClient({
     );
   }
 
-  const child = data?.children?.[0] || {
-    id,
-    name: "Bé Minh Anh",
-    age: 4,
-    gender: "Bé trai",
-    bloodType: "O+",
-    allergies: ["Đậu phộng", "Phấn hoa"],
-    medicalNotes: "Hen suyễn nhẹ khi thay đổi thời tiết đột ngột.",
-    personality: "Bé rất thích nghe đọc truyện tranh trước khi ngủ trưa.",
-    mealPreferences: "Thịt băm đúc trứng, canh rau ngót, chuối chín.",
-    learningGoals: [
-      "Không cho bé xem Ipad/Tivi quá 30 phút trong ca.",
-      "Kèm 45 phút phát âm tiếng Anh cơ bản.",
-      "Nhắc bé tự giác dọn đồ chơi vào rổ sau khi chơi."
-    ],
-  };
+  const child = data?.children?.[0];
+  const parent = data?.parent;
 
-  const parent = data?.parent || {
-    name: "Chị Nguyễn Thị Lan",
-    phone: "0901 234 567",
-    emergencyPhone: "0901 234 567",
-    address: "123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM",
-    mapUrl: "https://maps.google.com/?q=10.776,106.693",
-    note: "Mẹ làm ca sáng từ 7:30 - 17:00. Ông nội ở tầng dưới, có thể liên hệ nếu khẩn cấp."
-  };
+  if (!child || !parent) {
+    return (
+      <div className="min-h-screen bg-slate-50 py-16 px-4 text-center">
+        <p className="text-slate-600">Chưa có hồ sơ gia đình cho ca làm này.</p>
+        <Link href="/caregiver/bookings" className="mt-4 inline-flex text-teal-700 font-semibold">
+          Quay lại danh sách yêu cầu
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -88,9 +76,6 @@ export default function CaregiverParentChildDetailClient({
             <ChevronLeft className="w-5 h-5 text-slate-500" />
             Quay lại danh sách yêu cầu
           </Link>
-          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
-            ● Dữ liệu Supabase Live
-          </span>
         </div>
 
         {/* Khối CẢNH BÁO NGUY HIỂM / DỊ ỨNG */}
@@ -135,19 +120,21 @@ export default function CaregiverParentChildDetailClient({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <a
-                href={`tel:${parent.phone.replace(/\s/g, "")}`}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition shadow-sm"
-              >
-                <PhoneCall className="w-4 h-4" />
-                Gọi phụ huynh
-              </a>
+              {parent.phone && (
+                <a
+                  href={`tel:${parent.phone.replace(/\s/g, "")}`}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition shadow-sm"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  Gọi phụ huynh
+                </a>
+              )}
               <Link
-                href="/parent/chat"
+                href="/caregiver/bookings"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition"
               >
                 <MessageSquare className="w-4 h-4" />
-                Nhắn tin
+                Quay lại ca làm
               </Link>
             </div>
           </div>
@@ -193,12 +180,16 @@ export default function CaregiverParentChildDetailClient({
             </div>
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Số điện thoại liên lạc khẩn cấp</p>
-              <a
-                href={`tel:${parent.phone.replace(/\s/g, "")}`}
-                className="text-lg font-bold text-teal-600 hover:text-teal-700 transition"
-              >
-                {parent.phone}
-              </a>
+              {parent.phone ? (
+                <a
+                  href={`tel:${parent.phone.replace(/\s/g, "")}`}
+                  className="text-lg font-bold text-teal-600 hover:text-teal-700 transition"
+                >
+                  {parent.phone}
+                </a>
+              ) : (
+                <p className="text-slate-500">Chưa cập nhật</p>
+              )}
             </div>
           </div>
 
@@ -207,7 +198,7 @@ export default function CaregiverParentChildDetailClient({
               <MapPin className="w-4 h-4 text-slate-400" />
               Địa chỉ nhà
             </p>
-            <p className="text-base font-semibold text-slate-800">{parent.address}</p>
+            <p className="text-base font-semibold text-slate-800">{parent.address || "Chưa cập nhật"}</p>
             {parent.note && (
               <p className="text-sm text-slate-500 mt-2 bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900">
                 <span className="font-bold">Lưu ý vào nhà:</span> {parent.note}
@@ -215,15 +206,17 @@ export default function CaregiverParentChildDetailClient({
             )}
 
             <div className="mt-4">
-              <a
-                href={parent.mapUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition shadow-sm"
-              >
-                <Navigation className="w-4 h-4 text-teal-400" />
-                Mở chỉ đường trên Google Maps
-              </a>
+              {parent.mapUrl && (
+                <a
+                  href={parent.mapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition shadow-sm"
+                >
+                  <Navigation className="w-4 h-4 text-teal-400" />
+                  Mở chỉ đường trên Google Maps
+                </a>
+              )}
             </div>
           </div>
         </div>

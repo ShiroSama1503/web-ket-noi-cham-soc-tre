@@ -1,60 +1,133 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarCheck,
   Baby,
   Clock,
-  MapPin,
-  ShieldCheck,
-  CreditCard,
   QrCode,
   CheckCircle2,
-  AlertCircle,
   ChevronRight,
   ChevronLeft,
   Info,
   DollarSign
 } from "lucide-react";
+import {
+  Child,
+  createBooking,
+  getAccountProfile,
+  getCaregiverById,
+  getChildren,
+  PricingPackage,
+  BookingPayment,
+} from "@/lib/api";
+
+interface CaregiverBookingResponse {
+  caregiver?: {
+    id: number | string;
+    ho_ten?: string;
+  };
+  skills?: Array<{ id: number; ten: string }>;
+  pricing_packages?: PricingPackage[];
+}
+
+interface LoadedCaregiver {
+  id: number;
+  ho_ten: string;
+  skills?: Array<{ id: number; ten: string }>;
+  pricing_packages?: PricingPackage[];
+}
 
 export default function BookingPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [caregiverId, setCaregiverId] = useState<number | null>(null);
+  const [caregiver, setCaregiver] = useState<LoadedCaregiver | null>(null);
+  const [children, setChildren] = useState<Child[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [payment, setPayment] = useState<BookingPayment | null>(null);
 
   // Form states
-  const [selectedChildId, setSelectedChildId] = useState<number>(1);
-  const [bookingDate, setBookingDate] = useState("2026-11-02");
-  const [startTime, setStartTime] = useState("08:30");
-  const [endTime, setEndTime] = useState("12:30");
-  const [address, setAddress] = useState(
-    "123 Nguyễn Văn Hưởng, Phường Thảo Điền, TP. Thủ Đức, TP.HCM"
-  );
-  const [specialSkills, setSpecialSkills] = useState<string[]>([
-    "Chăm sóc ăn dặm",
-    "Tiếng Anh giao tiếp"
-  ]);
-  const [parentNotes, setParentNotes] = useState(
-    "Bé hay quấy khi gần giờ ngủ trưa, nhờ cô đọc truyện tranh cho bé nghe. Thuốc hạ sốt để sẵn trên nóc tủ lạnh nếu bé ấm đầu."
-  );
+  const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
+  const [bookingDate, setBookingDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [address, setAddress] = useState("");
+  const [specialSkills, setSpecialSkills] = useState<string[]>([]);
+  const [parentNotes, setParentNotes] = useState("");
 
-  // Price calculations
-  const pricePerHour = 120000;
+  useEffect(() => {
+    const queryCaregiverId = new URLSearchParams(window.location.search).get("caregiverId");
+    const parsedCaregiverId = queryCaregiverId ? Number(queryCaregiverId) : NaN;
+    if (!Number.isInteger(parsedCaregiverId) || parsedCaregiverId <= 0) {
+      window.setTimeout(() => {
+        setErrorMessage("Vui lòng chọn người giữ trẻ trước khi đặt lịch.");
+        setIsLoadingData(false);
+      }, 0);
+      return;
+    }
+
+    const caregiverIdTimer = window.setTimeout(
+      () => setCaregiverId(parsedCaregiverId),
+      0,
+    );
+    Promise.all([
+      getCaregiverById(parsedCaregiverId),
+      getChildren(),
+      getAccountProfile(),
+    ])
+      .then(([caregiverResult, childrenResult, profileResult]) => {
+        const loadedCaregiver = caregiverResult as CaregiverBookingResponse | null;
+        if (!loadedCaregiver?.caregiver?.id) {
+          throw new Error("Không tìm thấy hồ sơ người giữ trẻ.");
+        }
+        setCaregiver({
+          id: Number(loadedCaregiver.caregiver.id),
+          ho_ten: loadedCaregiver.caregiver.ho_ten || "Người giữ trẻ",
+          skills: loadedCaregiver.skills,
+          pricing_packages: loadedCaregiver.pricing_packages,
+        });
+        setChildren(childrenResult);
+        setAddress(profileResult.profile?.dia_chi_chi_tiet || "");
+      })
+      .catch((error: unknown) => {
+        setErrorMessage(error instanceof Error ? error.message : "Không thể tải dữ liệu đặt lịch.");
+      })
+      .finally(() => setIsLoadingData(false));
+
+    return () => window.clearTimeout(caregiverIdTimer);
+  }, []);
+
+  const selectedPricing = caregiver?.pricing_packages?.find(
+    (pricing) => pricing.don_vi_tinh === "THEO_GIO",
+  ) || caregiver?.pricing_packages?.[0];
+  const pricePerHour = Number(selectedPricing?.don_gia || 0);
   // Calculate hours between startTime and endTime
   const [startH, startM] = startTime.split(":").map(Number);
   const [endH, endM] = endTime.split(":").map(Number);
-  const totalHours = Math.max(1, endH + endM / 60 - (startH + startM / 60));
+  const totalHours =
+    startTime && endTime
+      ? Math.max(0, endH + endM / 60 - (startH + startM / 60))
+      : 0;
   const totalAmount = totalHours * pricePerHour;
   const depositAmount = Math.round(totalAmount * 0.3);
   const remainingAmount = totalAmount - depositAmount;
 
-  const childrenList = [
-    { id: 1, name: "Nguyễn Gia Hưng (Bé Bắp)", age: 5, allergy: "Dị ứng lạc" },
-    { id: 2, name: "Nguyễn Tuệ Mẫn (Bé Nhím)", age: 2, allergy: "Không dị ứng" }
-  ];
+  const childrenList = children.map((child) => ({
+    id: child.id,
+    name: child.ho_ten,
+    age: child.ngay_sinh
+      ? Math.max(0, new Date().getFullYear() - new Date(child.ngay_sinh).getFullYear())
+      : undefined,
+    allergy: child.di_ung || "Không có",
+  }));
+  const specialSkillOptions = caregiver?.skills?.map((skill) => skill.ten) || [];
 
   const handleNextStep = () => {
-    if (step === 1) setStep(2);
+    if (step === 1 && selectedChildId && bookingDate && startTime && endTime && endTime > startTime && address && selectedPricing) setStep(2);
     else if (step === 2) setStep(3);
   };
 
@@ -63,13 +136,48 @@ export default function BookingPage() {
     else if (step === 2) setStep(1);
   };
 
-  const handleConfirmBooking = () => {
-    setIsSuccess(true);
+  const handleConfirmBooking = async () => {
+    if (!caregiverId || !selectedChildId || !selectedPricing) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const result = await createBooking({
+        nguoi_giu_tre_id: caregiverId,
+        tre_nho_id: selectedChildId,
+        bang_gia_dich_vu_id: selectedPricing.id,
+        thoi_gian_bat_dau: `${bookingDate}T${startTime}:00`,
+        thoi_gian_ket_thuc: `${bookingDate}T${endTime}:00`,
+        ghi_chu_yeu_cau: [
+          `Địa chỉ chăm sóc: ${address}`,
+          specialSkills.length > 0 ? `Kỹ năng mong muốn: ${specialSkills.join(", ")}` : "",
+          parentNotes.trim(),
+        ].filter(Boolean).join("\n"),
+      });
+      setPayment(result.payment);
+      setIsSuccess(true);
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : "Không thể tạo yêu cầu đặt lịch.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800"
+          >
+            {errorMessage}
+          </div>
+        )}
+        {isLoadingData && (
+          <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-600">
+            Đang tải dữ liệu đặt lịch...
+          </div>
+        )}
         {/* Tiêu đề trang */}
         <div className="pb-6 border-b border-slate-200">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold mb-2">
@@ -80,7 +188,7 @@ export default function BookingPage() {
             Đặt Lịch Chăm Sóc Trẻ & Kèm Kỹ Năng
           </h1>
           <p className="mt-2 text-base text-slate-600">
-            Người giữ trẻ: <strong className="text-slate-900">Cô Nguyễn Thị Thu Hà</strong> (Đã xác thực CCCD & Bằng Sư Phạm).
+            Chọn người giữ trẻ và thông tin chăm sóc từ hồ sơ đang hoạt động.
           </p>
         </div>
 
@@ -136,7 +244,7 @@ export default function BookingPage() {
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {childrenList.map((ch) => (
+                  {childrenList.length > 0 ? childrenList.map((ch) => (
                     <div
                       key={ch.id}
                       onClick={() => setSelectedChildId(ch.id)}
@@ -166,7 +274,11 @@ export default function BookingPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                  )) : (
+                    <p className="sm:col-span-2 rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
+                      Chưa có hồ sơ trẻ. Hãy thêm hồ sơ trẻ trước khi đặt lịch.
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-slate-100">
@@ -244,15 +356,7 @@ export default function BookingPage() {
                   </p>
 
                   <div className="flex flex-wrap gap-2.5">
-                    {[
-                      "Chăm sóc ăn dặm",
-                      "Tiếng Anh giao tiếp",
-                      "Kèm bài tập toán",
-                      "Rèn luyện tự lập",
-                      "Dạy đàn Piano cơ bản",
-                      "Kể chuyện & Phát triển tư duy",
-                      "Tắm rửa & Vệ sinh cá nhân"
-                    ].map((skill) => {
+                    {specialSkillOptions.map((skill) => {
                       const isChecked = specialSkills.includes(skill);
                       return (
                         <button
@@ -369,19 +473,19 @@ export default function BookingPage() {
                         Tự động nhận diện thanh toán
                       </span>
                       <p className="font-bold text-slate-900 text-base">
-                        Ngân hàng: MB Bank (Quân Đội)
+                        Ngân hàng: {payment?.bank_name || "Chưa cấu hình"}
                       </p>
                       <p>
-                        Số tài khoản: <strong className="text-slate-900 font-mono text-base">09088889999</strong>
+                        Số tài khoản: <strong className="text-slate-900 font-mono text-base">{payment?.account_number || "Chưa cấu hình"}</strong>
                       </p>
                       <p>
-                        Tên thụ hưởng: <strong className="text-slate-900 uppercase">CTCP MAM NHO VIET NAM</strong>
+                        Tên thụ hưởng: <strong className="text-slate-900 uppercase">{payment?.account_name || "Chưa cấu hình"}</strong>
                       </p>
                       <p>
-                        Số tiền cần chuyển: <strong className="text-orange-600 font-extrabold text-lg">{depositAmount.toLocaleString("vi-VN")} đ</strong>
+                        Số tiền cần chuyển: <strong className="text-orange-600 font-extrabold text-lg">{(payment?.amount || depositAmount).toLocaleString("vi-VN")} đ</strong>
                       </p>
                       <p className="text-xs text-slate-500">
-                        Nội dung chuyển khoản: <strong className="font-mono bg-white px-2 py-0.5 rounded border border-slate-300 text-slate-900">COC {bookingDate.replace(/-/g, "")} MN88</strong>
+                        Nội dung chuyển khoản: <strong className="font-mono bg-white px-2 py-0.5 rounded border border-slate-300 text-slate-900">{payment?.transfer_content || `COC ${bookingDate.replace(/-/g, "")}`}</strong>
                       </p>
                     </div>
                   </div>
@@ -422,10 +526,11 @@ export default function BookingPage() {
                 <button
                   type="button"
                   onClick={handleConfirmBooking}
-                  className="h-14 px-8 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-base sm:text-lg shadow-md hover:shadow-lg transition flex items-center gap-2"
+                  disabled={isSubmitting || !selectedPricing || totalAmount <= 0}
+                  className="h-14 px-8 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-base sm:text-lg shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-6 h-6" />
-                  Tôi Đã Chuyển Khoản Đặt Cọc ({depositAmount.toLocaleString("vi-VN")} đ)
+                  {isSubmitting ? "Đang tạo yêu cầu..." : `Tạo yêu cầu & nhận thông tin cọc (${depositAmount.toLocaleString("vi-VN")} đ)`}
                 </button>
               )}
             </div>
@@ -437,16 +542,16 @@ export default function BookingPage() {
               ✓
             </div>
             <h2 className="text-3xl font-extrabold text-slate-900">
-              Đặt Lịch Thành Công!
+              Đã tạo yêu cầu đặt lịch
             </h2>
             <p className="max-w-lg mx-auto text-base text-slate-600 leading-relaxed">
-              Hệ thống đã ghi nhận tiền đặt cọc và gửi thông báo xác nhận tới người giữ trẻ <strong>Cô Thu Hà</strong>. Lịch làm việc của bạn đã được khóa thành công trên hệ thống.
+              Hệ thống đã ghi nhận yêu cầu. Vui lòng chuyển khoản đúng số tiền và nội dung bên dưới; giao dịch sẽ ở trạng thái chờ đối soát, không được xem là đã thanh toán cho đến khi hệ thống xác nhận.
             </p>
 
             <div className="max-w-md mx-auto p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-left space-y-2">
               <div className="flex justify-between">
                 <span className="text-slate-500">Bé chăm sóc:</span>
-                <strong className="text-slate-800">Nguyễn Gia Hưng (Bé Bắp)</strong>
+                <strong className="text-slate-800">{selectedChildId ? "Hồ sơ trẻ đã chọn" : "Chưa chọn hồ sơ trẻ"}</strong>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Thời gian ca làm:</span>
@@ -454,9 +559,23 @@ export default function BookingPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Đã thanh toán cọc:</span>
-                <strong className="text-orange-600 font-bold">{depositAmount.toLocaleString("vi-VN")} đ (30%)</strong>
+                <strong className="text-orange-600 font-bold">{(payment?.amount || depositAmount).toLocaleString("vi-VN")} đ (30%)</strong>
               </div>
             </div>
+
+            {payment && (
+              <div className="max-w-md mx-auto rounded-2xl border border-orange-200 bg-orange-50 p-4 text-left text-sm space-y-2">
+                <p className="font-bold text-orange-800">Thông tin chuyển khoản cọc</p>
+                <p>Ngân hàng: <strong>{payment.bank_name || "Chưa cấu hình"}</strong></p>
+                <p>Số tài khoản: <strong className="font-mono">{payment.account_number || "Chưa cấu hình"}</strong></p>
+                <p>Chủ tài khoản: <strong>{payment.account_name || "Chưa cấu hình"}</strong></p>
+                <p>Số tiền: <strong className="text-orange-700">{payment.amount.toLocaleString("vi-VN")} đ</strong></p>
+                <p>Nội dung: <strong className="font-mono">{payment.transfer_content}</strong></p>
+                <p className="pt-2 text-xs text-orange-800">
+                  Giao dịch đang chờ hệ thống đối soát. Không chuyển khoản nếu thông tin ngân hàng chưa được cấu hình.
+                </p>
+              </div>
+            )}
 
             <div className="pt-4 flex flex-col sm:flex-row gap-3 justify-center">
               <Link
@@ -469,7 +588,7 @@ export default function BookingPage() {
                 href="/parent/chat"
                 className="h-12 px-6 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border-2 border-slate-200 font-bold text-base transition flex items-center justify-center"
               >
-                Nhắn Tin Với Cô Thu Hà
+                Nhắn tin với người giữ trẻ
               </Link>
             </div>
           </div>

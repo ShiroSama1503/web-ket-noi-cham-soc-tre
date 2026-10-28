@@ -42,21 +42,21 @@ export default function ChildrenProfilePage() {
   const [formData, setFormData] = useState({
     ho_ten: "",
     biet_danh: "",
-    ngay_sinh: "2021-04-12",
-    tuoi: 4,
+    ngay_sinh: "",
+    tuoi: 0,
     gioi_tinh: "NAM" as "NAM" | "NU",
-    nhom_mau: "O+",
+    nhom_mau: "",
     di_ung: "",
     benh_nen: "",
     thoi_quen: "",
     mon_an_yeu_thich: "",
-    sdt_khan_cap: "0901 234 567",
-    nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
+    sdt_khan_cap: "",
+    nguoi_lien_he: ""
   });
 
   const mapDbToUI = (dbItem: DbChild): ChildUI => {
-    const birthYear = dbItem.ngay_sinh ? new Date(dbItem.ngay_sinh).getFullYear() : 2021;
-    const age = Math.max(1, new Date().getFullYear() - birthYear);
+    const birthYear = dbItem.ngay_sinh ? new Date(dbItem.ngay_sinh).getFullYear() : null;
+    const age = birthYear ? Math.max(0, new Date().getFullYear() - birthYear) : 0;
     const names = dbItem.ho_ten.split(" ");
     const bietDanh = names.length > 1 ? `Bé ${names[names.length - 1]}` : dbItem.ho_ten;
 
@@ -64,16 +64,16 @@ export default function ChildrenProfilePage() {
       id: dbItem.id,
       ho_ten: dbItem.ho_ten,
       biet_danh: bietDanh,
-      ngay_sinh: dbItem.ngay_sinh || "2021-04-12",
+      ngay_sinh: dbItem.ngay_sinh || "",
       tuoi: age,
       gioi_tinh: dbItem.gioi_tinh === "NU" ? "NU" : "NAM",
-      nhom_mau: "O+",
+      nhom_mau: "",
       di_ung: dbItem.di_ung || "",
       benh_nen: dbItem.luu_y_dac_biet || "",
       thoi_quen: dbItem.tinh_cach || "",
-      mon_an_yeu_thich: "Cơm thịt kho, canh súp rau củ, uống sữa ấm.",
-      sdt_khan_cap: "0901 234 567 (Mẹ Lan)",
-      nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
+      mon_an_yeu_thich: "",
+      sdt_khan_cap: "",
+      nguoi_lien_he: ""
     };
   };
 
@@ -84,23 +84,7 @@ export default function ChildrenProfilePage() {
         if (data && data.length > 0) {
           setChildren(data.map(mapDbToUI));
         } else {
-          setChildren([
-            {
-              id: 1,
-              ho_ten: "Bé Minh Anh",
-              biet_danh: "Bé Minh",
-              ngay_sinh: "2021-04-12",
-              tuoi: 4,
-              gioi_tinh: "NAM",
-              nhom_mau: "O+",
-              di_ung: "Đậu phộng, Phấn hoa khi trời lạnh.",
-              benh_nen: "Hen suyễn nhẹ, có bình xịt Ventolin để trên tủ bếp.",
-              thoi_quen: "Bé hiếu động, thích xe ô tô và khủng long.",
-              mon_an_yeu_thich: "Thịt băm đúc trứng, canh rau ngót, chuối chín.",
-              sdt_khan_cap: "0901 234 567 (Mẹ Lan)",
-              nguoi_lien_he: "Chị Nguyễn Thị Lan (Mẹ)"
-            }
-          ]);
+          setChildren([]);
         }
         setLoading(false);
       }
@@ -125,16 +109,16 @@ export default function ChildrenProfilePage() {
     setFormData({
       ho_ten: "",
       biet_danh: "",
-      ngay_sinh: "2022-01-01",
-      tuoi: 4,
+      ngay_sinh: "",
+      tuoi: 0,
       gioi_tinh: "NAM",
-      nhom_mau: "O+",
+      nhom_mau: "",
       di_ung: "",
       benh_nen: "",
       thoi_quen: "",
       mon_an_yeu_thich: "",
-      sdt_khan_cap: "0901 234 567",
-      nguoi_lien_he: "Chị Lan (Mẹ)"
+      sdt_khan_cap: "",
+      nguoi_lien_he: ""
     });
     setShowModal(true);
   };
@@ -147,7 +131,11 @@ export default function ChildrenProfilePage() {
 
   const handleDelete = async (id: number) => {
     if (confirm("Phụ huynh có chắc chắn muốn xóa hồ sơ của bé này khỏi Database không?")) {
-      await deleteChild(id);
+      const deleted = await deleteChild(id);
+      if (!deleted) {
+        alert("Không thể xóa hồ sơ trẻ. Vui lòng kiểm tra phiên đăng nhập và thử lại.");
+        return;
+      }
       setChildren((prev) => prev.filter((c) => c.id !== id));
       triggerToast("Đã xóa hồ sơ trẻ thành công khỏi Database!");
     }
@@ -167,7 +155,7 @@ export default function ChildrenProfilePage() {
     }
 
     if (editingChild) {
-      await updateChild(editingChild.id, {
+      const updated = await updateChild(editingChild.id, {
         ho_ten: formData.ho_ten,
         ngay_sinh: formData.ngay_sinh,
         gioi_tinh: formData.gioi_tinh,
@@ -175,6 +163,10 @@ export default function ChildrenProfilePage() {
         tinh_cach: formData.thoi_quen,
         luu_y_dac_biet: formData.benh_nen,
       });
+      if (!updated) {
+        alert("Không thể cập nhật hồ sơ trẻ. Vui lòng kiểm tra phiên đăng nhập và thử lại.");
+        return;
+      }
       triggerToast("Hồ sơ của bé đã được cập nhật thành công vào Database!");
     } else {
       const res = await createChild({
@@ -187,6 +179,9 @@ export default function ChildrenProfilePage() {
       });
       if (res) {
         triggerToast("Thêm mới hồ sơ trẻ vào Database thành công!");
+      } else {
+        alert("Không thể tạo hồ sơ trẻ. Vui lòng kiểm tra phiên đăng nhập và thử lại.");
+        return;
       }
     }
 

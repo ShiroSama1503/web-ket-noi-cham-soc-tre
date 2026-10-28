@@ -26,7 +26,7 @@ THU TU DE XUAT
    nguoi giu tre B va admin; kiem tra khong doc/ghi cheo du lieu.
 6. Cau hinh private Storage buckets va policy cho Storage; SQL nay khong tu tao bucket.
 7. Tich hop Laravel va kiem tra cac state transition, thanh toan/webhook, cap signed URL,
-   kiem tra lich ranh/nghi va phan quyen truoc khi demo.
+   kiem tra lich ranh/nghi va phan quyen truoc khi van hanh.
 
 CAN LUU Y
 - Chua chay SQL tren Supabase that; day la bo DDL/policy mau da duoc ra soat thiet ke.

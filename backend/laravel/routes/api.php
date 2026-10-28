@@ -1,12 +1,31 @@
 <?php
 
 use App\Http\Middleware\ValidateSupabaseToken;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 // 1. Kiểm tra trạng thái backend
 Route::get('/health', function () {
+    try {
+        DB::connection()->select('select 1');
+    } catch (QueryException $exception) {
+        Log::error('Database health check failed.', [
+            'message' => $exception->getMessage(),
+        ]);
+
+        return response()->json([
+            'status' => 'degraded',
+            'message' => 'Backend API is running, but the database is unavailable.',
+            'database' => 'disconnected',
+        ], 503);
+    }
+
     return response()->json([
         'status' => 'ok',
         'message' => 'Backend API is running',
@@ -76,8 +95,8 @@ Route::get('/caregivers', function (Request $request) {
     if ($search) {
         $query->where(function ($q) use ($search) {
             $q->where('nd.ho_ten', 'ilike', "%{$search}%")
-              ->orWhere('gt.gioi_thieu', 'ilike', "%{$search}%")
-              ->orWhere('gt.dia_chi_lam_viec', 'ilike', "%{$search}%");
+                ->orWhere('gt.gioi_thieu', 'ilike', "%{$search}%")
+                ->orWhere('gt.dia_chi_lam_viec', 'ilike', "%{$search}%");
         });
     }
 
@@ -105,7 +124,7 @@ Route::get('/caregivers', function (Request $request) {
     $data = $caregivers->map(function ($cg) use ($skills, $prices) {
         $cgSkills = $skills->get($cg->id, collect());
         $cgPrices = $prices->get($cg->id, collect());
-        $lowestPrice = $cgPrices->min('don_gia') ?? 120000;
+        $lowestPrice = $cgPrices->min('don_gia');
 
         return array_merge((array) $cg, [
             'hourly_rate' => (int) $lowestPrice,
@@ -175,11 +194,14 @@ Route::get('/caregivers/{id}', function ($id) {
 
 // 5. Danh sách trẻ nhỏ (Hồ sơ trẻ)
 Route::get('/children', function (Request $request) {
-    $parent = DB::table('phu_huynh')->first();
-    $parentId = $request->query('parent_id', $parent ? $parent->id : 1);
+    $user = $request->attributes->get('application_user');
+    $parent = DB::table('phu_huynh')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
 
     $children = DB::table('tre_nho')
-        ->where('phu_huynh_id', $parentId)
+        ->where('phu_huynh_id', $parent->id)
         ->orderBy('id', 'desc')
         ->get();
 
@@ -187,10 +209,19 @@ Route::get('/children', function (Request $request) {
         'count' => $children->count(),
         'data' => $children,
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
 
 // 6. Thêm mới hồ sơ trẻ nhỏ vào Database
 Route::post('/children', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $parent = DB::table('phu_huynh')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
+
     $validated = $request->validate([
         'ho_ten' => 'required|string|max:255',
         'ngay_sinh' => 'nullable|date',
@@ -198,14 +229,10 @@ Route::post('/children', function (Request $request) {
         'di_ung' => 'nullable|string',
         'tinh_cach' => 'nullable|string',
         'luu_y_dac_biet' => 'nullable|string',
-        'phu_huynh_id' => 'nullable|integer',
     ]);
 
-    $parent = DB::table('phu_huynh')->first();
-    $parentId = $validated['phu_huynh_id'] ?? ($parent ? $parent->id : 1);
-
     $id = DB::table('tre_nho')->insertGetId([
-        'phu_huynh_id' => $parentId,
+        'phu_huynh_id' => $parent->id,
         'ho_ten' => $validated['ho_ten'],
         'ngay_sinh' => $validated['ngay_sinh'] ?? null,
         'gioi_tinh' => $validated['gioi_tinh'] ?? 'NAM',
@@ -222,11 +249,20 @@ Route::post('/children', function (Request $request) {
         'message' => 'Tạo hồ sơ trẻ thành công.',
         'data' => $child,
     ], 201);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
 
 // 7. Cập nhật hồ sơ trẻ nhỏ
 Route::put('/children/{id}', function (Request $request, $id) {
-    $child = DB::table('tre_nho')->where('id', $id)->first();
+    $user = $request->attributes->get('application_user');
+    $child = DB::table('tre_nho as tn')
+        ->join('phu_huynh as ph', 'ph.id', '=', 'tn.phu_huynh_id')
+        ->where('tn.id', $id)
+        ->where('ph.nguoi_dung_id', $user->id)
+        ->select('tn.*')
+        ->first();
     abort_unless($child, 404, 'Không tìm thấy hồ sơ trẻ.');
 
     $validated = $request->validate([
@@ -248,11 +284,21 @@ Route::put('/children/{id}', function (Request $request, $id) {
         'message' => 'Cập nhật thành công.',
         'data' => $updated,
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
 
 // 8. Xóa hồ sơ trẻ nhỏ
 Route::delete('/children/{id}', function ($id) {
-    $child = DB::table('tre_nho')->where('id', $id)->first();
+    $request = request();
+    $user = $request->attributes->get('application_user');
+    $child = DB::table('tre_nho as tn')
+        ->join('phu_huynh as ph', 'ph.id', '=', 'tn.phu_huynh_id')
+        ->where('tn.id', $id)
+        ->where('ph.nguoi_dung_id', $user->id)
+        ->select('tn.*')
+        ->first();
     abort_unless($child, 404, 'Không tìm thấy hồ sơ trẻ.');
 
     DB::table('tre_nho')->where('id', $id)->delete();
@@ -260,16 +306,25 @@ Route::delete('/children/{id}', function ($id) {
     return response()->json([
         'message' => 'Đã xóa hồ sơ trẻ thành công.',
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
 
 // 9. Danh sách đơn đặt lịch
 Route::get('/bookings', function (Request $request) {
+    $user = $request->attributes->get('application_user');
     $bookings = DB::table('don_dat_lich as d')
         ->join('phu_huynh as ph', 'ph.id', '=', 'd.phu_huynh_id')
         ->join('nguoi_dung as nd_ph', 'nd_ph.id', '=', 'ph.nguoi_dung_id')
         ->join('nguoi_giu_tre as gt', 'gt.id', '=', 'd.nguoi_giu_tre_id')
         ->join('nguoi_dung as nd_gt', 'nd_gt.id', '=', 'gt.nguoi_dung_id')
         ->join('tre_nho as tn', 'tn.id', '=', 'd.tre_nho_id')
+        ->when(
+            $user->vai_tro === 'PHU_HUYNH',
+            fn ($query) => $query->where('ph.nguoi_dung_id', $user->id),
+            fn ($query) => $query->where('gt.nguoi_dung_id', $user->id),
+        )
         ->select(
             'd.*',
             'nd_ph.ho_ten as ten_phu_huynh',
@@ -291,15 +346,253 @@ Route::get('/bookings', function (Request $request) {
         'count' => $bookings->count(),
         'data' => $bookings,
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
+]);
+
+// 9b. Phụ huynh tạo yêu cầu đặt lịch và giao dịch cọc chờ đối soát
+Route::post('/bookings', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'nguoi_giu_tre_id' => 'required|integer|min:1',
+        'tre_nho_id' => 'required|integer|min:1',
+        'bang_gia_dich_vu_id' => 'required|integer|min:1',
+        'thoi_gian_bat_dau' => 'required|date',
+        'thoi_gian_ket_thuc' => 'required|date',
+        'ghi_chu_yeu_cau' => 'nullable|string|max:5000',
+    ]);
+
+    $parent = DB::table('phu_huynh')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
+
+    $start = Carbon::parse($validated['thoi_gian_bat_dau']);
+    $end = Carbon::parse($validated['thoi_gian_ket_thuc']);
+    abort_if($end->lessThanOrEqualTo($start), 422, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
+    abort_if($start->isPast(), 422, 'Không thể đặt ca trong quá khứ.');
+
+    $child = DB::table('tre_nho')
+        ->where('id', $validated['tre_nho_id'])
+        ->where('phu_huynh_id', $parent->id)
+        ->first();
+    abort_unless($child, 404, 'Không tìm thấy hồ sơ trẻ thuộc tài khoản.');
+
+    $caregiver = DB::table('nguoi_giu_tre as gt')
+        ->join('nguoi_dung as nd', 'nd.id', '=', 'gt.nguoi_dung_id')
+        ->where('gt.id', $validated['nguoi_giu_tre_id'])
+        ->where('nd.vai_tro', 'NGUOI_GIU_TRE')
+        ->where('nd.trang_thai', 'ACTIVE')
+        ->where('gt.trang_thai_kyc', 'VERIFIED')
+        ->select('gt.*')
+        ->first();
+    abort_unless($caregiver, 404, 'Người giữ trẻ chưa sẵn sàng nhận đặt lịch.');
+
+    $price = DB::table('bang_gia_dich_vu')
+        ->where('id', $validated['bang_gia_dich_vu_id'])
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('dang_hoat_dong', true)
+        ->first();
+    abort_unless($price, 422, 'Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động.');
+
+    $hasAvailability = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('thu_trong_tuan', $start->dayOfWeekIso)
+        ->where('dang_hoat_dong', true)
+        ->where('gio_bat_dau', '<=', $start->format('H:i:s'))
+        ->where('gio_ket_thuc', '>=', $end->format('H:i:s'))
+        ->where(function ($query) use ($start) {
+            $query->whereNull('ngay_hieu_luc_tu')
+                ->orWhereDate('ngay_hieu_luc_tu', '<=', $start->toDateString());
+        })
+        ->where(function ($query) use ($start) {
+            $query->whereNull('ngay_hieu_luc_den')
+                ->orWhereDate('ngay_hieu_luc_den', '>=', $start->toDateString());
+        })
+        ->exists();
+    abort_unless($hasAvailability, 422, 'Người giữ trẻ chưa mở lịch rảnh cho khung giờ này.');
+
+    $hasLeave = DB::table('lich_nghi_dot_xuat')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('thoi_gian_bat_dau', '<', $end)
+        ->where('thoi_gian_ket_thuc', '>', $start)
+        ->exists();
+    abort_if($hasLeave, 409, 'Khung giờ này đang nằm trong lịch nghỉ của người giữ trẻ.');
+
+    $overlap = DB::table('don_dat_lich')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
+        ->where('thoi_gian_bat_dau', '<', $end)
+        ->where('thoi_gian_ket_thuc', '>', $start)
+        ->exists();
+    abort_if($overlap, 409, 'Khung giờ này đã có ca được xác nhận.');
+
+    $quantity = $price->don_vi_tinh === 'THEO_GIO'
+        ? round($start->diffInMinutes($end) / 60, 2)
+        : 1;
+    abort_if($quantity <= 0, 422, 'Thời lượng đặt lịch không hợp lệ.');
+
+    $total = (int) round($quantity * (float) $price->don_gia);
+    $depositRate = 30;
+    $deposit = (int) round($total * $depositRate / 100);
+    $bookingId = null;
+
+    DB::transaction(function () use (
+        &$bookingId,
+        $parent,
+        $caregiver,
+        $child,
+        $price,
+        $validated,
+        $start,
+        $end,
+        $quantity,
+        $total,
+        $depositRate,
+        $deposit,
+        $user
+    ): void {
+        $bookingId = DB::table('don_dat_lich')->insertGetId([
+            'phu_huynh_id' => $parent->id,
+            'nguoi_giu_tre_id' => $caregiver->id,
+            'tre_nho_id' => $child->id,
+            'bang_gia_dich_vu_id' => $price->id,
+            'trang_thai' => 'PENDING',
+            'thoi_gian_bat_dau' => $start,
+            'thoi_gian_ket_thuc' => $end,
+            'ghi_chu_yeu_cau' => $validated['ghi_chu_yeu_cau'] ?? null,
+            'ten_goi_dich_vu_snapshot' => $price->ten_goi_dich_vu,
+            'loai_dich_vu_snapshot' => $price->loai_dich_vu,
+            'don_vi_tinh_snapshot' => $price->don_vi_tinh,
+            'don_gia_snapshot' => $price->don_gia,
+            'so_luong_tinh_tien' => $quantity,
+            'tong_tien' => $total,
+            'ty_le_coc' => $depositRate,
+            'tien_coc' => $deposit,
+            'han_thanh_toan_coc' => now()->addHours(24),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('lich_su_trang_thai_don')->insert([
+            'don_dat_lich_id' => $bookingId,
+            'trang_thai_cu' => null,
+            'trang_thai_moi' => 'PENDING',
+            'loai_tac_nhan' => 'USER',
+            'nguoi_dung_id' => $user->id,
+            'ly_do' => 'Phụ huynh tạo yêu cầu đặt lịch.',
+            'created_at' => now(),
+        ]);
+
+        DB::table('giao_dich_thanh_toan')->insert([
+            'don_dat_lich_id' => $bookingId,
+            'nguoi_thanh_toan_id' => $user->id,
+            'loai_giao_dich' => 'DAT_COC',
+            'nha_cung_cap' => 'QR_WEBHOOK',
+            'ma_giao_dich_noi_bo' => 'DEP-' . Str::upper(Str::random(20)),
+            'so_tien' => $deposit,
+            'don_vi_tien' => 'VND',
+            'trang_thai' => 'PENDING',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    });
+
+    return response()->json([
+        'message' => 'Đã tạo yêu cầu đặt lịch. Vui lòng chuyển khoản cọc để hệ thống đối soát.',
+        'booking_id' => $bookingId,
+        'payment' => [
+            'amount' => $deposit,
+            'status' => 'PENDING',
+            'bank_name' => config('services.booking_payment.bank_name'),
+            'account_number' => config('services.booking_payment.account_number'),
+            'account_name' => config('services.booking_payment.account_name'),
+            'transfer_content' => 'COC ' . $bookingId,
+        ],
+    ], 201);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
+
+// 9c. Người giữ trẻ chấp nhận hoặc từ chối yêu cầu đặt lịch
+Route::patch('/bookings/{id}/status', function (Request $request, $id) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'status' => 'required|string|in:ACCEPTED,REJECTED',
+        'reason' => 'nullable|string|max:500',
+    ]);
+
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $booking = DB::transaction(function () use ($id, $caregiver, $validated, $user) {
+        $booking = DB::table('don_dat_lich')
+            ->where('id', $id)
+            ->where('nguoi_giu_tre_id', $caregiver->id)
+            ->lockForUpdate()
+            ->first();
+        abort_unless($booking, 404, 'Không tìm thấy yêu cầu đặt lịch.');
+        abort_if($booking->trang_thai !== 'PENDING', 409, 'Yêu cầu đặt lịch đã được xử lý trước đó.');
+
+        if ($validated['status'] === 'ACCEPTED') {
+            $overlap = DB::table('don_dat_lich')
+                ->where('nguoi_giu_tre_id', $caregiver->id)
+                ->where('id', '!=', $booking->id)
+                ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
+                ->where('thoi_gian_bat_dau', '<', $booking->thoi_gian_ket_thuc)
+                ->where('thoi_gian_ket_thuc', '>', $booking->thoi_gian_bat_dau)
+                ->exists();
+            abort_if($overlap, 409, 'Khung giờ này đã bị trùng với ca đã xác nhận.');
+        }
+
+        DB::table('don_dat_lich')
+            ->where('id', $booking->id)
+            ->update([
+                'trang_thai' => $validated['status'],
+                'ly_do_tu_choi' => $validated['status'] === 'REJECTED'
+                    ? ($validated['reason'] ?? 'Người giữ trẻ từ chối yêu cầu.')
+                    : null,
+                'updated_at' => now(),
+            ]);
+
+        DB::table('lich_su_trang_thai_don')->insert([
+            'don_dat_lich_id' => $booking->id,
+            'trang_thai_cu' => $booking->trang_thai,
+            'trang_thai_moi' => $validated['status'],
+            'loai_tac_nhan' => 'USER',
+            'nguoi_dung_id' => $user->id,
+            'ly_do' => $validated['reason'] ?? null,
+            'created_at' => now(),
+        ]);
+
+        return DB::table('don_dat_lich')->where('id', $booking->id)->first();
+    });
+
+    return response()->json([
+        'message' => $validated['status'] === 'ACCEPTED'
+            ? 'Đã chấp nhận yêu cầu đặt lịch.'
+            : 'Đã từ chối yêu cầu đặt lịch.',
+        'data' => $booking,
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
 
 // 10. Hồ sơ gia đình và bé của ca làm (cho Caregiver Family Profile)
 Route::get('/bookings/{id}/family-profile', function ($id) {
+    $request = request();
+    $user = $request->attributes->get('application_user');
     $booking = DB::table('don_dat_lich as d')
         ->join('phu_huynh as ph', 'ph.id', '=', 'd.phu_huynh_id')
+        ->join('nguoi_giu_tre as gt', 'gt.id', '=', 'd.nguoi_giu_tre_id')
         ->join('nguoi_dung as nd_ph', 'nd_ph.id', '=', 'ph.nguoi_dung_id')
-        ->join('tre_nho as tn', 'tn.id', '=', 'd.tre_nho_id')
         ->where('d.id', $id)
+        ->where('gt.nguoi_dung_id', $user->id)
         ->select(
             'd.id as booking_id',
             'd.trang_thai',
@@ -313,95 +606,81 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
             'nd_ph.so_dien_thoai as sdt_phu_huynh',
             'ph.dia_chi_chi_tiet',
             'ph.anh_dai_dien as anh_phu_huynh',
-            'tn.id as tre_id',
-            'tn.ho_ten as ten_tre',
-            'tn.ngay_sinh as ngay_sinh_tre',
-            'tn.gioi_tinh as gioi_tinh_tre',
-            'tn.di_ung as di_ung_tre',
-            'tn.tinh_cach as tinh_cach_tre',
-            'tn.luu_y_dac_biet as luu_y_tre'
         )
         ->first();
-
-    // Nếu không tìm thấy theo id, lấy booking đầu tiên làm mẫu
-    if (!$booking) {
-        $booking = DB::table('don_dat_lich as d')
-            ->join('phu_huynh as ph', 'ph.id', '=', 'd.phu_huynh_id')
-            ->join('nguoi_dung as nd_ph', 'nd_ph.id', '=', 'ph.nguoi_dung_id')
-            ->join('tre_nho as tn', 'tn.id', '=', 'd.tre_nho_id')
-            ->select(
-                'd.id as booking_id',
-                'd.trang_thai',
-                'd.thoi_gian_bat_dau',
-                'd.thoi_gian_ket_thuc',
-                'd.ghi_chu_yeu_cau',
-                'd.tong_tien',
-                'd.tien_coc',
-                'ph.id as phu_huynh_id',
-                'nd_ph.ho_ten as ten_phu_huynh',
-                'nd_ph.so_dien_thoai as sdt_phu_huynh',
-                'ph.dia_chi_chi_tiet',
-                'ph.anh_dai_dien as anh_phu_huynh',
-                'tn.id as tre_id',
-                'tn.ho_ten as ten_tre',
-                'tn.ngay_sinh as ngay_sinh_tre',
-                'tn.gioi_tinh as gioi_tinh_tre',
-                'tn.di_ung as di_ung_tre',
-                'tn.tinh_cach as tinh_cach_tre',
-                'tn.luu_y_dac_biet as luu_y_tre'
-            )
-            ->first();
-    }
 
     abort_unless($booking, 404, 'Không tìm thấy ca làm.');
 
     // Lấy toàn bộ danh sách con của phụ huynh này
     $allChildren = DB::table('tre_nho')
         ->where('phu_huynh_id', $booking->phu_huynh_id)
+        ->select(
+            'id',
+            'ho_ten',
+            'ngay_sinh',
+            'gioi_tinh',
+            'di_ung',
+            'tinh_cach',
+            'luu_y_dac_biet'
+        )
         ->get();
+
+    $shiftStart = $booking->thoi_gian_bat_dau
+        ? Carbon::parse($booking->thoi_gian_bat_dau)->format('H:i')
+        : null;
+    $shiftEnd = $booking->thoi_gian_ket_thuc
+        ? Carbon::parse($booking->thoi_gian_ket_thuc)->format('H:i')
+        : null;
 
     return response()->json([
         'booking' => $booking,
         'parent' => [
             'name' => $booking->ten_phu_huynh,
-            'phone' => $booking->sdt_phu_huynh ?? '0901 234 567',
-            'emergencyPhone' => $booking->sdt_phu_huynh ?? '0901 234 567',
-            'address' => $booking->dia_chi_chi_tiet ?? '123 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP.HCM',
-            'mapUrl' => 'https://maps.google.com/?q=10.776,106.693',
+            'phone' => $booking->sdt_phu_huynh,
+            'emergencyPhone' => $booking->sdt_phu_huynh,
+            'address' => $booking->dia_chi_chi_tiet,
+            'mapUrl' => null,
             'note' => $booking->ghi_chu_yeu_cau,
         ],
         'children' => $allChildren->map(function ($child) {
-            $age = $child->ngay_sinh ? now()->diffInYears(\Carbon\Carbon::parse($child->ngay_sinh)) : 4;
+            $age = $child->ngay_sinh ? now()->diffInYears(Carbon::parse($child->ngay_sinh)) : null;
             $allergies = array_filter(array_map('trim', explode(',', $child->di_ung ?? '')));
 
             return [
                 'id' => (string) $child->id,
                 'name' => $child->ho_ten,
                 'age' => $age,
-                'gender' => $child->gioi_tinh === 'NAM' ? 'Bé trai' : 'Bé gái',
-                'bloodType' => 'O+',
+                'gender' => $child->gioi_tinh === 'NAM'
+                    ? 'Bé trai'
+                    : ($child->gioi_tinh === 'NU' ? 'Bé gái' : null),
+                'bloodType' => null,
                 'allergies' => count($allergies) > 0 ? array_values($allergies) : [],
                 'medicalNotes' => $child->luu_y_dac_biet,
-                'personality' => $child->tinh_cach ?? 'Hiếu động, thích khám phá',
-                'learningGoals' => [
-                    'Không cho xem iPad quá 30 phút/ngày',
-                    'Kèm 45 phút phát âm tiếng Anh buổi sáng',
-                    'Giờ ngủ trưa: 12:30 - 14:00',
-                ],
-                'mealPreferences' => 'Thích cơm với thịt kho và canh rau củ. Uống sữa ấm sau bữa trưa.',
+                'personality' => $child->tinh_cach,
+                'learningGoals' => [],
+                'mealPreferences' => null,
                 'avatar' => null,
             ];
         }),
-        'shiftDate' => $booking->thoi_gian_bat_dau ? substr($booking->thoi_gian_bat_dau, 0, 10) : date('Y-m-d'),
-        'shiftTime' => '08:00 - 17:00',
+        'shiftDate' => $booking->thoi_gian_bat_dau ? substr($booking->thoi_gian_bat_dau, 0, 10) : null,
+        'shiftTime' => $shiftStart && $shiftEnd
+            ? "{$shiftStart} - {$shiftEnd}"
+            : ($shiftStart ?? $shiftEnd),
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
 
 // 11. Nhật ký ca làm (Daily Logs)
 Route::get('/daily-logs', function (Request $request) {
+    $user = $request->attributes->get('application_user');
     $bookingId = $request->query('booking_id');
 
     $query = DB::table('nhat_ky_ca_lam as nk')
+        ->join('don_dat_lich as d', 'd.id', '=', 'nk.don_dat_lich_id')
+        ->join('phu_huynh as ph', 'ph.id', '=', 'd.phu_huynh_id')
+        ->join('nguoi_giu_tre as gt', 'gt.id', '=', 'd.nguoi_giu_tre_id')
         ->join('nguoi_dung as nd', 'nd.id', '=', 'nk.nguoi_dung_id')
         ->select(
             'nk.id',
@@ -416,29 +695,42 @@ Route::get('/daily-logs', function (Request $request) {
         $query->where('nk.don_dat_lich_id', $bookingId);
     }
 
+    if ($user->vai_tro === 'PHU_HUYNH') {
+        $query->where('ph.nguoi_dung_id', $user->id);
+    } else {
+        $query->where('gt.nguoi_dung_id', $user->id);
+    }
+
     $logs = $query->orderBy('nk.thoi_diem', 'asc')->get();
 
     return response()->json([
         'count' => $logs->count(),
         'data' => $logs,
     ]);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
+]);
 
 // 12. Gửi nhật ký ca làm mới
 Route::post('/daily-logs', function (Request $request) {
+    $user = $request->attributes->get('application_user');
     $validated = $request->validate([
         'don_dat_lich_id' => 'required|integer',
         'loai_nhat_ky' => 'required|string',
         'noi_dung' => 'required|string',
-        'nguoi_dung_id' => 'nullable|integer',
     ]);
 
-    $caregiver = DB::table('nguoi_dung')->where('vai_tro', 'NGUOI_GIU_TRE')->first();
-    $userId = $validated['nguoi_dung_id'] ?? ($caregiver ? $caregiver->id : 2);
+    $booking = DB::table('don_dat_lich as d')
+        ->join('nguoi_giu_tre as gt', 'gt.id', '=', 'd.nguoi_giu_tre_id')
+        ->where('d.id', $validated['don_dat_lich_id'])
+        ->where('gt.nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($booking, 404, 'Không tìm thấy ca làm thuộc tài khoản.');
 
     $id = DB::table('nhat_ky_ca_lam')->insertGetId([
         'don_dat_lich_id' => $validated['don_dat_lich_id'],
-        'nguoi_dung_id' => $userId,
+        'nguoi_dung_id' => $user->id,
         'loai_nhat_ky' => $validated['loai_nhat_ky'],
         'noi_dung' => $validated['noi_dung'],
         'thoi_diem' => now(),
@@ -450,7 +742,10 @@ Route::post('/daily-logs', function (Request $request) {
         'message' => 'Gửi nhật ký thành công.',
         'data' => DB::table('nhat_ky_ca_lam')->where('id', $id)->first(),
     ], 201);
-});
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
 
 // 13. Thông tin tài khoản đang đăng nhập (Supabase Auth Token)
 Route::get('/auth/me', function (Request $request) {
@@ -476,6 +771,7 @@ Route::post('/auth/profile', function (Request $request) {
     $validated = $request->validate([
         'name' => ['required', 'string', 'max:255'],
         'role' => ['required', 'in:PHU_HUYNH,NGUOI_GIU_TRE'],
+        'so_dien_thoai' => ['nullable', 'string', 'max:20'],
     ]);
 
     $existingUser = DB::table('nguoi_dung')->where('auth_id', $authId)->first();
@@ -495,6 +791,7 @@ Route::post('/auth/profile', function (Request $request) {
             'auth_id' => $authId,
             'ho_ten' => $validated['name'],
             'email' => $email,
+            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
             'vai_tro' => $validated['role'],
             'trang_thai' => 'ACTIVE',
             'created_at' => now(),
@@ -525,6 +822,71 @@ Route::post('/auth/profile', function (Request $request) {
         'role' => $validated['role'],
     ], 201);
 })->middleware(ValidateSupabaseToken::class);
+
+Route::get('/auth/profile', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $profile = $user->vai_tro === 'PHU_HUYNH'
+        ? DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->first()
+        : DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+
+    abort_unless($profile, 404, 'Hồ sơ tài khoản chưa được tạo.');
+
+    $response = ['user' => $user, 'profile' => $profile];
+    if ($user->vai_tro === 'NGUOI_GIU_TRE') {
+        $response['skills'] = DB::table('ky_nang_nguoi_giu_tre as kngt')
+            ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
+            ->where('kngt.nguoi_giu_tre_id', $profile->id)
+            ->select('dmk.id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam')
+            ->orderBy('dmk.ten')
+            ->get();
+    }
+
+    return response()->json($response);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
+]);
+
+Route::patch('/auth/profile', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'ho_ten' => ['required', 'string', 'max:255'],
+        'so_dien_thoai' => ['nullable', 'string', 'max:30'],
+        'gioi_thieu' => ['nullable', 'string', 'max:5000'],
+        'kinh_nghiem_nam' => ['nullable', 'integer', 'min:0', 'max:80'],
+        'dia_chi_lam_viec' => ['nullable', 'string', 'max:500'],
+        'dia_chi_chi_tiet' => ['nullable', 'string', 'max:500'],
+    ]);
+
+    DB::transaction(function () use ($user, $validated): void {
+        DB::table('nguoi_dung')->where('id', $user->id)->update([
+            'ho_ten' => $validated['ho_ten'],
+            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
+            'updated_at' => now(),
+        ]);
+
+        if ($user->vai_tro === 'PHU_HUYNH') {
+            DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->update([
+                'dia_chi_chi_tiet' => $validated['dia_chi_chi_tiet'] ?? null,
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->update([
+                'gioi_thieu' => $validated['gioi_thieu'] ?? null,
+                'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'] ?? 0,
+                'dia_chi_lam_viec' => $validated['dia_chi_lam_viec'] ?? null,
+                'updated_at' => now(),
+            ]);
+        }
+    });
+
+    return response()->json([
+        'message' => 'Cập nhật hồ sơ thành công.',
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
+]);
 
 // 14. Hồ sơ phụ huynh (Kèm danh sách con cái từ DB)
 Route::get('/parent/profile', function (Request $request) {
@@ -571,7 +933,251 @@ Route::get('/caregiver/profile', function (Request $request) {
     'application.role:NGUOI_GIU_TRE',
 ]);
 
-// 16. Tài liệu KYC người giữ trẻ
+// 16. Lịch rảnh theo tuần của người giữ trẻ
+Route::get('/caregiver/availability', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $slots = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('dang_hoat_dong', true)
+        ->select('id', 'thu_trong_tuan as day', 'gio_bat_dau as start', 'gio_ket_thuc as end')
+        ->orderBy('thu_trong_tuan')
+        ->orderBy('gio_bat_dau')
+        ->get();
+
+    $booked = DB::table('don_dat_lich')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
+        ->where('thoi_gian_ket_thuc', '>=', now())
+        ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
+        ->get()
+        ->flatMap(function ($booking) {
+            $start = Carbon::parse($booking->thoi_gian_bat_dau);
+            $end = Carbon::parse($booking->thoi_gian_ket_thuc);
+            $cells = collect();
+
+            for ($hour = 6; $hour < 20; $hour += 2) {
+                $slotStart = $start->copy()->setTime($hour, 0);
+                $slotEnd = $slotStart->copy()->addHours(2);
+                if ($slotStart->lt($end) && $slotEnd->gt($start)) {
+                    $cells->push([
+                        'day' => $start->dayOfWeekIso,
+                        'start' => $slotStart->format('H:i'),
+                        'end' => $slotEnd->format('H:i'),
+                    ]);
+                }
+            }
+
+            return $cells;
+        })
+        ->unique(fn ($slot) => "{$slot['day']}:{$slot['start']}:{$slot['end']}")
+        ->values();
+
+    return response()->json([
+        'slots' => $slots,
+        'booked' => $booked,
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+Route::put('/caregiver/availability', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'slots' => 'required|array',
+        'slots.*.day' => 'required|integer|between:1,7',
+        'slots.*.start' => ['required', 'date_format:H:i'],
+        'slots.*.end' => ['required', 'date_format:H:i'],
+    ]);
+
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $desired = collect($validated['slots'])->mapWithKeys(function (array $slot) {
+        $start = Carbon::createFromFormat('H:i', $slot['start']);
+        $end = Carbon::createFromFormat('H:i', $slot['end']);
+        abort_if($end->lessThanOrEqualTo($start), 422, 'Khung giờ rảnh không hợp lệ.');
+
+        return [
+            "{$slot['day']}:{$slot['start']}:{$slot['end']}" => [
+                'day' => $slot['day'],
+                'start' => $slot['start'],
+                'end' => $slot['end'],
+            ],
+        ];
+    });
+
+    $booked = DB::table('don_dat_lich')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
+        ->where('thoi_gian_ket_thuc', '>=', now())
+        ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
+        ->get()
+        ->flatMap(function ($booking) {
+            $start = Carbon::parse($booking->thoi_gian_bat_dau);
+            $end = Carbon::parse($booking->thoi_gian_ket_thuc);
+            $cells = collect();
+
+            for ($hour = 6; $hour < 20; $hour += 2) {
+                $slotStart = $start->copy()->setTime($hour, 0);
+                $slotEnd = $slotStart->copy()->addHours(2);
+                if ($slotStart->lt($end) && $slotEnd->gt($start)) {
+                    $cells->push("{$start->dayOfWeekIso}:{$slotStart->format('H:i')}:{$slotEnd->format('H:i')}");
+                }
+            }
+
+            return $cells;
+        })
+        ->unique()
+        ->flip();
+
+    DB::transaction(function () use ($caregiver, $desired, $booked): void {
+        $existing = DB::table('lich_ranh_hang_tuan')
+            ->where('nguoi_giu_tre_id', $caregiver->id)
+            ->where('dang_hoat_dong', true)
+            ->get();
+
+        foreach ($existing as $slot) {
+            $key = "{$slot->thu_trong_tuan}:{$slot->gio_bat_dau}:{$slot->gio_ket_thuc}";
+            if (! $booked->has($key) && ! $desired->has($key)) {
+                DB::table('lich_ranh_hang_tuan')
+                    ->where('id', $slot->id)
+                    ->update(['dang_hoat_dong' => false, 'updated_at' => now()]);
+            }
+        }
+
+        foreach ($desired as $key => $slot) {
+            if ($booked->has($key)) {
+                continue;
+            }
+
+            $exists = DB::table('lich_ranh_hang_tuan')
+                ->where('nguoi_giu_tre_id', $caregiver->id)
+                ->where('thu_trong_tuan', $slot['day'])
+                ->where('gio_bat_dau', $slot['start'])
+                ->where('gio_ket_thuc', $slot['end'])
+                ->first();
+
+            if ($exists) {
+                DB::table('lich_ranh_hang_tuan')
+                    ->where('id', $exists->id)
+                    ->update(['dang_hoat_dong' => true, 'updated_at' => now()]);
+            } else {
+                DB::table('lich_ranh_hang_tuan')->insert([
+                    'nguoi_giu_tre_id' => $caregiver->id,
+                    'thu_trong_tuan' => $slot['day'],
+                    'gio_bat_dau' => $slot['start'],
+                    'gio_ket_thuc' => $slot['end'],
+                    'dang_hoat_dong' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+    });
+
+    return response()->json([
+        'message' => 'Đã cập nhật lịch rảnh thành công.',
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+// 17. Gửi tài liệu KYC người giữ trẻ
+Route::post('/caregiver/kyc', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $kycDisk = (string) config('filesystems.default');
+    abort_unless($kycDisk !== '', 500, 'Storage KYC chưa được cấu hình.');
+    $request->validate([
+        'cccd_front' => 'required|file|mimes:jpg,jpeg,png|max:5120',
+        'cccd_back' => 'required|file|mimes:jpg,jpeg,png|max:5120',
+        'certificates' => 'nullable|array|max:5',
+        'certificates.*' => 'file|mimes:jpg,jpeg,png,pdf|max:10240',
+    ]);
+
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    abort_if(in_array($caregiver->trang_thai_kyc, ['PENDING', 'VERIFIED'], true), 409, 'Hồ sơ KYC hiện không thể gửi lại.');
+
+    $storedPaths = [];
+
+    try {
+        $documents = [
+            ['field' => 'cccd_front', 'type' => 'CCCD_MAT_TRUOC'],
+            ['field' => 'cccd_back', 'type' => 'CCCD_MAT_SAU'],
+        ];
+
+        foreach ($request->file('certificates', []) as $certificate) {
+            $documents[] = [
+                'file' => $certificate,
+                'type' => 'CHUNG_CHI',
+            ];
+        }
+
+        DB::transaction(function () use ($request, $caregiver, &$storedPaths, $documents, $kycDisk): void {
+            $oldDocuments = DB::table('bang_cap_xac_thuc')
+                ->where('nguoi_giu_tre_id', $caregiver->id)
+                ->where('trang_thai_duyet', 'REJECTED')
+                ->get();
+
+            foreach ($oldDocuments as $oldDocument) {
+                Storage::disk($kycDisk)->delete($oldDocument->duong_dan_storage);
+            }
+            DB::table('bang_cap_xac_thuc')
+                ->where('nguoi_giu_tre_id', $caregiver->id)
+                ->where('trang_thai_duyet', 'REJECTED')
+                ->delete();
+
+            foreach ($documents as $document) {
+                $file = $document['file'] ?? $request->file($document['field']);
+                $path = $file->store("kyc/{$caregiver->id}", $kycDisk);
+                $storedPaths[] = $path;
+
+                DB::table('bang_cap_xac_thuc')->insert([
+                    'nguoi_giu_tre_id' => $caregiver->id,
+                    'loai_giay_to' => $document['type'],
+                    'ten_giay_to' => $file->getClientOriginalName(),
+                    'duong_dan_storage' => $path,
+                    'trang_thai_duyet' => 'PENDING',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('nguoi_giu_tre')
+                ->where('id', $caregiver->id)
+                ->update([
+                    'trang_thai_kyc' => 'PENDING',
+                    'updated_at' => now(),
+                ]);
+        });
+    } catch (\Throwable $exception) {
+        foreach ($storedPaths as $path) {
+            Storage::disk($kycDisk)->delete($path);
+        }
+        throw $exception;
+    }
+
+    return response()->json([
+        'message' => 'Hồ sơ xác thực đã được gửi thành công.',
+        'status' => 'PENDING',
+    ], 201);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+// 18. Tài liệu KYC người giữ trẻ
 Route::get('/caregiver/kyc', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $caregiver = DB::table('nguoi_giu_tre')

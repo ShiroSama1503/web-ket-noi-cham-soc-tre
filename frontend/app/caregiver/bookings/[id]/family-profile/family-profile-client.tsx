@@ -4,43 +4,85 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getBookingFamilyProfile, FamilyProfileResponse } from "@/lib/api";
 
-const formatDate = (dateStr: string) =>
-  new Date(dateStr).toLocaleDateString("vi-VN", {
-    weekday: "long",
-    day: "numeric",
-    month: "numeric",
-    year: "numeric",
-  });
+const formatDate = (dateStr: string | null) =>
+  dateStr
+    ? new Date(dateStr).toLocaleDateString("vi-VN", {
+        weekday: "long",
+        day: "numeric",
+        month: "numeric",
+        year: "numeric",
+      })
+    : "Chưa cập nhật";
 
 export default function FamilyProfileClient({ id }: { id: string }) {
   const [profile, setProfile] = useState<FamilyProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
+
     async function loadData() {
+      setLoading(true);
+      setError(null);
+
       try {
-        const data = await getBookingFamilyProfile(id);
-        if (isMounted && data) {
+        const data = await getBookingFamilyProfile(id, {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
           setProfile(data);
         }
       } catch (err) {
-        console.error("Error loading family profile from database:", err);
+        if (controller.signal.aborted) return;
+
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Không thể tải hồ sơ phụ huynh và bé.";
+        console.error("Error loading family profile:", err);
+        setProfile(null);
+        setError(message);
       } finally {
-        if (isMounted) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
+
     loadData();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [id]);
+  }, [id, retryCount]);
 
   if (loading) {
     return (
       <div className="max-w-3xl mx-auto py-16 text-center">
         <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-teal-500 border-t-transparent mb-4"></div>
         <p className="text-slate-600 font-medium">Đang tải hồ sơ từ Database...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-3xl mx-auto py-12 text-center">
+        <p className="text-rose-700 mb-4">{error}</p>
+        <div className="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+            className="px-6 py-2.5 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 transition"
+          >
+            Thử tải lại
+          </button>
+          <Link
+            href="/caregiver/bookings"
+            className="px-6 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition"
+          >
+            Quay lại danh sách ca làm
+          </Link>
+        </div>
       </div>
     );
   }
@@ -72,9 +114,6 @@ export default function FamilyProfileClient({ id }: { id: string }) {
           </svg>
           Quay lại danh sách yêu cầu
         </Link>
-        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
-          ● Dữ liệu Supabase Live
-        </span>
       </div>
 
       {/* Header */}
@@ -100,18 +139,22 @@ export default function FamilyProfileClient({ id }: { id: string }) {
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-500 mb-1">Số điện thoại</p>
-            <a
-              href={`tel:${profile.parent.phone.replace(/\s/g, "")}`}
-              className="text-lg font-bold text-teal-600 hover:text-teal-700 transition-colors"
-            >
-              {profile.parent.phone}
-            </a>
+            {profile.parent.phone ? (
+              <a
+                href={`tel:${profile.parent.phone.replace(/\s/g, "")}`}
+                className="text-lg font-bold text-teal-600 hover:text-teal-700 transition-colors"
+              >
+                {profile.parent.phone}
+              </a>
+            ) : (
+              <p className="text-slate-500">Chưa cập nhật</p>
+            )}
           </div>
         </div>
         <div className="mt-4">
           <p className="text-sm font-semibold text-slate-500 mb-1">📍 Địa chỉ làm việc</p>
           <p className="text-base text-slate-800">{profile.parent.address}</p>
-          <a
+          {profile.parent.mapUrl && <a
             id="view-map-btn"
             href={profile.parent.mapUrl}
             target="_blank"
@@ -122,7 +165,7 @@ export default function FamilyProfileClient({ id }: { id: string }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
             </svg>
             Xem chỉ dẫn đường đi trên Google Maps
-          </a>
+          </a>}
         </div>
         {profile.parent.note && (
           <div className="mt-4 p-4 bg-teal-50 border border-teal-200 rounded-2xl">
@@ -198,7 +241,7 @@ export default function FamilyProfileClient({ id }: { id: string }) {
 
       {/* Emergency Call Button */}
       <div className="fixed bottom-6 right-6 z-40">
-        <a
+        {profile.parent.emergencyPhone && <a
           id="emergency-call-btn"
           href={`tel:${profile.parent.emergencyPhone.replace(/\s/g, "")}`}
           className="flex items-center gap-3 px-6 h-14 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-base shadow-lg hover:shadow-xl transition-all"
@@ -207,7 +250,7 @@ export default function FamilyProfileClient({ id }: { id: string }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
           </svg>
           Gọi phụ huynh khẩn cấp
-        </a>
+        </a>}
       </div>
     </div>
   );

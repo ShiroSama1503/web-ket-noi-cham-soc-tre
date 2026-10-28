@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { getDailyLogs, createDailyLog, DailyLogEntry } from "@/lib/api";
 
 interface LogEntry {
@@ -22,48 +23,14 @@ const QUICK_TAGS = [
   { label: "Vui chơi", icon: "🎨" },
 ];
 
-const mockEntries: LogEntry[] = [
-  {
-    id: "e1",
-    time: "08:30",
-    tag: "Bắt đầu ca",
-    tagIcon: "🏠",
-    description: "Đã đến nơi và bắt đầu ca làm. Bé Minh Anh đang vui vẻ, khoẻ mạnh.",
-    sentAt: "08:31",
-  },
-  {
-    id: "e2",
-    time: "10:00",
-    tag: "Học tập",
-    tagIcon: "📚",
-    description: "Bé hoàn thành bài tập toán và đọc 1 bài tiếng Anh. Bé rất tập trung!",
-    sentAt: "10:02",
-  },
-  {
-    id: "e3",
-    time: "11:45",
-    tag: "Bữa ăn",
-    tagIcon: "🍱",
-    description: "Giờ ăn trưa. Bé ăn hết khẩu phần cơm và canh rau. Không dùng đậu phộng.",
-    sentAt: "11:47",
-  },
-  {
-    id: "e4",
-    time: "12:30",
-    tag: "Ngủ trưa",
-    tagIcon: "😴",
-    description: "Bé đã bắt đầu ngủ trưa sau khi uống sữa.",
-    sentAt: "12:31",
-  },
-];
-
 export default function CaregiverDailyLogPage() {
-  const [entries, setEntries] = useState<LogEntry[]>(mockEntries);
+  const [entries, setEntries] = useState<LogEntry[]>([]);
+  const activeBookingId: number | null = null;
   useEffect(() => {
     let isMounted = true;
     async function fetchLogs() {
       try {
-        const dbLogs = await getDailyLogs(1);
+        const dbLogs = await getDailyLogs();
         if (isMounted && dbLogs && dbLogs.length > 0) {
           const mapped: LogEntry[] = dbLogs.map((l: DailyLogEntry) => {
             const timeStr = l.thoi_diem ? new Date(l.thoi_diem).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "08:00";
@@ -92,7 +59,7 @@ export default function CaregiverDailyLogPage() {
   const [description, setDescription] = useState<string>("");
   const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
-  const [activeShift] = useState(true);
+  const [activeShift] = useState(false);
 
   // 1. Giữ lại biến now trong State để dòng 222 không bị lỗi thiếu biến
   const [now, setNow] = useState<Date | null>(null);
@@ -121,11 +88,15 @@ export default function CaregiverDailyLogPage() {
 
   const handleSendLog = async () => {
     if (!selectedTag || !description.trim()) return;
+    if (!activeBookingId) {
+      alert("Chưa có ca làm đang hoạt động để ghi nhật ký.");
+      return;
+    }
     setIsSending(true);
 
     try {
       await createDailyLog({
-        don_dat_lich_id: 1,
+        don_dat_lich_id: activeBookingId,
         loai_nhat_ky: selectedTag,
         noi_dung: description.trim(),
       });
@@ -174,7 +145,7 @@ export default function CaregiverDailyLogPage() {
         {activeShift && (
           <div className="flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-200 rounded-2xl text-green-700 font-semibold text-sm">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-            Đang trong ca — Bé Minh Anh
+            Đang trong ca
           </div>
         )}
       </div>
@@ -324,9 +295,12 @@ export default function CaregiverDailyLogPage() {
                         </div>
                         <p className="text-base text-slate-700 leading-relaxed">{entry.description}</p>
                         {entry.imageUrl && (
-                          <img
+                          <Image
                             src={entry.imageUrl}
                             alt="Ảnh nhật ký"
+                            width={800}
+                            height={192}
+                            unoptimized
                             className="mt-3 w-full max-h-48 object-cover rounded-xl border border-slate-200"
                           />
                         )}
