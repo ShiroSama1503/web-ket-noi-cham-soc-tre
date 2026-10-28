@@ -158,28 +158,6 @@ git checkout develop
    ```
    *(Nếu hệ thống chưa cấu hình đầy đủ ext-intl tạm thời, có thể dùng: `composer install --ignore-platform-req=ext-intl`)*
 
-3. **Cấu hình file môi trường `.env`:**
-   Đảm bảo file `backend/laravel/.env` có các thông số kết nối Supabase:
-   ```env
-   APP_NAME=MamNho
-   APP_ENV=local
-   APP_KEY=base64:jdGFqVhwLQky4dR5u0f1E1819VTIdOIE3vL9UyKCnpc=
-   APP_DEBUG=true
-   APP_URL=http://localhost:8000
-
-   # Cấu hình Supabase PostgreSQL
-   DB_CONNECTION=pgsql
-   DB_HOST=aws-0-ap-northeast-2.pooler.supabase.com
-   DB_PORT=5432
-   DB_DATABASE=postgres
-   DB_USERNAME=postgres.folrclwjuzcmxsicwysn
-   DB_PASSWORD="bo4sieudark"
-   DB_SSLMODE=require
-
-   SUPABASE_URL=https://folrclwjuzcmxsicwysn.supabase.co
-   SUPABASE_PUBLISHABLE_KEY=sb_publishable_58z3jim5Bmtgd6l870I2rw__1Hz7zI1
-   ```
-
 4. **Nạp dữ liệu mẫu (Seeder) vào Supabase Database:**
    ```bash
    php artisan db:seed --class=DemoDataSeeder
@@ -206,16 +184,7 @@ git checkout develop
    ```bash
    npm install
    ```
-
-3. **Kiểm tra file cấu hình môi trường `.env.local`:**
-   Đảm bảo file `frontend/.env.local` có nội dung:
-   ```env
-   LARAVEL_API_URL=http://127.0.0.1:8000
-   NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-   NEXT_PUBLIC_SUPABASE_URL=https://folrclwjuzcmxsicwysn.supabase.co
-   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_58z3jim5Bmtgd6l870I2rw__1Hz7zI1
-   ```
-
+   
 4. **Khởi chạy máy chủ phát triển (Development Server):**
    ```bash
    npm run dev
@@ -268,3 +237,4 @@ php artisan route:list --path=api
 * **Kho lưu trữ (Repository):** [https://github.com/jovee112/web-ket-noi-cham-soc-tre](https://github.com/jovee112/web-ket-noi-cham-soc-tre)
 * **Nhánh phát triển chính:** `develop`
 * **Bản quyền:** © 2025 – 2026 Mầm Nhỏ Team. All rights reserved.
+
