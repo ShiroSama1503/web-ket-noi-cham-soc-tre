@@ -465,6 +465,67 @@ Route::get('/auth/me', function (Request $request) {
     'application.role',
 ]);
 
+Route::post('/auth/profile', function (Request $request) {
+    $supabaseUser = $request->attributes->get('supabase_user');
+    $authId = $supabaseUser['id'] ?? null;
+
+    if (! is_string($authId)) {
+        return response()->json(['message' => 'Không xác định được người dùng.'], 401);
+    }
+
+    $validated = $request->validate([
+        'name' => ['required', 'string', 'max:255'],
+        'role' => ['required', 'in:PHU_HUYNH,NGUOI_GIU_TRE'],
+    ]);
+
+    $existingUser = DB::table('nguoi_dung')->where('auth_id', $authId)->first();
+
+    if ($existingUser) {
+        return response()->json(['message' => 'Hồ sơ ứng dụng đã tồn tại.'], 409);
+    }
+
+    $email = $supabaseUser['email'] ?? null;
+
+    if (! is_string($email) || $email === '') {
+        return response()->json(['message' => 'Tài khoản Supabase chưa có email.'], 422);
+    }
+
+    $applicationUserId = DB::transaction(function () use ($authId, $email, $validated): int {
+        $userId = DB::table('nguoi_dung')->insertGetId([
+            'auth_id' => $authId,
+            'ho_ten' => $validated['name'],
+            'email' => $email,
+            'vai_tro' => $validated['role'],
+            'trang_thai' => 'ACTIVE',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($validated['role'] === 'PHU_HUYNH') {
+            DB::table('phu_huynh')->insert([
+                'nguoi_dung_id' => $userId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('nguoi_giu_tre')->insert([
+                'nguoi_dung_id' => $userId,
+                'trang_thai_kyc' => 'NOT_SUBMITTED',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $userId;
+    });
+
+    return response()->json([
+        'message' => 'Tạo hồ sơ ứng dụng thành công.',
+        'user_id' => $applicationUserId,
+        'role' => $validated['role'],
+    ], 201);
+})->middleware(ValidateSupabaseToken::class);
+
 // 14. Hồ sơ phụ huynh (Kèm danh sách con cái từ DB)
 Route::get('/parent/profile', function (Request $request) {
     $user = $request->attributes->get('application_user');

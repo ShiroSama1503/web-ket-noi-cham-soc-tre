@@ -181,7 +181,9 @@ Các màn hình Admin chính:
 Frontend sử dụng API Laravel để lấy danh mục kỹ năng. Tạo file `frontend/.env.local`:
 
 ```env
-LARAVEL_API_URL=http://127.0.0.1:8000
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+NEXT_PUBLIC_LARAVEL_API_URL=http://127.0.0.1:8000
 ```
 
 Cài dependency và chạy:
@@ -194,7 +196,28 @@ npm run dev
 
 Frontend mặc định chạy tại `http://localhost:3000`.
 
-## 9. Kiểm tra trước khi push
+## 9. Đăng ký, đăng nhập và đăng xuất
+
+Mở `http://localhost:3000/auth` để:
+
+- Đăng ký tài khoản với vai trò `PHU_HUYNH` hoặc `NGUOI_GIU_TRE`.
+- Đăng nhập bằng email và mật khẩu Supabase Auth.
+- Đăng xuất bằng nút **Đăng xuất** trên thanh điều hướng.
+
+Sau khi đăng ký, frontend gọi `POST /api/auth/profile` để tạo hồ sơ ứng dụng tương ứng trong Laravel. Vì vậy, người dùng phải xác nhận email trong Supabase trước khi đăng nhập nếu project đang bật email confirmation.
+
+Backend không tin vai trò gửi từ frontend cho các request đã có hồ sơ. Vai trò được lưu trong `nguoi_dung.vai_tro` và được kiểm tra bằng middleware trước khi cho phép truy cập:
+
+- `PHU_HUYNH`: `/api/parent/profile`
+- `NGUOI_GIU_TRE`: `/api/caregiver/profile`, `/api/caregiver/kyc`
+
+Tất cả endpoint riêng tư đều yêu cầu:
+
+```http
+Authorization: Bearer <supabase-access-token>
+```
+
+## 10. Kiểm tra trước khi push
 
 Trước khi commit, kiểm tra file môi trường không bị staged:
 
