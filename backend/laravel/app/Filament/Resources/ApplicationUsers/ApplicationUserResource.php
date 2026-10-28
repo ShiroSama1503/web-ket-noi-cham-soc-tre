@@ -42,7 +42,7 @@ class ApplicationUserResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return self::canViewAny();
+        return in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN'], true);
     }
 
     public static function form(Schema $schema): Schema

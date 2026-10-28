@@ -72,7 +72,9 @@ class ApplicationUsersTable
                     ]),
             ])
             ->recordActions([
-                EditAction::make()->label('Cập nhật trạng thái'),
+                EditAction::make()
+                    ->label('Cập nhật trạng thái')
+                    ->visible(fn (): bool => in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN'], true)),
             ])
             ->defaultSort('created_at', 'desc');
     }

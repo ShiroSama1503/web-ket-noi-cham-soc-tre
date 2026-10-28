@@ -37,12 +37,12 @@ class SkillCategoryResource extends Resource
 
     public static function canCreate(): bool
     {
-        return in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'], true);
+        return in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN'], true);
     }
 
     public static function canEdit($record): bool
     {
-        return in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN', 'MODERATOR'], true);
+        return in_array(auth()->user()?->role, ['SUPER_ADMIN', 'ADMIN'], true);
     }
 
     public static function form(Schema $schema): Schema

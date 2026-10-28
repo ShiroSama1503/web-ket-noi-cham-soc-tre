@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const instant = false;
 type SkillCategory = {
   id: number;
@@ -61,7 +63,7 @@ export default async function Home() {
     <main className="min-h-screen bg-[#faf9f6] text-slate-800">
       <header className="border-b border-[#e9e6df] bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <a href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#dcebe1] text-xl">
               ♡
             </span>
@@ -73,7 +75,7 @@ export default async function Home() {
                 Đồng hành cùng gia đình
               </span>
             </span>
-          </a>
+          </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium md:flex">
             <a href="#gioi-thieu" className="transition hover:text-emerald-700">
