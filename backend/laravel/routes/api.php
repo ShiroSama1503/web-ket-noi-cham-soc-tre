@@ -127,7 +127,7 @@ Route::get('/caregivers', function (Request $request) {
         $lowestPrice = $cgPrices->min('don_gia');
 
         return array_merge((array) $cg, [
-            'hourly_rate' => (int) $lowestPrice,
+            'hourly_rate' => $lowestPrice === null ? null : (int) $lowestPrice,
             'skills' => $cgSkills->values(),
             'pricing_packages' => $cgPrices->values(),
         ]);

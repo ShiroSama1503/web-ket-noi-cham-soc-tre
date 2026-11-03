@@ -4,7 +4,7 @@ import AppTaskbar from "./components/AppTaskbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BéYêu - Kết nối Phụ huynh & Người giữ trẻ",
+  title: "CareNest - Kết nối Phụ huynh & Người giữ trẻ",
   description:
     "Hệ thống web kết nối phụ huynh với người giữ trẻ, gia sư và huấn luyện viên kỹ năng chuyên nghiệp, uy tín và an toàn.",
 };

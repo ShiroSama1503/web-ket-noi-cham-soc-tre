@@ -83,7 +83,7 @@ export default function Navbar() {
             </span>
             <div>
               <span className="block text-xl font-bold tracking-tight text-slate-900 group-hover:text-teal-700 transition-colors">
-                Mầm Nhỏ
+                CareNest
               </span>
               <span className="text-xs font-semibold text-teal-600">
                 Đồng hành cùng gia đình

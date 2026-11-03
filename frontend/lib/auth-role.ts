@@ -99,7 +99,7 @@ export async function getOrCreateApplicationRole(
 }
 
 export function getRoleHome(role: ApplicationRole): string {
-  return role === "NGUOI_GIU_TRE" ? "/caregiver/profile" : "/parent/search";
+  return role === "NGUOI_GIU_TRE" ? "/caregiver/profile" : "/";
 }
 
 export async function createApplicationProfile(

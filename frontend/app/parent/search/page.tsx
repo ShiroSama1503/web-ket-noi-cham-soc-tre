@@ -15,21 +15,17 @@ import { getCaregivers, getSkillCategories, Caregiver as DbCaregiver, Skill as D
 interface CaregiverUI {
   id: number;
   ho_ten: string;
-  danh_xung: string;
-  tuoi: number;
-  kinh_nghiem_nam: number;
-  dia_chi: string;
-  quan_huyen: string;
-  tinh_thanh: string;
-  gia_theo_gio: number;
+  kinh_nghiem_nam: number | null;
+  dia_chi: string | null;
+  quan_huyen: string | null;
+  tinh_thanh: string | null;
+  gia_theo_gio: number | null;
   diem_danh_gia: number;
   so_luot_danh_gia: number;
   kyc_verified: boolean;
-  anh_dai_dien: string;
-  gioi_thieu: string;
+  anh_dai_dien?: string | null;
+  gioi_thieu: string | null;
   ky_nang: string[];
-  bang_cap: string;
-  lich_trong_tuan: string;
 }
 
 function CaregiverSearchContent() {
@@ -67,28 +63,20 @@ function CaregiverSearchContent() {
 
         if (cgList && cgList.length > 0) {
           const mapped: CaregiverUI[] = cgList.map((c: DbCaregiver) => {
-            const skills = c.skills && c.skills.length > 0 
-              ? c.skills.map((s) => s.ten) 
-              : ["Chăm sóc trẻ an toàn", "Giáo dục sớm"];
-
             return {
               id: c.id,
               ho_ten: c.ho_ten,
-              danh_xung: c.ho_ten,
-              tuoi: 24 + (c.kinh_nghiem_nam || 3),
-              kinh_nghiem_nam: c.kinh_nghiem_nam || 3,
-              dia_chi: c.dia_chi_lam_viec || "TP. Hồ Chí Minh",
-              quan_huyen: c.ten_phuong_xa || "Quận 1",
-              tinh_thanh: c.ten_tinh_thanh || "TP. Hồ Chí Minh",
-              gia_theo_gio: c.hourly_rate || 0,
-              diem_danh_gia: Number(c.diem_danh_gia_tb) || 4.9,
-              so_luot_danh_gia: c.so_luot_danh_gia || 25,
+              kinh_nghiem_nam: c.kinh_nghiem_nam ?? null,
+              dia_chi: c.dia_chi_lam_viec ?? null,
+              quan_huyen: c.ten_phuong_xa ?? null,
+              tinh_thanh: c.ten_tinh_thanh ?? null,
+              gia_theo_gio: c.hourly_rate ?? null,
+              diem_danh_gia: Number(c.diem_danh_gia_tb),
+              so_luot_danh_gia: c.so_luot_danh_gia,
               kyc_verified: c.trang_thai_kyc === "VERIFIED",
-              anh_dai_dien: c.anh_dai_dien || "👩‍🏫",
-              gioi_thieu: c.gioi_thieu || "Chăm sóc trẻ tận tâm, chu đáo và rèn luyện kỹ năng tự lập.",
-              ky_nang: skills,
-              bang_cap: "Cử nhân Giáo dục & Chứng chỉ CPR nhi khoa",
-              lich_trong_tuan: "Lịch linh hoạt Thứ 2 - Thứ 7"
+              anh_dai_dien: c.anh_dai_dien ?? null,
+              gioi_thieu: c.gioi_thieu ?? null,
+              ky_nang: c.skills?.map((s) => s.ten) ?? []
             };
           });
           setCaregivers(mapped);
@@ -113,7 +101,7 @@ function CaregiverSearchContent() {
     if (selectedDistrict !== "Tất cả" && c.quan_huyen !== selectedDistrict) {
       return false;
     }
-    if (c.gia_theo_gio > maxPrice) {
+    if (c.gia_theo_gio !== null && c.gia_theo_gio > maxPrice) {
       return false;
     }
     if (onlyVerified && !c.kyc_verified) {
@@ -122,10 +110,9 @@ function CaregiverSearchContent() {
     if (searchKeyword.trim()) {
       const kw = searchKeyword.toLowerCase();
       const matchName = c.ho_ten.toLowerCase().includes(kw);
-      const matchTitle = c.danh_xung.toLowerCase().includes(kw);
-      const matchIntro = c.gioi_thieu.toLowerCase().includes(kw);
+      const matchIntro = c.gioi_thieu?.toLowerCase().includes(kw) ?? false;
       const matchSkill = c.ky_nang.some((s) => s.toLowerCase().includes(kw));
-      if (!matchName && !matchTitle && !matchIntro && !matchSkill) return false;
+      if (!matchName && !matchIntro && !matchSkill) return false;
     }
     return true;
   });
@@ -147,7 +134,7 @@ function CaregiverSearchContent() {
                 Tìm Người Giữ Trẻ & Gia Sư Kỹ Năng
               </h1>
               <p className="mt-2 text-base text-slate-600">
-                100% hồ sơ hiển thị đều có chứng minh nhân dân/CCCD và bằng cấp đã được chuyên viên Mầm Nhỏ kiểm duyệt.
+                100% hồ sơ hiển thị đều có chứng minh nhân dân/CCCD và bằng cấp đã được chuyên viên CareNest kiểm duyệt.
               </p>
             </div>
 
@@ -296,14 +283,16 @@ function CaregiverSearchContent() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <h3 className="text-xl font-bold text-slate-900 truncate">
-                            {cg.danh_xung}
+                            {cg.ho_ten}
                           </h3>
                           {cg.kyc_verified && (
                             <ShieldCheck className="w-5 h-5 text-teal-600 shrink-0" />
                           )}
                         </div>
                         <p className="text-sm text-slate-500 font-medium">
-                          {cg.kinh_nghiem_nam} năm kinh nghiệm
+                          {cg.kinh_nghiem_nam !== null
+                            ? `${cg.kinh_nghiem_nam} năm kinh nghiệm`
+                            : "Chưa cập nhật kinh nghiệm"}
                         </p>
                         <div className="flex items-center gap-1 mt-1 text-sm font-bold text-amber-500">
                           <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
@@ -317,11 +306,11 @@ function CaregiverSearchContent() {
 
                     <div className="mt-4 flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                       <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
-                      <span className="truncate">{cg.dia_chi}</span>
+                      <span className="truncate">{cg.dia_chi || "Chưa cập nhật địa chỉ"}</span>
                     </div>
 
                     <p className="mt-4 text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                      {cg.gioi_thieu}
+                      {cg.gioi_thieu || "Chưa có giới thiệu."}
                     </p>
 
                     {/* Kỹ năng */}
@@ -342,7 +331,9 @@ function CaregiverSearchContent() {
                     <div>
                       <span className="text-xs text-slate-500 block">Đơn giá từ</span>
                       <strong className="text-lg font-bold text-teal-700">
-                        {cg.gia_theo_gio.toLocaleString("vi-VN")} đ
+                        {cg.gia_theo_gio !== null
+                          ? `${cg.gia_theo_gio.toLocaleString("vi-VN")} đ`
+                          : "Chưa cập nhật"}
                       </strong>
                       <span className="text-xs text-slate-500">/giờ</span>
                     </div>

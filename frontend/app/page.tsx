@@ -91,7 +91,7 @@ export default async function Home() {
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
                 Để mỗi ngày của trẻ là một ngày{" "}
-                <span className="text-teal-600 underline decoration-teal-300">
+                <span className="text-teal-600 decoration-teal-300">
                   lớn khôn an toàn.
                 </span>
               </h1>

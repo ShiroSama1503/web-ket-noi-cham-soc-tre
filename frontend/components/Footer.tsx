@@ -23,7 +23,7 @@ export default function Footer() {
                 <Heart className="w-5 h-5 fill-teal-600 text-teal-600" />
               </span>
               <span className="text-xl font-bold tracking-tight text-slate-900">
-                Mầm Nhỏ
+                CareNest
               </span>
             </Link>
             <p className="text-sm leading-6 text-slate-600">
@@ -96,7 +96,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 border-t border-slate-200 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© 2026 Mầm Nhỏ — Web kết nối Phụ huynh và Người giữ trẻ.</p>
+          <p>© 2026 CareNest — Web kết nối Phụ huynh và Người giữ trẻ.</p>
           <div className="flex gap-4">
             <span className="hover:text-slate-800 cursor-pointer">Điều khoản dịch vụ</span>
             <span className="hover:text-slate-800 cursor-pointer">Chính sách bảo mật</span>

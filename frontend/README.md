@@ -1,6 +1,6 @@
-# Frontend Mầm Nhỏ — Phân Hệ Phụ Huynh & Người Giữ Trẻ (Next.js 16)
+# Frontend CareNest — Phân Hệ Phụ Huynh & Người Giữ Trẻ (Next.js 16)
 
-Mã nguồn Frontend của dự án **Mầm Nhỏ**, được xây dựng trên **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS v4** và bộ icon **Lucide React**.
+Mã nguồn Frontend của dự án **CareNest**, được xây dựng trên **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS v4** và bộ icon **Lucide React**.
 
 > 📖 **Xem tài liệu tổng quan toàn bộ hệ thống và hướng dẫn cài đặt Backend tại [README chính của dự án](../README.md).**
 

@@ -5,7 +5,6 @@ import {
   Baby,
   Plus,
   AlertTriangle,
-  Phone,
   CheckCircle2,
   Trash2,
   Edit3,
@@ -18,17 +17,12 @@ import { getChildren, createChild, updateChild, deleteChild, Child as DbChild } 
 interface ChildUI {
   id: number;
   ho_ten: string;
-  biet_danh: string;
   ngay_sinh: string;
   tuoi: number;
-  gioi_tinh: "NAM" | "NU";
-  nhom_mau: string;
+  gioi_tinh: "NAM" | "NU" | "KHAC" | "CHUA_RO";
   di_ung: string;
   benh_nen: string;
   thoi_quen: string;
-  mon_an_yeu_thich: string;
-  sdt_khan_cap: string;
-  nguoi_lien_he: string;
 }
 
 export default function ChildrenProfilePage() {
@@ -41,39 +35,25 @@ export default function ChildrenProfilePage() {
 
   const [formData, setFormData] = useState({
     ho_ten: "",
-    biet_danh: "",
     ngay_sinh: "",
-    tuoi: 0,
-    gioi_tinh: "NAM" as "NAM" | "NU",
-    nhom_mau: "",
+    gioi_tinh: "NAM" as "NAM" | "NU" | "KHAC" | "CHUA_RO",
     di_ung: "",
     benh_nen: "",
     thoi_quen: "",
-    mon_an_yeu_thich: "",
-    sdt_khan_cap: "",
-    nguoi_lien_he: ""
   });
 
   const mapDbToUI = (dbItem: DbChild): ChildUI => {
     const birthYear = dbItem.ngay_sinh ? new Date(dbItem.ngay_sinh).getFullYear() : null;
     const age = birthYear ? Math.max(0, new Date().getFullYear() - birthYear) : 0;
-    const names = dbItem.ho_ten.split(" ");
-    const bietDanh = names.length > 1 ? `Bé ${names[names.length - 1]}` : dbItem.ho_ten;
-
     return {
       id: dbItem.id,
       ho_ten: dbItem.ho_ten,
-      biet_danh: bietDanh,
       ngay_sinh: dbItem.ngay_sinh || "",
       tuoi: age,
-      gioi_tinh: dbItem.gioi_tinh === "NU" ? "NU" : "NAM",
-      nhom_mau: "",
+      gioi_tinh: dbItem.gioi_tinh || "CHUA_RO",
       di_ung: dbItem.di_ung || "",
       benh_nen: dbItem.luu_y_dac_biet || "",
       thoi_quen: dbItem.tinh_cach || "",
-      mon_an_yeu_thich: "",
-      sdt_khan_cap: "",
-      nguoi_lien_he: ""
     };
   };
 
@@ -108,17 +88,11 @@ export default function ChildrenProfilePage() {
     setEditingChild(null);
     setFormData({
       ho_ten: "",
-      biet_danh: "",
       ngay_sinh: "",
-      tuoi: 0,
       gioi_tinh: "NAM",
-      nhom_mau: "",
       di_ung: "",
       benh_nen: "",
       thoi_quen: "",
-      mon_an_yeu_thich: "",
-      sdt_khan_cap: "",
-      nguoi_lien_he: ""
     });
     setShowModal(true);
   };
@@ -218,9 +192,6 @@ export default function ChildrenProfilePage() {
                 <Baby className="w-4 h-4 text-teal-600" />
                 Phân hệ Phụ huynh
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300">
-                ● Supabase Live Sync
-              </span>
             </div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
               Hồ sơ trẻ nhỏ trong gia đình
@@ -264,14 +235,13 @@ export default function ChildrenProfilePage() {
                         <h2 className="text-2xl font-bold text-slate-900">
                           {child.ho_ten}
                         </h2>
-                        <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">
-                          {child.biet_danh}
-                        </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 mt-1">
                         <span>Tuổi: <strong className="text-slate-800">{child.tuoi} tuổi</strong></span>
                         <span>•</span>
-                        <span>Giới tính: <strong className="text-slate-800">{child.gioi_tinh === "NAM" ? "Bé trai" : "Bé gái"}</strong></span>
+                        <span>Giới tính: <strong className="text-slate-800">
+                          {child.gioi_tinh === "NAM" ? "Bé trai" : child.gioi_tinh === "NU" ? "Bé gái" : child.gioi_tinh === "KHAC" ? "Khác" : "Chưa rõ"}
+                        </strong></span>
                         <span>•</span>
                         <span>Mã ID: <strong className="text-slate-800">#{child.id}</strong></span>
                       </div>
@@ -334,27 +304,7 @@ export default function ChildrenProfilePage() {
                         {child.thoi_quen || "Bé ngoan, hợp tác với người giữ trẻ."}
                       </p>
                     </div>
-                    <div>
-                      <span className="text-xs uppercase font-bold text-slate-500 block mb-1">
-                        Món ăn bé thích:
-                      </span>
-                      <p className="text-slate-800 leading-relaxed font-medium">
-                        {child.mon_an_yeu_thich}
-                      </p>
-                    </div>
                   </div>
-                </div>
-
-                {/* Khối Liên hệ khẩn cấp */}
-                <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between text-sm text-slate-600 gap-2">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-teal-600" />
-                    <span>Người liên hệ khẩn cấp:</span>
-                    <strong className="text-slate-900">{child.sdt_khan_cap}</strong>
-                  </div>
-                  <span className="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600">
-                    Đã đồng bộ cơ sở dữ liệu
-                  </span>
                 </div>
               </div>
             ))}
@@ -411,13 +361,15 @@ export default function ChildrenProfilePage() {
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          gioi_tinh: e.target.value as "NAM" | "NU"
+                          gioi_tinh: e.target.value as "NAM" | "NU" | "KHAC" | "CHUA_RO"
                         })
                       }
                       className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base bg-white"
                     >
                       <option value="NAM">Bé trai</option>
                       <option value="NU">Bé gái</option>
+                      <option value="KHAC">Khác</option>
+                      <option value="CHUA_RO">Chưa rõ</option>
                     </select>
                   </div>
                 </div>
@@ -437,19 +389,6 @@ export default function ChildrenProfilePage() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-800 mb-1">
-                      Số điện thoại khẩn cấp
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.sdt_khan_cap}
-                      onChange={(e) =>
-                        setFormData({ ...formData, sdt_khan_cap: e.target.value })
-                      }
-                      className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 text-base"
-                    />
-                  </div>
                 </div>
 
                 <div>

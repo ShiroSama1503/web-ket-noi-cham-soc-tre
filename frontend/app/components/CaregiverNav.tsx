@@ -124,7 +124,7 @@ export default function CaregiverNav() {
               </svg>
             </div>
             <div className="hidden sm:block">
-              <span className="text-xl font-bold text-slate-900">BéYêu</span>
+              <span className="text-xl font-bold text-slate-900">CareNest</span>
               <span className="ml-1 text-sm text-teal-600 font-medium">Người Giữ Trẻ</span>
             </div>
           </Link>

@@ -116,7 +116,7 @@ function LoginForm() {
         <Link href="/" className="block text-sm font-semibold text-teal-700 hover:text-teal-800 mb-3">
           Về trang chủ
         </Link>
-        <h1 className="text-2xl font-extrabold text-slate-900">Đăng nhập BéYêu</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Đăng nhập CareNest</h1>
         <p className="text-slate-500 mt-1 text-base">Dành cho phụ huynh và người giữ trẻ</p>
       </div>
 
@@ -218,7 +218,7 @@ function LoginForm() {
         </div>
       </div>
 
-      <p className="text-center text-xs text-slate-400 mt-6">© 2025 BéYêu — An toàn, uy tín, tận tâm</p>
+      <p className="text-center text-xs text-slate-400 mt-6">© 2025 CareNest — An toàn, uy tín, tận tâm</p>
     </div>
   );
 }

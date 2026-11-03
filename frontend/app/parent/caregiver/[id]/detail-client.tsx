@@ -26,6 +26,7 @@ interface CaregiverDetailResponse {
     diem_danh_gia_tb?: number;
     so_luot_danh_gia?: number;
     anh_dai_dien?: string;
+    trang_thai_kyc?: string;
   };
   skills?: Array<{ id: number; ten: string }>;
   pricing_packages?: Array<{
@@ -116,40 +117,44 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                     className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover shrink-0 border-2 border-teal-200 shadow-inner"
                   />
                 ) : (
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-6xl shrink-0 shadow-inner">
-                    👩‍🏫
-                  </div>
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-slate-100 border-2 border-slate-200 shrink-0 shadow-inner" />
                 )}
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                       {cg.ho_ten}
                     </h1>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                      <ShieldCheck className="w-4 h-4 text-blue-600" />
-                      Hồ sơ đã kiểm duyệt CCCD & Bằng cấp
-                    </span>
+                    {cg.trang_thai_kyc === "VERIFIED" && (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        <ShieldCheck className="w-4 h-4 text-blue-600" />
+                        Hồ sơ đã kiểm duyệt CCCD & Bằng cấp
+                      </span>
+                    )}
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600">
                     <div className="flex items-center gap-1 text-amber-500 font-bold">
                       <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      <span>{cg.diem_danh_gia_tb}</span>
+                      <span>{cg.diem_danh_gia_tb ?? "Chưa có"}</span>
                       <span className="text-slate-400 font-normal">
-                        ({cg.so_luot_danh_gia} đánh giá)
+                        ({cg.so_luot_danh_gia ?? 0} đánh giá)
                       </span>
                     </div>
                     <span>•</span>
-                    <span>{cg.kinh_nghiem_nam} năm kinh nghiệm</span>
+                    <span>
+                      {cg.kinh_nghiem_nam !== undefined
+                        ? `${cg.kinh_nghiem_nam} năm kinh nghiệm`
+                        : "Chưa cập nhật kinh nghiệm"}
+                    </span>
                     <span>•</span>
                     <div className="flex items-center gap-1">
                       <MapPin className="w-4 h-4 text-slate-400" />
-                      <span>{cg.dia_chi_lam_viec}</span>
+                      <span>{cg.dia_chi_lam_viec || "Chưa cập nhật địa chỉ"}</span>
                     </div>
                   </div>
 
                   <p className="mt-4 text-base text-slate-600 leading-relaxed">
-                    {cg.gioi_thieu}
+                    {cg.gioi_thieu || "Chưa có giới thiệu."}
                   </p>
                 </div>
               </div>

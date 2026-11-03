@@ -1,4 +1,4 @@
-# Mầm Nhỏ (BéYêu) — Nền Tảng Kết Nối Phụ Huynh & Người Giữ Trẻ
+# CareNest — Nền Tảng Kết Nối Phụ Huynh & Người Giữ Trẻ
 
 > **Hệ thống Web kết nối Phụ huynh và Người giữ trẻ kết hợp Gia sư & Rèn luyện kỹ năng cho trẻ nhỏ.**  
 > *Kết nối an toàn — Chăm sóc tận tâm — Đồng hành phát triển toàn diện.*
@@ -7,7 +7,7 @@
 
 ## 📌 1. Tổng Quan Ứng Dụng (Application Overview)
 
-**Mầm Nhỏ** là giải pháp công nghệ toàn diện giải quyết bài toán tìm kiếm người giữ trẻ uy tín, bảo mẫu gia đình có chuyên môn sư phạm và gia sư đồng hành rèn luyện kỹ năng cho trẻ em (từ 0 – 12 tuổi). Nền tảng được thiết kế với tiêu chuẩn an toàn cao nhất, giao diện thân thiện với người lớn tuổi/trung niên, tương tác thời gian thực và đồng bộ dữ liệu tập trung qua điện toán đám mây.
+**CareNest** là giải pháp công nghệ toàn diện giải quyết bài toán tìm kiếm người giữ trẻ uy tín, bảo mẫu gia đình có chuyên môn sư phạm và gia sư đồng hành rèn luyện kỹ năng cho trẻ em (từ 0 – 12 tuổi). Nền tảng được thiết kế với tiêu chuẩn an toàn cao nhất, giao diện thân thiện với người lớn tuổi/trung niên, tương tác thời gian thực và đồng bộ dữ liệu tập trung qua điện toán đám mây.
 
 ### 🌟 Các Phân Hệ Chính (Core Subsystems)
 
@@ -231,4 +231,4 @@ php artisan route:list --path=api
 * **Đề tài:** Xây dựng hệ thống Website kết nối Phụ huynh và Người giữ trẻ kết hợp Gia sư, Hướng dẫn kỹ năng.
 * **Kho lưu trữ (Repository):** [https://github.com/jovee112/web-ket-noi-cham-soc-tre](https://github.com/jovee112/web-ket-noi-cham-soc-tre)
 * **Nhánh phát triển chính:** `develop`
-* **Bản quyền:** © 2025 – 2026 Mầm Nhỏ Team. All rights reserved.
+* **Bản quyền:** © 2025 – 2026 CareNest Team. All rights reserved.
