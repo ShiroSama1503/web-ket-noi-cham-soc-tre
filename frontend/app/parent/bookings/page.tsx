@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, ClipboardList, Search, AlertTriangle, Wallet } from "lucide-react";
+import { CalendarCheck, ClipboardList, Search, AlertTriangle, Wallet, MapPin } from "lucide-react";
 import {
   BookingStatusCode,
   ParentBooking,
@@ -219,6 +219,12 @@ export default function ParentBookingsPage() {
                   </div>
 
                   <p className="mt-2 text-sm text-slate-500">{status.description}</p>
+                  {booking.dia_chi_cham_soc && (
+                    <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-700">
+                      <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-teal-600" />
+                      {booking.dia_chi_cham_soc}
+                    </p>
+                  )}
 
                   {booking.trang_thai === "REJECTED" && booking.ly_do_tu_choi && (
                     <p className="mt-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">

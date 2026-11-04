@@ -175,6 +175,7 @@ Table don_dat_lich {
   thoi_gian_ket_thuc timestamptz [not null]
   ghi_chu_yeu_cau text
   ly_do_tu_choi text
+  dia_chi_cham_soc varchar(255) [note: 'Địa chỉ chăm sóc chụp lại lúc đặt lịch']
   ten_goi_dich_vu_snapshot varchar(180) [not null]
   loai_dich_vu_snapshot varchar(20) [not null]
   don_vi_tinh_snapshot varchar(20) [not null]

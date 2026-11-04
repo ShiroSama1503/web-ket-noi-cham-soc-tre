@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ValidateSupabaseToken;
+use App\Services\BookingAddress;
 use App\Services\BookingExpiryService;
 use App\Services\BusinessTime;
 use App\Services\PhoneNumber;
@@ -381,6 +382,7 @@ Route::get('/bookings', function (Request $request) {
         $deposit = $deposits->get($booking->id);
         $booking->trang_thai_coc = $deposit?->trang_thai;
         $booking->noi_dung_chuyen_khoan = 'COC ' . $booking->id;
+        $booking->dia_chi_cham_soc = BookingAddress::resolve($booking, $booking->dia_chi_phu_huynh ?? null);
 
         return $booking;
     });
@@ -414,6 +416,7 @@ Route::post('/bookings', function (Request $request) {
         'thoi_gian_bat_dau' => 'required|date',
         'thoi_gian_ket_thuc' => 'required|date',
         'ghi_chu_yeu_cau' => 'nullable|string|max:5000',
+        'dia_chi_cham_soc' => 'nullable|string|max:255',
     ]);
 
     $parent = DB::table('phu_huynh')
@@ -427,6 +430,19 @@ Route::post('/bookings', function (Request $request) {
     abort_if($end->lessThanOrEqualTo($start), 422, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
     abort_if($start->isPast(), 422, 'Không thể đặt ca trong quá khứ.');
     abort_unless($start->isSameDay($end), 422, 'Ca làm phải bắt đầu và kết thúc trong cùng một ngày.');
+
+    // Địa chỉ chăm sóc của ca này; không gửi thì dùng địa chỉ trong hồ sơ phụ huynh.
+    $careAddress = BookingAddress::normalize($validated['dia_chi_cham_soc'] ?? null)
+        ?? BookingAddress::normalize($parent->dia_chi_chi_tiet ?? null);
+    abort_unless($careAddress, 422, 'Vui lòng nhập địa chỉ chăm sóc trẻ.');
+
+    $bookingNote = $validated['ghi_chu_yeu_cau'] ?? null;
+    $addressColumns = ['dia_chi_cham_soc' => $careAddress];
+    if (! BookingAddress::columnExists()) {
+        // Dự phòng khi migration chưa chạy: giữ địa chỉ ở dòng đầu ghi chú như cách cũ.
+        $addressColumns = [];
+        $bookingNote = trim(BookingAddress::NOTE_PREFIX . $careAddress . "\n" . ($bookingNote ?? ''));
+    }
 
     $child = DB::table('tre_nho')
         ->where('id', $validated['tre_nho_id'])
@@ -523,9 +539,11 @@ Route::post('/bookings', function (Request $request) {
         $total,
         $depositRate,
         $deposit,
-        $user
+        $user,
+        $bookingNote,
+        $addressColumns
     ): void {
-        $bookingId = DB::table('don_dat_lich')->insertGetId([
+        $bookingId = DB::table('don_dat_lich')->insertGetId($addressColumns + [
             'phu_huynh_id' => $parent->id,
             'nguoi_giu_tre_id' => $caregiver->id,
             'tre_nho_id' => $child->id,
@@ -533,7 +551,7 @@ Route::post('/bookings', function (Request $request) {
             'trang_thai' => 'PENDING',
             'thoi_gian_bat_dau' => BusinessTime::toDb($start),
             'thoi_gian_ket_thuc' => BusinessTime::toDb($end),
-            'ghi_chu_yeu_cau' => $validated['ghi_chu_yeu_cau'] ?? null,
+            'ghi_chu_yeu_cau' => $bookingNote,
             'ten_goi_dich_vu_snapshot' => $price->ten_goi_dich_vu,
             'loai_dich_vu_snapshot' => $price->loai_dich_vu,
             'don_vi_tinh_snapshot' => $price->don_vi_tinh,
@@ -761,6 +779,13 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
 
     abort_unless($booking, 404, 'Không tìm thấy ca làm.');
 
+    if (BookingAddress::columnExists()) {
+        $booking->dia_chi_cham_soc = DB::table('don_dat_lich')
+            ->where('id', $booking->booking_id)
+            ->value('dia_chi_cham_soc');
+    }
+    $careAddress = BookingAddress::resolve($booking, $booking->dia_chi_chi_tiet);
+
     // Chỉ trả về bé được đặt lịch trong ca này, để người giữ trẻ luôn thấy
     // đúng cảnh báo dị ứng / lưu ý y tế của bé mình chăm sóc.
     $allChildren = DB::table('tre_nho')
@@ -791,8 +816,8 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
             'name' => $booking->ten_phu_huynh,
             'phone' => $booking->sdt_phu_huynh,
             'emergencyPhone' => $booking->sdt_phu_huynh,
-            'address' => $booking->dia_chi_chi_tiet,
-            'mapUrl' => null,
+            'address' => $careAddress,
+            'mapUrl' => BookingAddress::mapUrl($careAddress),
             'note' => $booking->ghi_chu_yeu_cau,
         ],
         'children' => $allChildren->map(function ($child) {

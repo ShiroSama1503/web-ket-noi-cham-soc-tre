@@ -63,7 +63,8 @@ web-ket-noi-cham-soc-tre/
 ├── database/
 │   ├── schema_v2_final.sql    # DDL 22 bảng
 │   ├── schema_v2_final.dbml   # ERD (dbdiagram.io)
-│   └── rls_policies.sql       # Row Level Security
+│   ├── rls_policies.sql       # Row Level Security
+│   └── migrations/            # Thay đổi schema sau V2 (chạy theo thứ tự tên file)
 └── docs/                      # Thiết kế CSDL, phân công
 ```
 
@@ -76,7 +77,7 @@ web-ket-noi-cham-soc-tre/
 | Node.js | ≥ 20 (khuyên dùng 22 LTS) |
 | PHP | ≥ 8.3, bật extension `pdo_pgsql`, `pgsql`, `intl`, `mbstring`, `openssl`, `curl`, `fileinfo`, `zip` |
 | Composer | ≥ 2 |
-| Supabase | Một project đã chạy `schema_v2_final.sql` và `rls_policies.sql` |
+| Supabase | Một project đã chạy `schema_v2_final.sql`, `rls_policies.sql` và các file trong `database/migrations/` |
 
 ### Bước 1 — Clone
 
@@ -149,7 +150,7 @@ Ký hiệu: ✅ đã nối API thật · 🟡 có giao diện, chưa nối backe
 | Hồ sơ trẻ (nhóm máu, bệnh nền, dị ứng, thói quen) | `/parent/children` | ✅ |
 | Tìm người giữ trẻ theo kỹ năng, từ khóa | `/parent/search` | ✅ |
 | Chi tiết người giữ trẻ (kỹ năng, bảng giá, lịch rảnh) | `/parent/caregiver/[id]` | ✅ |
-| Đặt lịch: chọn bé, gói dịch vụ, khung giờ theo lịch rảnh; tính tiền và cọc 30% | `/parent/booking?caregiverId=` | ✅ |
+| Đặt lịch: chọn bé, gói dịch vụ, khung giờ theo lịch rảnh, địa chỉ chăm sóc riêng cho ca; tính tiền và cọc 30% | `/parent/booking?caregiverId=` | ✅ |
 | Đơn của tôi: trạng thái đơn, thông tin chuyển khoản cọc, hủy đơn | `/parent/bookings` | ✅ |
 | Theo dõi nhật ký ca làm | `/parent/daily-log` | ✅ |
 | Hồ sơ cá nhân | `/parent/profile` | ✅ |

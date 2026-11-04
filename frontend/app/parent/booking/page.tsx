@@ -81,7 +81,10 @@ export default function BookingPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [caregiver, setCaregiver] = useState<LoadedCaregiver | null>(null);
   const [children, setChildren] = useState<Child[]>([]);
+  // Địa chỉ chăm sóc của riêng ca này (lưu vào don_dat_lich.dia_chi_cham_soc).
+  // Mặc định lấy từ hồ sơ; phụ huynh có thể đổi, ví dụ đặt ca ở nhà ông bà.
   const [address, setAddress] = useState("");
+  const [profileAddress, setProfileAddress] = useState("");
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -149,7 +152,9 @@ export default function BookingPage() {
         setSelectedPricingId(defaultPackage?.id ?? null);
         setChildren(childrenResult);
         if (childrenResult.length === 1) setSelectedChildId(childrenResult[0].id);
-        setAddress(profileResult.profile?.dia_chi_chi_tiet?.trim() || "");
+        const savedAddress = profileResult.profile?.dia_chi_chi_tiet?.trim() || "";
+        setProfileAddress(savedAddress);
+        setAddress(savedAddress);
       })
       .catch((error: unknown) => {
         if (active) {
@@ -194,7 +199,7 @@ export default function BookingPage() {
   ) {
     step1Errors.push("Khung giờ đã chọn nằm ngoài lịch rảnh của người giữ trẻ.");
   }
-  if (!address) step1Errors.push("Bạn chưa có địa chỉ chăm sóc trong hồ sơ.");
+  if (!address.trim()) step1Errors.push("Nhập địa chỉ chăm sóc trẻ.");
 
   const handleNextStep = () => {
     if (step === 1) {
@@ -227,6 +232,7 @@ export default function BookingPage() {
         // Giờ nhập là giờ Việt Nam; gửi kèm offset để backend không hiểu nhầm thành UTC.
         thoi_gian_bat_dau: `${bookingDate}T${startTime}:00${VIETNAM_UTC_OFFSET}`,
         thoi_gian_ket_thuc: `${bookingDate}T${endTime}:00${VIETNAM_UTC_OFFSET}`,
+        dia_chi_cham_soc: address.trim(),
         ghi_chu_yeu_cau: [
           specialSkills.length > 0 ? `Kỹ năng mong muốn: ${specialSkills.join(", ")}` : "",
           parentNotes.trim(),
@@ -509,27 +515,40 @@ export default function BookingPage() {
                   )}
                 </section>
 
-                {/* Địa chỉ: lấy từ hồ sơ phụ huynh (không lưu riêng theo đơn) */}
+                {/* Địa chỉ của riêng ca này: được lưu theo đơn, không đổi khi sửa hồ sơ */}
                 <section className="pt-6 border-t border-slate-100">
                   <h2 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
                     <MapPin className="w-5 h-5 text-teal-600" />
                     4. Địa chỉ chăm sóc
                   </h2>
-                  {address ? (
-                    <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-base text-slate-800">
-                      {address}
-                    </p>
-                  ) : (
-                    <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                      Bạn chưa khai báo địa chỉ trong hồ sơ.
-                    </p>
-                  )}
-                  <p className="mt-2 text-sm text-slate-500">
-                    Người giữ trẻ sẽ đến địa chỉ trong hồ sơ của bạn.{" "}
-                    <Link href="/parent/profile" className="font-semibold text-teal-700 underline">
-                      Cập nhật địa chỉ
-                    </Link>
-                  </p>
+                  <label htmlFor="care-address" className="sr-only">
+                    Địa chỉ chăm sóc
+                  </label>
+                  <textarea
+                    id="care-address"
+                    rows={2}
+                    maxLength={255}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                    className="w-full p-4 rounded-xl border border-slate-300 focus:border-teal-600 text-base"
+                  />
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
+                    <span>
+                      {profileAddress
+                        ? "Mặc định lấy từ hồ sơ. Bạn có thể đổi địa chỉ cho riêng ca này."
+                        : "Bạn chưa có địa chỉ trong hồ sơ, hãy nhập địa chỉ cho ca này."}
+                    </span>
+                    {profileAddress && address.trim() !== profileAddress && (
+                      <button
+                        type="button"
+                        onClick={() => setAddress(profileAddress)}
+                        className="font-semibold text-teal-700 underline"
+                      >
+                        Dùng địa chỉ trong hồ sơ
+                      </button>
+                    )}
+                  </div>
                 </section>
 
                 {showStepErrors && step1Errors.length > 0 && (
@@ -629,7 +648,7 @@ export default function BookingPage() {
                   </div>
                   <div className="flex justify-between gap-4">
                     <span>Địa chỉ:</span>
-                    <strong className="text-slate-900 text-right">{address}</strong>
+                    <strong className="text-slate-900 text-right">{address.trim()}</strong>
                   </div>
                   <div className="flex justify-between gap-4">
                     <span>Gói dịch vụ:</span>

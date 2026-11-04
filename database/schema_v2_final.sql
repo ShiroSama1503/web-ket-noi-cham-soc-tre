@@ -217,6 +217,8 @@ CREATE TABLE IF NOT EXISTS public.don_dat_lich (
     thoi_gian_ket_thuc TIMESTAMPTZ NOT NULL,
     ghi_chu_yeu_cau TEXT NULL,
     ly_do_tu_choi TEXT NULL,
+    -- Địa chỉ chăm sóc chụp lại lúc đặt lịch (migrations/2026_11_05_add_dia_chi_cham_soc_to_don_dat_lich.sql).
+    dia_chi_cham_soc VARCHAR(255) NULL CHECK (dia_chi_cham_soc IS NULL OR BTRIM(dia_chi_cham_soc) <> ''),
     ten_goi_dich_vu_snapshot VARCHAR(180) NOT NULL,
     loai_dich_vu_snapshot VARCHAR(20) NOT NULL CHECK (loai_dich_vu_snapshot IN ('CHAM_SOC', 'GIA_SU', 'KY_NANG', 'KET_HOP')),
     don_vi_tinh_snapshot VARCHAR(20) NOT NULL CHECK (don_vi_tinh_snapshot IN ('THEO_GIO', 'THEO_NGAY', 'THEO_BUOI')),
