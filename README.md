@@ -102,6 +102,19 @@ Mở <http://127.0.0.1:8000/api/health>, kết quả mong đợi: `{"status":"ok
 
 > ⚠️ **Không chạy `php artisan migrate`** trên database Supabase đang dùng chung.
 
+**Tác vụ định kỳ (scheduler)** — mở thêm một terminal trong `backend/laravel` và chạy:
+
+```bash
+php artisan schedule:work
+```
+
+| Lệnh | Chu kỳ | Việc làm |
+|---|---|---|
+| `bookings:expire-unpaid` | 5 phút | Tự hủy đơn PENDING/ACCEPTED quá hạn chuyển cọc (`han_thanh_toan_coc`) mà chưa có giao dịch cọc thành công, giải phóng khung giờ |
+| `ratings:recalculate` | 1 giờ | Đồng bộ `diem_danh_gia_tb` và `so_luot_danh_gia` của người giữ trẻ từ bảng `danh_gia_phan_hoi` |
+
+Có thể chạy tay một lần, ví dụ `php artisan bookings:expire-unpaid`. Trên server, thêm cron `* * * * * php artisan schedule:run`.
+
 Chi tiết từng bước (lấy connection string, cấu hình Storage, RLS): xem [DATABASE_SETUP.md](DATABASE_SETUP.md).
 
 ### Bước 3 — Frontend (Next.js)

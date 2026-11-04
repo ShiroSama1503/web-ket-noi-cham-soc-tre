@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Middleware\ValidateSupabaseToken;
+use App\Services\BookingExpiryService;
 use App\Services\BusinessTime;
+use App\Services\PhoneNumber;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -673,6 +676,16 @@ Route::patch('/bookings/{id}/status', function (Request $request, $id) {
             ->first();
         abort_unless($booking, 404, 'Không tìm thấy yêu cầu đặt lịch.');
         abort_if($booking->trang_thai !== 'PENDING', 409, 'Yêu cầu đặt lịch đã được xử lý trước đó.');
+        abort_if(
+            $validated['status'] === 'ACCEPTED' && BookingExpiryService::isExpired($booking),
+            409,
+            'Yêu cầu đã quá hạn thanh toán cọc và sẽ được hệ thống tự hủy.'
+        );
+        abort_if(
+            $validated['status'] === 'ACCEPTED' && BusinessTime::toLocal($booking->thoi_gian_bat_dau)->isPast(),
+            409,
+            'Ca làm này đã qua thời gian bắt đầu, không thể chấp nhận.'
+        );
 
         if ($validated['status'] === 'ACCEPTED') {
             $overlap = DB::table('don_dat_lich')
@@ -920,7 +933,8 @@ Route::post('/auth/profile', function (Request $request) {
     $validated = $request->validate([
         'name' => ['required', 'string', 'max:255'],
         'role' => ['required', 'in:PHU_HUYNH,NGUOI_GIU_TRE'],
-        'so_dien_thoai' => ['nullable', 'string', 'max:20'],
+        // Cho phép dài hơn cột DB vì còn được chuẩn hóa (bỏ khoảng trắng, dấu chấm...) bên dưới.
+        'so_dien_thoai' => ['nullable', 'string', 'max:30'],
     ]);
 
     $existingUser = DB::table('nguoi_dung')->where('auth_id', $authId)->first();
@@ -935,12 +949,31 @@ Route::post('/auth/profile', function (Request $request) {
         return response()->json(['message' => 'Tài khoản Supabase chưa có email.'], 422);
     }
 
-    $applicationUserId = DB::transaction(function () use ($authId, $email, $validated): int {
+    if (DB::table('nguoi_dung')->where('email', $email)->exists()) {
+        return response()->json([
+            'message' => 'Email này đã gắn với một hồ sơ khác. Vui lòng liên hệ quản trị viên.',
+        ], 422); // Không dùng 409: frontend hiểu 409 là "hồ sơ của chính mình đã tồn tại".
+    }
+
+    // Số điện thoại lấy từ form đăng ký. Nếu sai định dạng hoặc đã có người dùng thì
+    // vẫn tạo hồ sơ (không chặn tài khoản ở bước này) nhưng bỏ trống số và trả về cảnh báo;
+    // người dùng cập nhật lại số ở trang Hồ sơ.
+    $phone = PhoneNumber::normalize($validated['so_dien_thoai'] ?? null);
+    $phoneWarning = null;
+    if ($phone !== null && ! PhoneNumber::isValid($phone)) {
+        $phoneWarning = 'Số điện thoại không hợp lệ nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $phone = null;
+    } elseif ($phone !== null && PhoneNumber::isTaken($phone)) {
+        $phoneWarning = 'Số điện thoại đã được tài khoản khác sử dụng nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $phone = null;
+    }
+
+    $createProfile = fn (?string $phoneToSave): int => DB::transaction(function () use ($authId, $email, $validated, $phoneToSave): int {
         $userId = DB::table('nguoi_dung')->insertGetId([
             'auth_id' => $authId,
             'ho_ten' => $validated['name'],
             'email' => $email,
-            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
+            'so_dien_thoai' => $phoneToSave,
             'vai_tro' => $validated['role'],
             'trang_thai' => 'ACTIVE',
             'created_at' => now(),
@@ -965,10 +998,25 @@ Route::post('/auth/profile', function (Request $request) {
         return $userId;
     });
 
+    try {
+        $applicationUserId = $createProfile($phone);
+    } catch (UniqueConstraintViolationException $exception) {
+        // Hai request tạo hồ sơ cùng lúc, hoặc số điện thoại vừa bị tài khoản khác dùng.
+        if (DB::table('nguoi_dung')->where('auth_id', $authId)->exists()) {
+            return response()->json(['message' => 'Hồ sơ ứng dụng đã tồn tại.'], 409);
+        }
+        if ($phone === null) {
+            throw $exception;
+        }
+        $phoneWarning = 'Số điện thoại đã được tài khoản khác sử dụng nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $applicationUserId = $createProfile(null);
+    }
+
     return response()->json([
         'message' => 'Tạo hồ sơ ứng dụng thành công.',
         'user_id' => $applicationUserId,
         'role' => $validated['role'],
+        'warning' => $phoneWarning,
     ], 201);
 })->middleware(ValidateSupabaseToken::class);
 
@@ -1000,34 +1048,53 @@ Route::patch('/auth/profile', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $validated = $request->validate([
         'ho_ten' => ['required', 'string', 'max:255'],
+        // Độ dài khớp cột DB: so_dien_thoai VARCHAR(20) sau chuẩn hóa, phu_huynh.dia_chi_chi_tiet VARCHAR(255).
         'so_dien_thoai' => ['nullable', 'string', 'max:30'],
         'gioi_thieu' => ['nullable', 'string', 'max:5000'],
         'kinh_nghiem_nam' => ['nullable', 'integer', 'min:0', 'max:80'],
         'dia_chi_lam_viec' => ['nullable', 'string', 'max:500'],
-        'dia_chi_chi_tiet' => ['nullable', 'string', 'max:500'],
+        'dia_chi_chi_tiet' => ['nullable', 'string', 'max:255'],
     ]);
 
-    DB::transaction(function () use ($user, $validated): void {
-        DB::table('nguoi_dung')->where('id', $user->id)->update([
-            'ho_ten' => $validated['ho_ten'],
-            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
-            'updated_at' => now(),
-        ]);
+    $phone = PhoneNumber::normalize($validated['so_dien_thoai'] ?? null);
+    $phoneError = fn (string $message) => response()->json([
+        'message' => $message,
+        'errors' => ['so_dien_thoai' => [$message]],
+    ], 422);
 
-        if ($user->vai_tro === 'PHU_HUYNH') {
-            DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->update([
-                'dia_chi_chi_tiet' => $validated['dia_chi_chi_tiet'] ?? null,
+    if ($phone !== null && ! PhoneNumber::isValid($phone)) {
+        return $phoneError('Số điện thoại không hợp lệ (chỉ gồm 8–15 chữ số, có thể bắt đầu bằng +).');
+    }
+    if ($phone !== null && PhoneNumber::isTaken($phone, (int) $user->id)) {
+        return $phoneError('Số điện thoại đã được tài khoản khác sử dụng.');
+    }
+
+    try {
+        DB::transaction(function () use ($user, $validated, $phone): void {
+            DB::table('nguoi_dung')->where('id', $user->id)->update([
+                'ho_ten' => $validated['ho_ten'],
+                'so_dien_thoai' => $phone,
                 'updated_at' => now(),
             ]);
-        } else {
-            DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->update([
-                'gioi_thieu' => $validated['gioi_thieu'] ?? null,
-                'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'] ?? 0,
-                'dia_chi_lam_viec' => $validated['dia_chi_lam_viec'] ?? null,
-                'updated_at' => now(),
-            ]);
-        }
-    });
+
+            if ($user->vai_tro === 'PHU_HUYNH') {
+                DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->update([
+                    'dia_chi_chi_tiet' => $validated['dia_chi_chi_tiet'] ?? null,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->update([
+                    'gioi_thieu' => $validated['gioi_thieu'] ?? null,
+                    'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'] ?? 0,
+                    'dia_chi_lam_viec' => $validated['dia_chi_lam_viec'] ?? null,
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+    } catch (UniqueConstraintViolationException) {
+        // Tài khoản khác vừa lưu cùng số trong lúc request này đang chạy.
+        return $phoneError('Số điện thoại đã được tài khoản khác sử dụng.');
+    }
 
     return response()->json([
         'message' => 'Cập nhật hồ sơ thành công.',
