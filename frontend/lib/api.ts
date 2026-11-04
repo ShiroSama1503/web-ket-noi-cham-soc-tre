@@ -189,7 +189,7 @@ export async function getAccountProfile(): Promise<AccountProfile> {
 
 export async function updateAccountProfile(
   data: AccountProfilePayload,
-): Promise<AccountProfile> {
+): Promise<{ message: string }> {
   const res = await apiFetch(`${API_BASE_URL}/api/auth/profile`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -201,7 +201,7 @@ export async function updateAccountProfile(
   if (!res.ok) {
     throw new Error(result?.message || "Không thể cập nhật hồ sơ tài khoản.");
   }
-  return result as AccountProfile;
+  return result as { message: string };
 }
 
 // --- API Functions ---

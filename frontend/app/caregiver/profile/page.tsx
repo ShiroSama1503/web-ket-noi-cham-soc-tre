@@ -144,6 +144,7 @@ export default function CaregiverProfilePage() {
 
   const handleSave = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       await updateAccountProfile({
         ho_ten: name.trim(),
@@ -152,15 +153,30 @@ export default function CaregiverProfilePage() {
         kinh_nghiem_nam: Number.parseInt(experience, 10) || 0,
         dia_chi_lam_viec: address.trim(),
       });
+
+      const savedProfile = await getAccountProfile();
+      const caregiver = savedProfile.profile;
+      const savedExperience =
+        caregiver?.kinh_nghiem_nam !== null &&
+        caregiver?.kinh_nghiem_nam !== undefined
+          ? `${caregiver.kinh_nghiem_nam} năm`
+          : "Chưa cập nhật";
+      const savedAddress = caregiver?.dia_chi_lam_viec ?? "";
+
       setProfile((current) => ({
         ...current,
-        name: name.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        experience: experience.trim() || "Chưa cập nhật",
-        bio: bio.trim(),
-        districts: address.trim() ? [address.trim()] : [],
+        name: savedProfile.user.ho_ten,
+        phone: savedProfile.user.so_dien_thoai ?? "",
+        address: savedAddress,
+        experience: savedExperience,
+        bio: caregiver?.gioi_thieu ?? "",
+        districts: savedAddress ? [savedAddress] : [],
       }));
+      setName(savedProfile.user.ho_ten);
+      setPhone(savedProfile.user.so_dien_thoai ?? "");
+      setAddress(savedAddress);
+      setExperience(savedExperience);
+      setBio(caregiver?.gioi_thieu ?? "");
       setEditMode(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);

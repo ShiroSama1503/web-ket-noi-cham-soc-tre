@@ -10,7 +10,7 @@ interface KycState {
   cccdFront: File | null;
   cccdBack: File | null;
   role: string;
-  certificates: File[];
+  certificate: File | null;
   rejectionReason?: string;
 }
 
@@ -70,7 +70,7 @@ export default function CaregiverKycPage() {
     cccdFront: null,
     cccdBack: null,
     role: "caregiver",
-    certificates: [],
+    certificate: null,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -120,10 +120,7 @@ export default function CaregiverKycPage() {
 
   const handleCertUpload = (files: FileList | null) => {
     if (!files) return;
-    setKyc((prev) => ({
-      ...prev,
-      certificates: [...prev.certificates, ...Array.from(files)],
-    }));
+    setKyc((prev) => ({ ...prev, certificate: files.item(0) }));
   };
 
   const handleSubmit = async () => {
@@ -136,9 +133,9 @@ export default function CaregiverKycPage() {
       formData.append("cccd_front", kyc.cccdFront);
       formData.append("cccd_back", kyc.cccdBack);
       formData.append("role", kyc.role);
-      kyc.certificates.forEach((certificate) => {
-        formData.append("certificates[]", certificate);
-      });
+      if (kyc.certificate) {
+        formData.append("certificates[]", kyc.certificate);
+      }
 
       const result = await submitCaregiverKyc(formData);
       setKyc((previous) => ({ ...previous, status: "pending" }));
@@ -305,7 +302,6 @@ export default function CaregiverKycPage() {
           <input
             id="cert-upload"
             type="file"
-            multiple
             accept="image/*,.pdf"
             className="hidden"
             disabled={!canEdit}
@@ -314,18 +310,16 @@ export default function CaregiverKycPage() {
           <svg className="w-7 h-7 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
           </svg>
-          <span className="text-sm font-medium text-slate-500">Tải lên bằng cấp / chứng chỉ (PDF hoặc ảnh)</span>
+          <span className="text-sm font-medium text-slate-500">Tải lên một bằng cấp / chứng chỉ (PDF hoặc ảnh)</span>
         </label>
-        {kyc.certificates.length > 0 && (
+        {kyc.certificate && (
           <div className="space-y-2">
-            {kyc.certificates.map((cert, i) => (
-              <div key={i} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <svg className="w-5 h-5 text-teal-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                <span className="text-sm text-slate-700 flex-1 truncate">{cert.name}</span>
+                <span className="text-sm text-slate-700 flex-1 truncate">{kyc.certificate.name}</span>
               </div>
-            ))}
           </div>
         )}
       </div>

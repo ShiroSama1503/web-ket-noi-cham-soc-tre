@@ -1099,7 +1099,7 @@ Route::post('/caregiver/kyc', function (Request $request) {
     $request->validate([
         'cccd_front' => 'required|file|mimes:jpg,jpeg,png|max:5120',
         'cccd_back' => 'required|file|mimes:jpg,jpeg,png|max:5120',
-        'certificates' => 'nullable|array|max:5',
+        'certificates' => 'nullable|array|max:1',
         'certificates.*' => 'file|mimes:jpg,jpeg,png,pdf|max:10240',
     ]);
 
