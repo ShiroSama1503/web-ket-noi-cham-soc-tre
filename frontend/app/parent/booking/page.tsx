@@ -99,6 +99,19 @@ export default function BookingPage() {
   const [specialSkills, setSpecialSkills] = useState<string[]>([]);
   const [parentNotes, setParentNotes] = useState("");
 
+  // Ngày/giờ hiện tại (giờ Việt Nam). Chỉ đọc trên trình duyệt sau khi mount:
+  // Next.js không cho đọc `new Date()` khi prerender Client Component.
+  const [clock, setClock] = useState<{ today: string; now: string } | null>(null);
+  useEffect(() => {
+    const tick = () => setClock({ today: todayInVietnam(), now: nowTimeInVietnam() });
+    const timer = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 60_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
+  }, []);
+
   useEffect(() => {
     const queryCaregiverId = new URLSearchParams(window.location.search).get("caregiverId");
     const parsedCaregiverId = queryCaregiverId ? Number(queryCaregiverId) : NaN;
@@ -157,7 +170,7 @@ export default function BookingPage() {
   const price = calculatePrice(selectedPricing, startTime, endTime);
   const selectedChild = children.find((child) => child.id === selectedChildId);
 
-  const today = todayInVietnam();
+  const today = clock?.today ?? "";
   const daySlots = useMemo(
     () => (caregiver && bookingDate ? slotsForDate(caregiver.weekly_availability, bookingDate) : []),
     [caregiver, bookingDate],
@@ -169,10 +182,10 @@ export default function BookingPage() {
   if (!selectedChildId) step1Errors.push("Chọn bé cần chăm sóc.");
   if (!selectedPricing) step1Errors.push("Chọn gói dịch vụ.");
   if (!bookingDate) step1Errors.push("Chọn ngày làm việc.");
-  else if (bookingDate < today) step1Errors.push("Không thể đặt lịch cho ngày đã qua.");
+  else if (today && bookingDate < today) step1Errors.push("Không thể đặt lịch cho ngày đã qua.");
   if (!startTime || !endTime) step1Errors.push("Chọn giờ bắt đầu và giờ kết thúc.");
   else if (endTime <= startTime) step1Errors.push("Giờ kết thúc phải sau giờ bắt đầu.");
-  else if (bookingDate === today && startTime <= nowTimeInVietnam()) {
+  else if (clock && bookingDate === clock.today && startTime <= clock.now) {
     step1Errors.push("Giờ bắt đầu đã qua, vui lòng chọn giờ muộn hơn.");
   } else if (
     bookingDate &&
@@ -420,7 +433,7 @@ export default function BookingPage() {
                       <input
                         id="booking-date"
                         type="date"
-                        min={today}
+                        min={today || undefined}
                         value={bookingDate}
                         onChange={(e) => setBookingDate(e.target.value)}
                         className="w-full h-12 px-4 rounded-xl border border-slate-300 focus:border-teal-600 text-base"
