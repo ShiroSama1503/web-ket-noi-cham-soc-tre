@@ -93,8 +93,8 @@ export default function CaregiverNav() {
     setLoggingOut(true);
     await supabase.auth.signOut();
     setUserMenuOpen(false);
-    router.push("/auth/login");
-    router.refresh();
+    // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
+    router.replace("/auth/login");
   };
 
   const initials = (() => {

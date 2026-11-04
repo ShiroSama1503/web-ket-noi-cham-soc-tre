@@ -287,8 +287,8 @@ export default function CaregiverProfilePage() {
       setLoggingOut(false);
       return;
     }
-    router.push("/");
-    router.refresh();
+    // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
+    router.replace("/");
   }
 
   async function openSkillModal() {

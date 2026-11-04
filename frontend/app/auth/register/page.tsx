@@ -78,19 +78,28 @@ function RegisterForm() {
           }`
         : undefined;
 
-    const { data: signUpData, error: authError } = await supabase.auth.signUp({
-      email: form.email.trim(),
-      password: form.password,
-      options: {
-        data: {
-          ho_ten: form.ho_ten.trim(),
-          so_dien_thoai: form.so_dien_thoai.trim(),
-          vai_tro: role,
-          role,
+    let signUpData: Awaited<ReturnType<typeof supabase.auth.signUp>>["data"];
+    let authError: { message: string; status?: number } | null;
+    try {
+      ({ data: signUpData, error: authError } = await supabase.auth.signUp({
+        email: form.email.trim(),
+        password: form.password,
+        options: {
+          data: {
+            ho_ten: form.ho_ten.trim(),
+            so_dien_thoai: form.so_dien_thoai.trim(),
+            vai_tro: role,
+            role,
+          },
+          emailRedirectTo: redirectUrl,
         },
-        emailRedirectTo: redirectUrl,
-      },
-    });
+      }));
+    } catch {
+      // signUp có thể ném lỗi (mất mạng) thay vì trả về `error`: không để nút kẹt ở trạng thái chờ.
+      setError("Không kết nối được máy chủ đăng ký. Vui lòng kiểm tra mạng rồi thử lại.");
+      setLoading(false);
+      return;
+    }
 
     if (authError) {
       if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
@@ -124,8 +133,8 @@ function RegisterForm() {
         setLoading(false);
         return;
       }
-      router.push(postLoginPath(role, requestedRedirect));
-      router.refresh();
+      // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
+      router.replace(postLoginPath(role, requestedRedirect));
       return;
     }
 

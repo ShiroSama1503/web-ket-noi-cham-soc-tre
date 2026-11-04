@@ -74,8 +74,8 @@ export default function AppTaskbar() {
     const { error } = await supabase.auth.signOut();
     if (!error) {
       clearCachedRole();
-      router.push("/");
-      router.refresh();
+      // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
+      router.replace("/");
     }
     setLoggingOut(false);
   }
