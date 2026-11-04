@@ -29,6 +29,7 @@ interface RawBooking {
   ten_tre?: string;
   ngay_sinh_tre?: string;
   dia_chi_phu_huynh?: string;
+  dia_chi_cham_soc?: string | null;
   thoi_gian_bat_dau?: string;
   thoi_gian_ket_thuc?: string;
   tong_tien?: number | string;
@@ -96,7 +97,7 @@ export default function CaregiverBookingsPage() {
               parentPhone: b.sdt_phu_huynh || "",
               childName: b.ten_tre || "Chưa cập nhật",
               childAge: age,
-              address: b.dia_chi_phu_huynh || "Chưa cập nhật",
+              address: b.dia_chi_cham_soc || b.dia_chi_phu_huynh || "Chưa cập nhật",
               date: toLocalDate(b.thoi_gian_bat_dau),
               timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
               timeEnd: b.thoi_gian_ket_thuc ? new Date(b.thoi_gian_ket_thuc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
@@ -142,7 +143,7 @@ export default function CaregiverBookingsPage() {
         parentPhone: b.sdt_phu_huynh || "",
         childName: b.ten_tre || "Chưa cập nhật",
         childAge: b.ngay_sinh_tre ? Math.max(0, new Date().getFullYear() - new Date(b.ngay_sinh_tre).getFullYear()) : 0,
-        address: b.dia_chi_phu_huynh || "Chưa cập nhật",
+        address: b.dia_chi_cham_soc || b.dia_chi_phu_huynh || "Chưa cập nhật",
         date: toLocalDate(b.thoi_gian_bat_dau),
         timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
         timeEnd: b.thoi_gian_ket_thuc ? new Date(b.thoi_gian_ket_thuc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",

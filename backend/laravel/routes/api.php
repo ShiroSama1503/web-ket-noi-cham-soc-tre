@@ -1,9 +1,13 @@
 <?php
 
 use App\Http\Middleware\ValidateSupabaseToken;
+use App\Services\BookingAddress;
+use App\Services\BookingExpiryService;
 use App\Services\BusinessTime;
+use App\Services\PhoneNumber;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -401,6 +405,7 @@ Route::get('/bookings', function (Request $request) {
         $deposit = $deposits->get($booking->id);
         $booking->trang_thai_coc = $deposit?->trang_thai;
         $booking->noi_dung_chuyen_khoan = 'COC ' . $booking->id;
+        $booking->dia_chi_cham_soc = BookingAddress::resolve($booking, $booking->dia_chi_phu_huynh ?? null);
 
         return $booking;
     });
@@ -434,6 +439,7 @@ Route::post('/bookings', function (Request $request) {
         'thoi_gian_bat_dau' => 'required|date',
         'thoi_gian_ket_thuc' => 'required|date',
         'ghi_chu_yeu_cau' => 'nullable|string|max:5000',
+        'dia_chi_cham_soc' => 'nullable|string|max:255',
     ]);
 
     $parent = DB::table('phu_huynh')
@@ -447,6 +453,19 @@ Route::post('/bookings', function (Request $request) {
     abort_if($end->lessThanOrEqualTo($start), 422, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
     abort_if($start->isPast(), 422, 'Không thể đặt ca trong quá khứ.');
     abort_unless($start->isSameDay($end), 422, 'Ca làm phải bắt đầu và kết thúc trong cùng một ngày.');
+
+    // Địa chỉ chăm sóc của ca này; không gửi thì dùng địa chỉ trong hồ sơ phụ huynh.
+    $careAddress = BookingAddress::normalize($validated['dia_chi_cham_soc'] ?? null)
+        ?? BookingAddress::normalize($parent->dia_chi_chi_tiet ?? null);
+    abort_unless($careAddress, 422, 'Vui lòng nhập địa chỉ chăm sóc trẻ.');
+
+    $bookingNote = $validated['ghi_chu_yeu_cau'] ?? null;
+    $addressColumns = ['dia_chi_cham_soc' => $careAddress];
+    if (! BookingAddress::columnExists()) {
+        // Dự phòng khi migration chưa chạy: giữ địa chỉ ở dòng đầu ghi chú như cách cũ.
+        $addressColumns = [];
+        $bookingNote = trim(BookingAddress::NOTE_PREFIX . $careAddress . "\n" . ($bookingNote ?? ''));
+    }
 
     $child = DB::table('tre_nho')
         ->where('id', $validated['tre_nho_id'])
@@ -543,9 +562,11 @@ Route::post('/bookings', function (Request $request) {
         $total,
         $depositRate,
         $deposit,
-        $user
+        $user,
+        $bookingNote,
+        $addressColumns
     ): void {
-        $bookingId = DB::table('don_dat_lich')->insertGetId([
+        $bookingId = DB::table('don_dat_lich')->insertGetId($addressColumns + [
             'phu_huynh_id' => $parent->id,
             'nguoi_giu_tre_id' => $caregiver->id,
             'tre_nho_id' => $child->id,
@@ -553,7 +574,7 @@ Route::post('/bookings', function (Request $request) {
             'trang_thai' => 'PENDING',
             'thoi_gian_bat_dau' => BusinessTime::toDb($start),
             'thoi_gian_ket_thuc' => BusinessTime::toDb($end),
-            'ghi_chu_yeu_cau' => $validated['ghi_chu_yeu_cau'] ?? null,
+            'ghi_chu_yeu_cau' => $bookingNote,
             'ten_goi_dich_vu_snapshot' => $price->ten_goi_dich_vu,
             'loai_dich_vu_snapshot' => $price->loai_dich_vu,
             'don_vi_tinh_snapshot' => $price->don_vi_tinh,
@@ -696,6 +717,16 @@ Route::patch('/bookings/{id}/status', function (Request $request, $id) {
             ->first();
         abort_unless($booking, 404, 'Không tìm thấy yêu cầu đặt lịch.');
         abort_if($booking->trang_thai !== 'PENDING', 409, 'Yêu cầu đặt lịch đã được xử lý trước đó.');
+        abort_if(
+            $validated['status'] === 'ACCEPTED' && BookingExpiryService::isExpired($booking),
+            409,
+            'Yêu cầu đã quá hạn thanh toán cọc và sẽ được hệ thống tự hủy.'
+        );
+        abort_if(
+            $validated['status'] === 'ACCEPTED' && BusinessTime::toLocal($booking->thoi_gian_bat_dau)->isPast(),
+            409,
+            'Ca làm này đã qua thời gian bắt đầu, không thể chấp nhận.'
+        );
 
         if ($validated['status'] === 'ACCEPTED') {
             $overlap = DB::table('don_dat_lich')
@@ -771,6 +802,13 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
 
     abort_unless($booking, 404, 'Không tìm thấy ca làm.');
 
+    if (BookingAddress::columnExists()) {
+        $booking->dia_chi_cham_soc = DB::table('don_dat_lich')
+            ->where('id', $booking->booking_id)
+            ->value('dia_chi_cham_soc');
+    }
+    $careAddress = BookingAddress::resolve($booking, $booking->dia_chi_chi_tiet);
+
     // Chỉ trả về bé được đặt lịch trong ca này, để người giữ trẻ luôn thấy
     // đúng cảnh báo dị ứng / lưu ý y tế của bé mình chăm sóc.
     $allChildren = DB::table('tre_nho')
@@ -801,8 +839,8 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
             'name' => $booking->ten_phu_huynh,
             'phone' => $booking->sdt_phu_huynh,
             'emergencyPhone' => $booking->sdt_phu_huynh,
-            'address' => $booking->dia_chi_chi_tiet,
-            'mapUrl' => null,
+            'address' => $careAddress,
+            'mapUrl' => BookingAddress::mapUrl($careAddress),
             'note' => $booking->ghi_chu_yeu_cau,
         ],
         'children' => $allChildren->map(function ($child) {
@@ -943,7 +981,8 @@ Route::post('/auth/profile', function (Request $request) {
     $validated = $request->validate([
         'name' => ['required', 'string', 'max:255'],
         'role' => ['required', 'in:PHU_HUYNH,NGUOI_GIU_TRE'],
-        'so_dien_thoai' => ['nullable', 'string', 'max:20'],
+        // Cho phép dài hơn cột DB vì còn được chuẩn hóa (bỏ khoảng trắng, dấu chấm...) bên dưới.
+        'so_dien_thoai' => ['nullable', 'string', 'max:30'],
     ]);
 
     $existingUser = DB::table('nguoi_dung')->where('auth_id', $authId)->first();
@@ -958,12 +997,31 @@ Route::post('/auth/profile', function (Request $request) {
         return response()->json(['message' => 'Tài khoản Supabase chưa có email.'], 422);
     }
 
-    $applicationUserId = DB::transaction(function () use ($authId, $email, $validated): int {
+    if (DB::table('nguoi_dung')->where('email', $email)->exists()) {
+        return response()->json([
+            'message' => 'Email này đã gắn với một hồ sơ khác. Vui lòng liên hệ quản trị viên.',
+        ], 422); // Không dùng 409: frontend hiểu 409 là "hồ sơ của chính mình đã tồn tại".
+    }
+
+    // Số điện thoại lấy từ form đăng ký. Nếu sai định dạng hoặc đã có người dùng thì
+    // vẫn tạo hồ sơ (không chặn tài khoản ở bước này) nhưng bỏ trống số và trả về cảnh báo;
+    // người dùng cập nhật lại số ở trang Hồ sơ.
+    $phone = PhoneNumber::normalize($validated['so_dien_thoai'] ?? null);
+    $phoneWarning = null;
+    if ($phone !== null && ! PhoneNumber::isValid($phone)) {
+        $phoneWarning = 'Số điện thoại không hợp lệ nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $phone = null;
+    } elseif ($phone !== null && PhoneNumber::isTaken($phone)) {
+        $phoneWarning = 'Số điện thoại đã được tài khoản khác sử dụng nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $phone = null;
+    }
+
+    $createProfile = fn (?string $phoneToSave): int => DB::transaction(function () use ($authId, $email, $validated, $phoneToSave): int {
         $userId = DB::table('nguoi_dung')->insertGetId([
             'auth_id' => $authId,
             'ho_ten' => $validated['name'],
             'email' => $email,
-            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
+            'so_dien_thoai' => $phoneToSave,
             'vai_tro' => $validated['role'],
             'trang_thai' => 'ACTIVE',
             'created_at' => now(),
@@ -988,10 +1046,25 @@ Route::post('/auth/profile', function (Request $request) {
         return $userId;
     });
 
+    try {
+        $applicationUserId = $createProfile($phone);
+    } catch (UniqueConstraintViolationException $exception) {
+        // Hai request tạo hồ sơ cùng lúc, hoặc số điện thoại vừa bị tài khoản khác dùng.
+        if (DB::table('nguoi_dung')->where('auth_id', $authId)->exists()) {
+            return response()->json(['message' => 'Hồ sơ ứng dụng đã tồn tại.'], 409);
+        }
+        if ($phone === null) {
+            throw $exception;
+        }
+        $phoneWarning = 'Số điện thoại đã được tài khoản khác sử dụng nên chưa được lưu. Vui lòng cập nhật trong trang Hồ sơ.';
+        $applicationUserId = $createProfile(null);
+    }
+
     return response()->json([
         'message' => 'Tạo hồ sơ ứng dụng thành công.',
         'user_id' => $applicationUserId,
         'role' => $validated['role'],
+        'warning' => $phoneWarning,
     ], 201);
 })->middleware(ValidateSupabaseToken::class);
 
@@ -1028,6 +1101,7 @@ Route::patch('/auth/profile', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $validated = $request->validate([
         'ho_ten' => ['required', 'string', 'max:255'],
+        // Độ dài khớp cột DB: so_dien_thoai VARCHAR(20) sau chuẩn hóa, phu_huynh.dia_chi_chi_tiet VARCHAR(255).
         'so_dien_thoai' => ['nullable', 'string', 'max:30'],
         'gioi_thieu' => ['nullable', 'string', 'max:5000'],
         'kinh_nghiem_nam' => ['nullable', 'integer', 'min:0', 'max:80'],
@@ -1063,12 +1137,26 @@ Route::patch('/auth/profile', function (Request $request) {
         ], 422);
     }
 
-    DB::transaction(function () use ($user, $validated): void {
-        DB::table('nguoi_dung')->where('id', $user->id)->update([
-            'ho_ten' => $validated['ho_ten'],
-            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
-            'updated_at' => now(),
-        ]);
+    $phone = PhoneNumber::normalize($validated['so_dien_thoai'] ?? null);
+    $phoneError = fn (string $message) => response()->json([
+        'message' => $message,
+        'errors' => ['so_dien_thoai' => [$message]],
+    ], 422);
+
+    if ($phone !== null && ! PhoneNumber::isValid($phone)) {
+        return $phoneError('Số điện thoại không hợp lệ (chỉ gồm 8–15 chữ số, có thể bắt đầu bằng +).');
+    }
+    if ($phone !== null && PhoneNumber::isTaken($phone, (int) $user->id)) {
+        return $phoneError('Số điện thoại đã được tài khoản khác sử dụng.');
+    }
+
+    try {
+        DB::transaction(function () use ($user, $validated, $phone): void {
+            DB::table('nguoi_dung')->where('id', $user->id)->update([
+                'ho_ten' => $validated['ho_ten'],
+                'so_dien_thoai' => $phone,
+                'updated_at' => now(),
+            ]);
 
         if ($user->vai_tro === 'PHU_HUYNH') {
             DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->update([
@@ -1080,11 +1168,6 @@ Route::patch('/auth/profile', function (Request $request) {
                 'gioi_thieu' => $validated['gioi_thieu'] ?? null,
                 'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'] ?? 0,
                 'dia_chi_lam_viec' => $validated['dia_chi_lam_viec'] ?? null,
-                'tinh_thanh_id' => $validated['tinh_thanh_id'] ?? null,
-                'phuong_xa_id' => $validated['phuong_xa_id'] ?? null,
-                'ten_ngan_hang' => $validated['ten_ngan_hang'] ?? null,
-                'chu_tai_khoan' => $validated['chu_tai_khoan'] ?? null,
-                'so_tai_khoan_ma_hoa' => $validated['so_tai_khoan'] ?? null,
                 'updated_at' => now(),
             ]);
         }

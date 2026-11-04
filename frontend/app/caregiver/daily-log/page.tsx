@@ -65,15 +65,23 @@ function describeShift(booking: ShiftBooking) {
 }
 
 export default function CaregiverDailyLogPage() {
-  const [entries, setEntries] = useState<LogEntry[]>([]);
+  // Nhật ký của mọi ca (tải một lần), lọc theo ca đang chọn khi hiển thị.
+  const [allLogs, setAllLogs] = useState<DailyLogEntry[]>([]);
   const [shifts, setShifts] = useState<ShiftBooking[]>([]);
   const [activeBookingId, setActiveBookingId] = useState<number | null>(null);
   const [loadingShifts, setLoadingShifts] = useState(true);
 
-  // Tải các ca có thể ghi nhật ký; mặc định chọn ca đang diễn ra hoặc ca sắp tới gần nhất.
+  // Tải SONG SONG danh sách ca và nhật ký (trước đây phải đợi danh sách ca xong
+  // mới tải nhật ký, mất gấp đôi thời gian). Mặc định chọn ca đang diễn ra hoặc
+  // ca sắp tới gần nhất.
   useEffect(() => {
     let isMounted = true;
-    getBookings()
+    const logsRequest = getDailyLogs()
+      .then((logs) => {
+        if (isMounted) setAllLogs(logs);
+      })
+      .catch((err) => console.warn("Could not load daily logs:", err));
+    const bookingsRequest = getBookings()
       .then((bookings: ShiftBooking[]) => {
         if (!isMounted) return;
         const nowMs = Date.now();
@@ -88,28 +96,18 @@ export default function CaregiverDailyLogPage() {
             new Date(b.thoi_gian_ket_thuc).getTime() >= nowMs,
         );
         setActiveBookingId((current ?? eligible[0])?.id ?? null);
-      })
-      .finally(() => {
-        if (isMounted) setLoadingShifts(false);
       });
+    Promise.allSettled([logsRequest, bookingsRequest]).then(() => {
+      if (isMounted) setLoadingShifts(false);
+    });
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Tải nhật ký của ca đang chọn.
-  useEffect(() => {
-    if (!activeBookingId) return;
-    let isMounted = true;
-    getDailyLogs(activeBookingId)
-      .then((dbLogs) => {
-        if (isMounted) setEntries(dbLogs.map(toLogEntry));
-      })
-      .catch((err) => console.warn("Could not load daily logs:", err));
-    return () => {
-      isMounted = false;
-    };
-  }, [activeBookingId]);
+  const entries: LogEntry[] = allLogs
+    .filter((log) => Number(log.don_dat_lich_id) === activeBookingId)
+    .map(toLogEntry);
 
   const [selectedTag, setSelectedTag] = useState<string>("");
   const [description, setDescription] = useState<string>("");
@@ -162,7 +160,7 @@ export default function CaregiverDailyLogPage() {
         noi_dung: description.trim(),
       });
       // Chỉ thêm vào timeline khi backend đã lưu thành công.
-      setEntries((prev) => [...prev, toLogEntry(saved)]);
+      setAllLogs((prev) => [...prev, saved]);
       setDescription("");
       setSelectedTag("");
       setSentSuccess(true);

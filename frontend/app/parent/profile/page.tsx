@@ -209,6 +209,10 @@ export default function ParentProfilePage() {
         <label className="block text-sm font-semibold text-slate-700">
           Số điện thoại
           <input
+            type="tel"
+            inputMode="tel"
+            maxLength={30}
+            autoComplete="tel"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
@@ -218,6 +222,7 @@ export default function ParentProfilePage() {
           Địa chỉ chi tiết
           <textarea
             rows={3}
+            maxLength={255}
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"

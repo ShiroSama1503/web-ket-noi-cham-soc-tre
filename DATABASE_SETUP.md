@@ -127,6 +127,16 @@ DB::unprepared(file_get_contents('../../database/schema_v2_final.sql'));
 DB::unprepared(file_get_contents('../../database/rls_policies.sql'));
 ```
 
+### Migration bổ sung (`database/migrations/`)
+
+Các thay đổi schema sau bản V2 được tách thành file riêng, đặt tên theo ngày. Chạy **theo thứ tự tên file** trên database đã có schema V2 (dự án mới tạo từ `schema_v2_final.sql` đã bao gồm sẵn, không cần chạy lại):
+
+| File | Nội dung |
+|---|---|
+| `2026_11_05_add_dia_chi_cham_soc_to_don_dat_lich.sql` | Thêm `don_dat_lich.dia_chi_cham_soc` (địa chỉ chăm sóc chụp lại theo từng đơn) và điền dữ liệu cho đơn cũ |
+
+Mỗi file chạy lại nhiều lần vẫn an toàn và có hướng dẫn hoàn tác ở cuối. Sau khi chạy, xuất lại `docs/DATABASE_SCHEMA.md` để tài liệu khớp với database.
+
 Không chạy lại các file trên trong môi trường production nếu chưa kiểm tra thay đổi. Schema sử dụng `CREATE TABLE IF NOT EXISTS`, nhưng một số index, constraint, policy hoặc function có thể cần được rà soát khi triển khai lại.
 
 ## 6. Cấu hình Supabase Storage

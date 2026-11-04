@@ -573,6 +573,7 @@ export async function createBooking(payload: {
   thoi_gian_bat_dau: string;
   thoi_gian_ket_thuc: string;
   ghi_chu_yeu_cau?: string;
+  dia_chi_cham_soc?: string;
 }): Promise<BookingCreationResponse> {
   const res = await apiFetch(`${API_BASE_URL}/api/bookings`, {
     method: "POST",
@@ -616,6 +617,7 @@ export interface ParentBooking {
   thoi_gian_ket_thuc: string;
   ghi_chu_yeu_cau: string | null;
   ly_do_tu_choi: string | null;
+  dia_chi_cham_soc: string | null;
   ten_goi_dich_vu_snapshot: string;
   don_vi_tinh_snapshot: string;
   don_gia_snapshot: number | string;

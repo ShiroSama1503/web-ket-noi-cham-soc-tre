@@ -63,7 +63,8 @@ web-ket-noi-cham-soc-tre/
 ├── database/
 │   ├── schema_v2_final.sql    # DDL 22 bảng
 │   ├── schema_v2_final.dbml   # ERD (dbdiagram.io)
-│   └── rls_policies.sql       # Row Level Security
+│   ├── rls_policies.sql       # Row Level Security
+│   └── migrations/            # Thay đổi schema sau V2 (chạy theo thứ tự tên file)
 └── docs/                      # Thiết kế CSDL, phân công
 ```
 
@@ -76,7 +77,7 @@ web-ket-noi-cham-soc-tre/
 | Node.js | ≥ 20 (khuyên dùng 22 LTS) |
 | PHP | ≥ 8.3, bật extension `pdo_pgsql`, `pgsql`, `intl`, `mbstring`, `openssl`, `curl`, `fileinfo`, `zip` |
 | Composer | ≥ 2 |
-| Supabase | Một project đã chạy `schema_v2_final.sql` và `rls_policies.sql` |
+| Supabase | Một project đã chạy `schema_v2_final.sql`, `rls_policies.sql` và các file trong `database/migrations/` |
 
 ### Bước 1 — Clone
 
@@ -101,6 +102,19 @@ php artisan serve --host=127.0.0.1 --port=8000
 Mở <http://127.0.0.1:8000/api/health>, kết quả mong đợi: `{"status":"ok","database":"connected"}`.
 
 > ⚠️ **Không chạy `php artisan migrate`** trên database Supabase đang dùng chung.
+
+**Tác vụ định kỳ (scheduler)** — mở thêm một terminal trong `backend/laravel` và chạy:
+
+```bash
+php artisan schedule:work
+```
+
+| Lệnh | Chu kỳ | Việc làm |
+|---|---|---|
+| `bookings:expire-unpaid` | 5 phút | Tự hủy đơn PENDING/ACCEPTED quá hạn chuyển cọc (`han_thanh_toan_coc`) mà chưa có giao dịch cọc thành công, giải phóng khung giờ |
+| `ratings:recalculate` | 1 giờ | Đồng bộ `diem_danh_gia_tb` và `so_luot_danh_gia` của người giữ trẻ từ bảng `danh_gia_phan_hoi` |
+
+Có thể chạy tay một lần, ví dụ `php artisan bookings:expire-unpaid`. Trên server, thêm cron `* * * * * php artisan schedule:run`.
 
 Chi tiết từng bước (lấy connection string, cấu hình Storage, RLS): xem [DATABASE_SETUP.md](DATABASE_SETUP.md).
 
@@ -136,7 +150,7 @@ Ký hiệu: ✅ đã nối API thật · 🟡 có giao diện, chưa nối backe
 | Hồ sơ trẻ (nhóm máu, bệnh nền, dị ứng, thói quen) | `/parent/children` | ✅ |
 | Tìm người giữ trẻ theo kỹ năng, từ khóa | `/parent/search` | ✅ |
 | Chi tiết người giữ trẻ (kỹ năng, bảng giá, lịch rảnh) | `/parent/caregiver/[id]` | ✅ |
-| Đặt lịch: chọn bé, gói dịch vụ, khung giờ theo lịch rảnh; tính tiền và cọc 30% | `/parent/booking?caregiverId=` | ✅ |
+| Đặt lịch: chọn bé, gói dịch vụ, khung giờ theo lịch rảnh, địa chỉ chăm sóc riêng cho ca; tính tiền và cọc 30% | `/parent/booking?caregiverId=` | ✅ |
 | Đơn của tôi: trạng thái đơn, thông tin chuyển khoản cọc, hủy đơn | `/parent/bookings` | ✅ |
 | Theo dõi nhật ký ca làm | `/parent/daily-log` | ✅ |
 | Hồ sơ cá nhân | `/parent/profile` | ✅ |

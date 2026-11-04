@@ -1,6 +1,8 @@
 export const instant = false;
 
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import {
   Search,
   Baby,
@@ -30,7 +32,18 @@ type CategoriesResult = {
   error: boolean;
 };
 
+// Danh mục kỹ năng ít thay đổi: nhớ trong bộ nhớ server một lúc để trang chủ
+// không phải gọi Laravel (~1,5–2 giây qua Supabase) ở mỗi lượt truy cập.
+// Chỉ nhớ kết quả thành công; lỗi sẽ được thử lại ở lượt sau.
+const CATEGORIES_TTL_MS = 5 * 60 * 1000;
+const CATEGORIES_TIMEOUT_MS = 4000;
+let categoriesCache: { expiresAt: number; result: CategoriesResult } | null = null;
+
 async function getCategories(): Promise<CategoriesResult> {
+  if (categoriesCache && categoriesCache.expiresAt > Date.now()) {
+    return categoriesCache.result;
+  }
+
   const apiBase = (
     process.env.LARAVEL_API_URL || "http://127.0.0.1:8000"
   ).replace(/\/+$/, "");
@@ -38,7 +51,8 @@ async function getCategories(): Promise<CategoriesResult> {
   try {
     const response = await fetch(`${apiBase}/api/skills/categories`, {
       cache: "no-store",
-      next: { revalidate: 0 }
+      // Backend chậm / chưa chạy thì không để trang chủ treo.
+      signal: AbortSignal.timeout(CATEGORIES_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -51,19 +65,72 @@ async function getCategories(): Promise<CategoriesResult> {
     };
 
     const data = Array.isArray(result.data) ? result.data : [];
-
-    return {
-      count: data.length,
-      data,
-      error: false
-    };
+    const success: CategoriesResult = { count: data.length, data, error: false };
+    categoriesCache = { expiresAt: Date.now() + CATEGORIES_TTL_MS, result: success };
+    return success;
   } catch {
     return { count: 0, data: [], error: true };
   }
 }
 
-export default async function Home() {
+/**
+ * Khối danh mục kỹ năng. Được bọc trong <Suspense> nên phần còn lại của trang chủ
+ * (tĩnh) hiển thị ngay, còn khối này tải sau.
+ * connection(): chỉ chạy khi có request thật, không chạy lúc `next build`
+ * (tránh lưu cứng trạng thái lỗi vào HTML tĩnh khi backend chưa chạy lúc build).
+ */
+async function SkillCategoryGrid() {
+  await connection();
   const result = await getCategories();
+
+  if (result.data.length === 0) {
+    return (
+      <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-slate-600">
+        {result.error
+          ? "Chưa tải được danh mục kỹ năng. Vui lòng thử lại sau."
+          : "Chưa có danh mục kỹ năng hoạt động."}
+      </div>
+    );
+  }
+
+  return (
+    <ScrollReveal className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" delay={100}>
+      {result.data.map((cat, idx) => (
+        <div
+          key={cat.id}
+          className="p-6 rounded-3xl bg-slate-50 border border-slate-200 hover:border-teal-300 hover:shadow-md transition group"
+        >
+          <span className="w-10 h-10 rounded-xl bg-teal-100/70 text-teal-800 text-sm font-bold flex items-center justify-center mb-4">
+            {String(idx + 1).padStart(2, "0")}
+          </span>
+          <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
+            {cat.ten}
+          </h3>
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            {cat.mo_ta}
+          </p>
+          <div className="mt-4 pt-4 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-teal-700">
+            <Link href={`/parent/search?skill=${encodeURIComponent(cat.ten)}`}>
+              Tìm bảo mẫu kỹ năng này →
+            </Link>
+          </div>
+        </div>
+      ))}
+    </ScrollReveal>
+  );
+}
+
+function SkillCategoryGridFallback() {
+  return (
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Đang tải danh mục kỹ năng">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="h-48 rounded-3xl bg-slate-100 border border-slate-200 animate-pulse" />
+      ))}
+    </div>
+  );
+}
+
+export default function Home() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-800">
@@ -395,33 +462,9 @@ export default async function Home() {
             </Link>
           </ScrollReveal>
 
-          <ScrollReveal className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" delay={100}>
-            {result.data.length > 0 ? result.data.map((cat, idx) => (
-              <div
-                key={cat.id}
-                className="p-6 rounded-3xl bg-slate-50 border border-slate-200 hover:border-teal-300 hover:shadow-md transition group"
-              >
-                <span className="w-10 h-10 rounded-xl bg-teal-100/70 text-teal-800 text-sm font-bold flex items-center justify-center mb-4">
-                  0{idx + 1}
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-700 transition">
-                  {cat.ten}
-                </h3>
-                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {cat.mo_ta}
-                </p>
-                <div className="mt-4 pt-4 border-t border-slate-200/60 flex items-center justify-between text-xs font-bold text-teal-700">
-                  <Link href={`/parent/search?skill=${encodeURIComponent(cat.ten)}`}>
-                    Tìm bảo mẫu kỹ năng này →
-                  </Link>
-                </div>
-              </div>
-            )) : (
-              <div className="sm:col-span-2 lg:col-span-3 rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-slate-600">
-                Chưa có danh mục kỹ năng hoạt động.
-              </div>
-            )}
-          </ScrollReveal>
+          <Suspense fallback={<SkillCategoryGridFallback />}>
+            <SkillCategoryGrid />
+          </Suspense>
         </div>
       </section>
     </main>
