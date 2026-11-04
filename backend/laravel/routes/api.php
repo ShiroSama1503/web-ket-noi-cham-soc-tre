@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ValidateSupabaseToken;
+use App\Services\BusinessTime;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -67,8 +68,6 @@ Route::get('/caregivers', function (Request $request) {
             'gt.id',
             'gt.nguoi_dung_id',
             'nd.ho_ten',
-            'nd.email',
-            'nd.so_dien_thoai',
             'gt.gioi_thieu',
             'gt.kinh_nghiem_nam',
             'gt.dia_chi_lam_viec',
@@ -149,8 +148,6 @@ Route::get('/caregivers/{id}', function ($id) {
             'gt.id',
             'gt.nguoi_dung_id',
             'nd.ho_ten',
-            'nd.email',
-            'nd.so_dien_thoai',
             'gt.gioi_thieu',
             'gt.kinh_nghiem_nam',
             'gt.dia_chi_lam_viec',
@@ -162,9 +159,34 @@ Route::get('/caregivers/{id}', function ($id) {
             'px.ten as ten_phuong_xa'
         )
         ->where('gt.id', $id)
+        ->where('nd.vai_tro', 'NGUOI_GIU_TRE')
+        ->where('nd.trang_thai', 'ACTIVE')
+        ->where('gt.trang_thai_kyc', 'VERIFIED')
         ->first();
 
     abort_unless($caregiver, 404, 'Không tìm thấy hồ sơ người giữ trẻ.');
+
+    // Lịch rảnh hằng tuần đang hiệu lực (thứ 1 = Thứ Hai ... 7 = Chủ Nhật),
+    // để phụ huynh chọn giờ phù hợp trước khi gửi yêu cầu.
+    $today = now(BusinessTime::timezone())->toDateString();
+    $weeklyAvailability = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('dang_hoat_dong', true)
+        ->where(function ($query) use ($today) {
+            $query->whereNull('ngay_hieu_luc_den')
+                ->orWhereDate('ngay_hieu_luc_den', '>=', $today);
+        })
+        ->orderBy('thu_trong_tuan')
+        ->orderBy('gio_bat_dau')
+        ->get(['thu_trong_tuan', 'gio_bat_dau', 'gio_ket_thuc', 'ngay_hieu_luc_tu', 'ngay_hieu_luc_den'])
+        ->map(fn ($slot) => [
+            'day' => (int) $slot->thu_trong_tuan,
+            'start' => substr((string) $slot->gio_bat_dau, 0, 5),
+            'end' => substr((string) $slot->gio_ket_thuc, 0, 5),
+            'valid_from' => $slot->ngay_hieu_luc_tu,
+            'valid_to' => $slot->ngay_hieu_luc_den,
+        ])
+        ->values();
 
     $skills = DB::table('ky_nang_nguoi_giu_tre as kngt')
         ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
@@ -189,6 +211,7 @@ Route::get('/caregivers/{id}', function ($id) {
         'skills' => $skills,
         'pricing_packages' => $pricing,
         'reviews' => $reviews,
+        'weekly_availability' => $weeklyAvailability,
     ]);
 });
 
@@ -342,10 +365,37 @@ Route::get('/bookings', function (Request $request) {
         ->orderByDesc('d.created_at')
         ->get();
 
-    return response()->json([
+    // Giao dịch cọc mới nhất của từng đơn.
+    $deposits = DB::table('giao_dich_thanh_toan')
+        ->whereIn('don_dat_lich_id', $bookings->pluck('id'))
+        ->where('loai_giao_dich', 'DAT_COC')
+        ->orderByDesc('id')
+        ->get(['don_dat_lich_id', 'trang_thai', 'so_tien'])
+        ->unique('don_dat_lich_id')
+        ->keyBy('don_dat_lich_id');
+
+    $bookings = $bookings->map(function ($booking) use ($deposits) {
+        $deposit = $deposits->get($booking->id);
+        $booking->trang_thai_coc = $deposit?->trang_thai;
+        $booking->noi_dung_chuyen_khoan = 'COC ' . $booking->id;
+
+        return $booking;
+    });
+
+    $response = [
         'count' => $bookings->count(),
         'data' => $bookings,
-    ]);
+    ];
+
+    if ($user->vai_tro === 'PHU_HUYNH') {
+        $response['payment_account'] = [
+            'bank_name' => config('services.booking_payment.bank_name'),
+            'account_number' => config('services.booking_payment.account_number'),
+            'account_name' => config('services.booking_payment.account_name'),
+        ];
+    }
+
+    return response()->json($response);
 })->middleware([
     ValidateSupabaseToken::class,
     'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
@@ -368,10 +418,12 @@ Route::post('/bookings', function (Request $request) {
         ->first();
     abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
 
-    $start = Carbon::parse($validated['thoi_gian_bat_dau']);
-    $end = Carbon::parse($validated['thoi_gian_ket_thuc']);
+    // Giờ nhập không kèm múi giờ được hiểu là giờ Việt Nam (xem BusinessTime).
+    $start = BusinessTime::parseInput($validated['thoi_gian_bat_dau']);
+    $end = BusinessTime::parseInput($validated['thoi_gian_ket_thuc']);
     abort_if($end->lessThanOrEqualTo($start), 422, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
     abort_if($start->isPast(), 422, 'Không thể đặt ca trong quá khứ.');
+    abort_unless($start->isSameDay($end), 422, 'Ca làm phải bắt đầu và kết thúc trong cùng một ngày.');
 
     $child = DB::table('tre_nho')
         ->where('id', $validated['tre_nho_id'])
@@ -396,12 +448,14 @@ Route::post('/bookings', function (Request $request) {
         ->first();
     abort_unless($price, 422, 'Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động.');
 
-    $hasAvailability = DB::table('lich_ranh_hang_tuan')
+    // Lịch rảnh được lưu thành nhiều ô liền nhau (VD 08:00-10:00, 10:00-12:00).
+    // Ca làm hợp lệ khi các ô rảnh nối tiếp nhau phủ kín [giờ bắt đầu, giờ kết thúc].
+    $availableSlots = DB::table('lich_ranh_hang_tuan')
         ->where('nguoi_giu_tre_id', $caregiver->id)
         ->where('thu_trong_tuan', $start->dayOfWeekIso)
         ->where('dang_hoat_dong', true)
-        ->where('gio_bat_dau', '<=', $start->format('H:i:s'))
-        ->where('gio_ket_thuc', '>=', $end->format('H:i:s'))
+        ->where('gio_ket_thuc', '>', $start->format('H:i:s'))
+        ->where('gio_bat_dau', '<', $end->format('H:i:s'))
         ->where(function ($query) use ($start) {
             $query->whereNull('ngay_hieu_luc_tu')
                 ->orWhereDate('ngay_hieu_luc_tu', '<=', $start->toDateString());
@@ -410,21 +464,36 @@ Route::post('/bookings', function (Request $request) {
             $query->whereNull('ngay_hieu_luc_den')
                 ->orWhereDate('ngay_hieu_luc_den', '>=', $start->toDateString());
         })
-        ->exists();
-    abort_unless($hasAvailability, 422, 'Người giữ trẻ chưa mở lịch rảnh cho khung giờ này.');
+        ->orderBy('gio_bat_dau')
+        ->get(['gio_bat_dau', 'gio_ket_thuc']);
+
+    $coveredUntil = $start->format('H:i:s');
+    foreach ($availableSlots as $slot) {
+        if ($slot->gio_bat_dau > $coveredUntil) {
+            break; // Có khoảng trống giữa các ô rảnh.
+        }
+        if ($slot->gio_ket_thuc > $coveredUntil) {
+            $coveredUntil = $slot->gio_ket_thuc;
+        }
+    }
+    abort_unless(
+        $coveredUntil >= $end->format('H:i:s'),
+        422,
+        'Người giữ trẻ chưa mở lịch rảnh cho toàn bộ khung giờ này.'
+    );
 
     $hasLeave = DB::table('lich_nghi_dot_xuat')
         ->where('nguoi_giu_tre_id', $caregiver->id)
-        ->where('thoi_gian_bat_dau', '<', $end)
-        ->where('thoi_gian_ket_thuc', '>', $start)
+        ->where('thoi_gian_bat_dau', '<', BusinessTime::toDb($end))
+        ->where('thoi_gian_ket_thuc', '>', BusinessTime::toDb($start))
         ->exists();
     abort_if($hasLeave, 409, 'Khung giờ này đang nằm trong lịch nghỉ của người giữ trẻ.');
 
     $overlap = DB::table('don_dat_lich')
         ->where('nguoi_giu_tre_id', $caregiver->id)
         ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
-        ->where('thoi_gian_bat_dau', '<', $end)
-        ->where('thoi_gian_ket_thuc', '>', $start)
+        ->where('thoi_gian_bat_dau', '<', BusinessTime::toDb($end))
+        ->where('thoi_gian_ket_thuc', '>', BusinessTime::toDb($start))
         ->exists();
     abort_if($overlap, 409, 'Khung giờ này đã có ca được xác nhận.');
 
@@ -459,8 +528,8 @@ Route::post('/bookings', function (Request $request) {
             'tre_nho_id' => $child->id,
             'bang_gia_dich_vu_id' => $price->id,
             'trang_thai' => 'PENDING',
-            'thoi_gian_bat_dau' => $start,
-            'thoi_gian_ket_thuc' => $end,
+            'thoi_gian_bat_dau' => BusinessTime::toDb($start),
+            'thoi_gian_ket_thuc' => BusinessTime::toDb($end),
             'ghi_chu_yeu_cau' => $validated['ghi_chu_yeu_cau'] ?? null,
             'ten_goi_dich_vu_snapshot' => $price->ten_goi_dich_vu,
             'loai_dich_vu_snapshot' => $price->loai_dich_vu,
@@ -511,6 +580,73 @@ Route::post('/bookings', function (Request $request) {
             'transfer_content' => 'COC ' . $bookingId,
         ],
     ], 201);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
+
+// 9d. Phụ huynh hủy yêu cầu đặt lịch (khi chưa xác nhận cọc)
+Route::patch('/bookings/{id}/cancel', function (Request $request, $id) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'reason' => 'nullable|string|max:500',
+    ]);
+
+    $parent = DB::table('phu_huynh')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
+
+    $booking = DB::transaction(function () use ($id, $parent, $validated, $user) {
+        $booking = DB::table('don_dat_lich')
+            ->where('id', $id)
+            ->where('phu_huynh_id', $parent->id)
+            ->lockForUpdate()
+            ->first();
+        abort_unless($booking, 404, 'Không tìm thấy yêu cầu đặt lịch.');
+        // Đơn đã xác nhận cọc (CONFIRMED) trở đi cần quy trình hoàn tiền, chưa hỗ trợ hủy trực tiếp.
+        abort_unless(
+            in_array($booking->trang_thai, ['PENDING', 'ACCEPTED'], true),
+            409,
+            'Chỉ có thể hủy đơn đang chờ xác nhận hoặc chưa thanh toán cọc.'
+        );
+
+        $reason = $validated['reason'] ?? 'Phụ huynh hủy yêu cầu đặt lịch.';
+
+        DB::table('don_dat_lich')
+            ->where('id', $booking->id)
+            ->update([
+                'trang_thai' => 'CANCELLED',
+                'updated_at' => now(),
+            ]);
+
+        DB::table('lich_su_trang_thai_don')->insert([
+            'don_dat_lich_id' => $booking->id,
+            'trang_thai_cu' => $booking->trang_thai,
+            'trang_thai_moi' => 'CANCELLED',
+            'loai_tac_nhan' => 'USER',
+            'nguoi_dung_id' => $user->id,
+            'ly_do' => $reason,
+            'created_at' => now(),
+        ]);
+
+        // Hủy giao dịch cọc chưa thanh toán để không bị đối soát nhầm.
+        DB::table('giao_dich_thanh_toan')
+            ->where('don_dat_lich_id', $booking->id)
+            ->where('loai_giao_dich', 'DAT_COC')
+            ->where('trang_thai', 'PENDING')
+            ->update([
+                'trang_thai' => 'CANCELLED',
+                'updated_at' => now(),
+            ]);
+
+        return DB::table('don_dat_lich')->where('id', $booking->id)->first();
+    });
+
+    return response()->json([
+        'message' => 'Đã hủy yêu cầu đặt lịch.',
+        'data' => $booking,
+    ]);
 })->middleware([
     ValidateSupabaseToken::class,
     'application.role:PHU_HUYNH',
@@ -595,6 +731,7 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
         ->where('gt.nguoi_dung_id', $user->id)
         ->select(
             'd.id as booking_id',
+            'd.tre_nho_id',
             'd.trang_thai',
             'd.thoi_gian_bat_dau',
             'd.thoi_gian_ket_thuc',
@@ -611,8 +748,10 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
 
     abort_unless($booking, 404, 'Không tìm thấy ca làm.');
 
-    // Lấy toàn bộ danh sách con của phụ huynh này
+    // Chỉ trả về bé được đặt lịch trong ca này, để người giữ trẻ luôn thấy
+    // đúng cảnh báo dị ứng / lưu ý y tế của bé mình chăm sóc.
     $allChildren = DB::table('tre_nho')
+        ->where('id', $booking->tre_nho_id)
         ->where('phu_huynh_id', $booking->phu_huynh_id)
         ->select(
             'id',
@@ -625,11 +764,12 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
         )
         ->get();
 
-    $shiftStart = $booking->thoi_gian_bat_dau
-        ? Carbon::parse($booking->thoi_gian_bat_dau)->format('H:i')
+    $shiftStartAt = $booking->thoi_gian_bat_dau
+        ? BusinessTime::toLocal($booking->thoi_gian_bat_dau)
         : null;
+    $shiftStart = $shiftStartAt?->format('H:i');
     $shiftEnd = $booking->thoi_gian_ket_thuc
-        ? Carbon::parse($booking->thoi_gian_ket_thuc)->format('H:i')
+        ? BusinessTime::toLocal($booking->thoi_gian_ket_thuc)->format('H:i')
         : null;
 
     return response()->json([
@@ -643,7 +783,9 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
             'note' => $booking->ghi_chu_yeu_cau,
         ],
         'children' => $allChildren->map(function ($child) {
-            $age = $child->ngay_sinh ? now()->diffInYears(Carbon::parse($child->ngay_sinh)) : null;
+            $age = $child->ngay_sinh
+                ? (int) Carbon::parse($child->ngay_sinh)->diffInYears(now())
+                : null;
             $allergies = array_filter(array_map('trim', explode(',', $child->di_ung ?? '')));
 
             return [
@@ -662,7 +804,7 @@ Route::get('/bookings/{id}/family-profile', function ($id) {
                 'avatar' => null,
             ];
         }),
-        'shiftDate' => $booking->thoi_gian_bat_dau ? substr($booking->thoi_gian_bat_dau, 0, 10) : null,
+        'shiftDate' => $shiftStartAt?->toDateString(),
         'shiftTime' => $shiftStart && $shiftEnd
             ? "{$shiftStart} - {$shiftEnd}"
             : ($shiftStart ?? $shiftEnd),
@@ -717,16 +859,23 @@ Route::post('/daily-logs', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $validated = $request->validate([
         'don_dat_lich_id' => 'required|integer',
-        'loai_nhat_ky' => 'required|string',
-        'noi_dung' => 'required|string',
+        'loai_nhat_ky' => 'required|string|in:BAT_DAU_CA,CAP_NHAT,AN_UONG,HOC_TAP,SUC_KHOE,KET_THUC_CA,KHAC',
+        'noi_dung' => 'required|string|max:5000',
     ]);
 
     $booking = DB::table('don_dat_lich as d')
         ->join('nguoi_giu_tre as gt', 'gt.id', '=', 'd.nguoi_giu_tre_id')
         ->where('d.id', $validated['don_dat_lich_id'])
         ->where('gt.nguoi_dung_id', $user->id)
+        ->select('d.id', 'd.trang_thai')
         ->first();
     abort_unless($booking, 404, 'Không tìm thấy ca làm thuộc tài khoản.');
+    // Chỉ ghi nhật ký cho ca đã được nhận; không ghi cho đơn chờ / từ chối / hủy / đã hoàn tất.
+    abort_unless(
+        in_array($booking->trang_thai, ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS'], true),
+        409,
+        'Chỉ có thể ghi nhật ký cho ca làm đã được nhận và chưa kết thúc.'
+    );
 
     $id = DB::table('nhat_ky_ca_lam')->insertGetId([
         'don_dat_lich_id' => $validated['don_dat_lich_id'],
@@ -956,8 +1105,8 @@ Route::get('/caregiver/availability', function (Request $request) {
         ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
         ->get()
         ->flatMap(function ($booking) {
-            $start = Carbon::parse($booking->thoi_gian_bat_dau);
-            $end = Carbon::parse($booking->thoi_gian_ket_thuc);
+            $start = BusinessTime::toLocal($booking->thoi_gian_bat_dau);
+            $end = BusinessTime::toLocal($booking->thoi_gian_ket_thuc);
             $cells = collect();
 
             for ($hour = 6; $hour < 20; $hour += 2) {
@@ -1021,8 +1170,8 @@ Route::put('/caregiver/availability', function (Request $request) {
         ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
         ->get()
         ->flatMap(function ($booking) {
-            $start = Carbon::parse($booking->thoi_gian_bat_dau);
-            $end = Carbon::parse($booking->thoi_gian_ket_thuc);
+            $start = BusinessTime::toLocal($booking->thoi_gian_bat_dau);
+            $end = BusinessTime::toLocal($booking->thoi_gian_ket_thuc);
             $cells = collect();
 
             for ($hour = 6; $hour < 20; $hour += 2) {
@@ -1045,7 +1194,11 @@ Route::put('/caregiver/availability', function (Request $request) {
             ->get();
 
         foreach ($existing as $slot) {
-            $key = "{$slot->thu_trong_tuan}:{$slot->gio_bat_dau}:{$slot->gio_ket_thuc}";
+            // Cột TIME trả về dạng "08:00:00"; chuẩn hóa về "08:00" để khớp với
+            // khóa của $desired và $booked, nếu không ô đã có đơn sẽ bị tắt nhầm.
+            $slotStart = substr((string) $slot->gio_bat_dau, 0, 5);
+            $slotEnd = substr((string) $slot->gio_ket_thuc, 0, 5);
+            $key = "{$slot->thu_trong_tuan}:{$slotStart}:{$slotEnd}";
             if (! $booked->has($key) && ! $desired->has($key)) {
                 DB::table('lich_ranh_hang_tuan')
                     ->where('id', $slot->id)

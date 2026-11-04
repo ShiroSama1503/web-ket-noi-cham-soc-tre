@@ -13,7 +13,8 @@ import {
   Calendar,
   ChevronLeft
 } from "lucide-react";
-import { getCaregiverById } from "@/lib/api";
+import { getCaregiverById, WeeklyAvailabilitySlot } from "@/lib/api";
+import { WEEKDAY_LABELS, formatVnd, mergeSlots, unitLabel } from "@/lib/booking";
 
 
 interface CaregiverDetailResponse {
@@ -36,6 +37,7 @@ interface CaregiverDetailResponse {
     don_vi_tinh: string;
     mo_ta?: string;
   }>;
+  weekly_availability?: WeeklyAvailabilitySlot[];
 }
 
 export default function CaregiverDetailClient({ id }: { id: string }) {
@@ -85,8 +87,22 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
   const cg = data.caregiver;
   const skills = (data.skills ?? []).map((s) => s.ten);
   const packages = data.pricing_packages ?? [];
-  const lowestPrice = packages[0]?.don_gia;
-  const scheduleDays: Array<{ day: string; slots: string[] }> = [];
+  // Ưu tiên giá theo giờ; nếu không có gói theo giờ thì lấy gói rẻ nhất kèm đúng đơn vị.
+  const hourlyPackages = packages.filter((p) => p.don_vi_tinh === "THEO_GIO");
+  const priceCandidates = hourlyPackages.length > 0 ? hourlyPackages : packages;
+  const cheapestPackage = priceCandidates.reduce<(typeof packages)[number] | undefined>(
+    (min, p) => (!min || Number(p.don_gia) < Number(min.don_gia) ? p : min),
+    undefined,
+  );
+  const lowestPrice = cheapestPackage?.don_gia;
+  const scheduleDays: Array<{ day: string; slots: string[] }> = [1, 2, 3, 4, 5, 6, 7]
+    .map((day) => ({
+      day: WEEKDAY_LABELS[day],
+      slots: mergeSlots((data.weekly_availability ?? []).filter((slot) => slot.day === day)).map(
+        (range) => `${range.start} – ${range.end} (Rảnh)`,
+      ),
+    }))
+    .filter((item) => item.slots.length > 0);
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -195,7 +211,7 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
                       <strong className="text-lg font-bold text-teal-700">
                         {Number(pkg.don_gia).toLocaleString("vi-VN")} đ
                       </strong>
-                      <span className="text-xs text-slate-500 block">/{pkg.don_vi_tinh === "THEO_GIO" ? "giờ" : "buổi"}</span>
+                      <span className="text-xs text-slate-500 block">/{unitLabel(pkg.don_vi_tinh)}</span>
                     </div>
                   </div>
                 )) : <p className="text-sm text-slate-500">Chưa có bảng giá dịch vụ.</p>}
@@ -238,15 +254,17 @@ export default function CaregiverDetailClient({ id }: { id: string }) {
             <div className="sticky top-24 rounded-3xl bg-white p-6 border border-slate-200 shadow-lg space-y-6">
               <div>
                 <span className="text-xs text-slate-500 font-semibold block uppercase tracking-wider">
-                  Đơn giá theo giờ
+                  {cheapestPackage?.don_vi_tinh === "THEO_GIO" ? "Đơn giá theo giờ" : "Giá từ"}
                 </span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-extrabold text-teal-700">
-                    {lowestPrice !== undefined
-                      ? `${Number(lowestPrice).toLocaleString("vi-VN")} đ`
-                      : "Chưa cập nhật"}
+                    {lowestPrice !== undefined ? formatVnd(lowestPrice) : "Chưa cập nhật"}
                   </span>
-                  <span className="text-sm text-slate-500 font-medium">/ 60 phút</span>
+                  {cheapestPackage && (
+                    <span className="text-sm text-slate-500 font-medium">
+                      / {unitLabel(cheapestPackage.don_vi_tinh)}
+                    </span>
+                  )}
                 </div>
               </div>
 

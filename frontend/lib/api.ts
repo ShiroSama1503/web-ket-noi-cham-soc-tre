@@ -47,8 +47,6 @@ export interface PricingPackage {
 export interface Caregiver {
   id: number;
   ho_ten: string;
-  email: string;
-  so_dien_thoai?: string;
   gioi_thieu: string;
   kinh_nghiem_nam: number;
   dia_chi_lam_viec: string;
@@ -508,6 +506,92 @@ export async function createBooking(payload: {
   return result as BookingCreationResponse;
 }
 
+export interface WeeklyAvailabilitySlot {
+  day: number; // 1 = Thứ Hai ... 7 = Chủ Nhật
+  start: string; // "HH:mm"
+  end: string;
+  valid_from: string | null;
+  valid_to: string | null;
+}
+
+export type BookingStatusCode =
+  | "PENDING"
+  | "ACCEPTED"
+  | "CONFIRMED"
+  | "REJECTED"
+  | "IN_PROGRESS"
+  | "WAITING_PARENT_CONFIRMATION"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface ParentBooking {
+  id: number;
+  trang_thai: BookingStatusCode;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  ghi_chu_yeu_cau: string | null;
+  ly_do_tu_choi: string | null;
+  ten_goi_dich_vu_snapshot: string;
+  don_vi_tinh_snapshot: string;
+  don_gia_snapshot: number | string;
+  so_luong_tinh_tien: number | string;
+  tong_tien: number | string;
+  tien_coc: number | string;
+  han_thanh_toan_coc: string | null;
+  created_at: string;
+  nguoi_giu_tre_id: number;
+  ten_nguoi_giu_tre: string;
+  anh_nguoi_giu_tre: string | null;
+  ten_tre: string;
+  trang_thai_coc: string | null;
+  noi_dung_chuyen_khoan: string;
+}
+
+export interface PaymentAccount {
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+}
+
+/**
+ * Danh sách đơn của phụ huynh (kèm trạng thái cọc và tài khoản nhận cọc).
+ * Khác getBookings(): báo lỗi thật thay vì trả về danh sách rỗng.
+ */
+export async function getParentBookings(): Promise<{
+  bookings: ParentBooking[];
+  paymentAccount: PaymentAccount | null;
+}> {
+  const res = await apiFetch(`${API_BASE_URL}/api/bookings`, { cache: "no-store" });
+  const result = (await res.json().catch(() => null)) as {
+    message?: string;
+    data?: ParentBooking[];
+    payment_account?: PaymentAccount;
+  } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể tải danh sách đơn đặt lịch.");
+  }
+  return {
+    bookings: result?.data ?? [],
+    paymentAccount: result?.payment_account ?? null,
+  };
+}
+
+/**
+ * Phụ huynh hủy đơn (chỉ khi đơn đang PENDING hoặc ACCEPTED).
+ */
+export async function cancelBooking(bookingId: number, reason?: string) {
+  const res = await apiFetch(`${API_BASE_URL}/api/bookings/${bookingId}/cancel`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  const result = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (!res.ok) {
+    throw new Error(result?.message || "Không thể hủy đơn đặt lịch.");
+  }
+  return result;
+}
+
 /**
  * Lấy danh sách các đơn đặt lịch từ Database
  */
@@ -548,18 +632,17 @@ export async function createDailyLog(payload: {
   don_dat_lich_id: number;
   loai_nhat_ky: string;
   noi_dung: string;
-  nguoi_dung_id?: number;
-}) {
-  try {
-    const res = await apiFetch(`${API_BASE_URL}/api/daily-logs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error("Failed to send daily log");
-    return await res.json();
-  } catch (error) {
-    console.error("createDailyLog error:", error);
-    return null;
+}): Promise<DailyLogEntry> {
+  const res = await apiFetch(`${API_BASE_URL}/api/daily-logs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = (await res.json().catch(() => null)) as
+    | { message?: string; data?: DailyLogEntry }
+    | null;
+  if (!res.ok || !result?.data) {
+    throw new Error(result?.message || "Không thể gửi nhật ký ca làm.");
   }
+  return result.data;
 }

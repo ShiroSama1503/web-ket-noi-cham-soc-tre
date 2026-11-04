@@ -23,8 +23,13 @@ export default function ParentReviewPage() {
     3
   ).toFixed(1);
 
+  // Backend chưa có API đánh giá và đơn chưa thể chuyển sang COMPLETED,
+  // nên form tạm thời bị khóa thay vì báo "đã ghi nhận" mà không lưu gì.
+  const REVIEWS_ENABLED = false;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!REVIEWS_ENABLED) return;
     setSubmitted(true);
   };
 
@@ -46,8 +51,9 @@ export default function ParentReviewPage() {
                 Đánh giá của bạn giúp cộng đồng phụ huynh lựa chọn người giữ trẻ uy tín và giúp bảo mẫu không ngừng nâng cao chất lượng chăm sóc.
               </p>
 
-              <p className="mt-5 text-sm text-slate-500">
-                Chọn một ca đã hoàn thành để gửi đánh giá.
+              <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                Tính năng đánh giá đang được hoàn thiện. Bạn sẽ gửi được đánh giá
+                sau khi ca làm được xác nhận hoàn thành.
               </p>
             </div>
 
@@ -189,7 +195,9 @@ export default function ParentReviewPage() {
 
                 <button
                   type="submit"
-                  className="w-full sm:w-auto h-12 px-8 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-sm hover:shadow transition flex items-center justify-center gap-2"
+                  disabled={!REVIEWS_ENABLED}
+                  title={REVIEWS_ENABLED ? undefined : "Tính năng đánh giá chưa sẵn sàng"}
+                  className="w-full sm:w-auto h-12 px-8 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-sm hover:shadow transition flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-teal-600"
                 >
                   <CheckCircle2 className="w-5 h-5" />
                   Gửi Đánh Giá Ngay
