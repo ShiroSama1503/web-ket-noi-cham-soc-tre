@@ -1,18 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useLayoutEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   ApplicationRole,
+  authPageUrl,
   createApplicationProfile,
-  getRoleHome,
+  postLoginPath,
+  roleForPath,
 } from "@/lib/auth-role";
 
 export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gradient-to-br from-teal-50 via-white to-slate-50" />}>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
   const supabase = createClient();
+  // Trang cần quay lại sau khi đăng ký (VD người dùng bấm "Kênh Người Giữ Trẻ" khi chưa đăng nhập).
+  const requestedRedirect = useSearchParams().get("redirect");
 
   const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState({
@@ -26,7 +38,22 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<ApplicationRole>("PHU_HUYNH");
+  const [role, setRole] = useState<ApplicationRole>(
+    () => roleForPath(requestedRedirect) ?? "PHU_HUYNH",
+  );
+
+  // Đặt lại form khi Next.js ẩn trang này (cacheComponents giữ state qua <Activity>),
+  // để lần quay lại không còn nút "đang xử lý", mật khẩu cũ hay màn "Đăng ký thành công".
+  useLayoutEffect(() => {
+    return () => {
+      setLoading(false);
+      setError(null);
+      setSuccess(false);
+      setShowPassword(false);
+      setStep(1);
+      setForm((prev) => ({ ...prev, password: "", confirmPassword: "" }));
+    };
+  }, []);
 
   const update = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -57,22 +84,35 @@ export default function RegisterPage() {
 
     const redirectUrl =
       typeof window !== "undefined"
-        ? `${window.location.origin}/auth/confirm`
+        ? `${window.location.origin}/auth/confirm${
+            requestedRedirect && roleForPath(requestedRedirect)
+              ? `?next=${encodeURIComponent(requestedRedirect)}`
+              : ""
+          }`
         : undefined;
 
-    const { data: signUpData, error: authError } = await supabase.auth.signUp({
-      email: form.email.trim(),
-      password: form.password,
-      options: {
-        data: {
-          ho_ten: form.ho_ten.trim(),
-          so_dien_thoai: form.so_dien_thoai.trim(),
-          vai_tro: role,
-          role,
+    let signUpData: Awaited<ReturnType<typeof supabase.auth.signUp>>["data"];
+    let authError: { message: string; status?: number } | null;
+    try {
+      ({ data: signUpData, error: authError } = await supabase.auth.signUp({
+        email: form.email.trim(),
+        password: form.password,
+        options: {
+          data: {
+            ho_ten: form.ho_ten.trim(),
+            so_dien_thoai: form.so_dien_thoai.trim(),
+            vai_tro: role,
+            role,
+          },
+          emailRedirectTo: redirectUrl,
         },
-        emailRedirectTo: redirectUrl,
-      },
-    });
+      }));
+    } catch {
+      // signUp có thể ném lỗi (mất mạng) thay vì trả về `error`: không để nút kẹt ở trạng thái chờ.
+      setError("Không kết nối được máy chủ đăng ký. Vui lòng kiểm tra mạng rồi thử lại.");
+      setLoading(false);
+      return;
+    }
 
     if (authError) {
       if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
@@ -106,8 +146,8 @@ export default function RegisterPage() {
         setLoading(false);
         return;
       }
-      router.push(getRoleHome(role));
-      router.refresh();
+      // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
+      router.replace(postLoginPath(role, requestedRedirect));
       return;
     }
 
@@ -133,7 +173,7 @@ export default function RegisterPage() {
             💡 <strong>Mẹo kiểm thử:</strong> Nếu không nhận được thư, hãy kiểm tra hòm thư Rác (Spam). Hoặc vào Supabase Dashboard &gt; Authentication &gt; Providers &gt; Email và tắt <strong>Confirm email</strong> để đăng ký không cần xác minh.
           </div>
           <Link
-            href="/auth/login"
+            href={authPageUrl("login", requestedRedirect)}
             className="inline-flex items-center justify-center w-full h-12 rounded-xl bg-teal-600 text-white font-bold hover:bg-teal-700 transition"
           >
             Đến trang đăng nhập →
@@ -323,7 +363,7 @@ export default function RegisterPage() {
 
           <div className="mt-6 text-center text-sm text-slate-500">
             Đã có tài khoản?{" "}
-            <Link href="/auth/login" className="text-teal-600 hover:text-teal-700 font-semibold">
+            <Link href={authPageUrl("login", requestedRedirect)} className="text-teal-600 hover:text-teal-700 font-semibold">
               Đăng nhập
             </Link>
           </div>

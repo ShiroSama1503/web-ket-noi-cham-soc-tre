@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { signOutAndReload } from "@/lib/sign-out";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -65,7 +66,6 @@ const navItems = [
 
 export default function CaregiverNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -91,10 +91,10 @@ export default function CaregiverNav() {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    await supabase.auth.signOut();
     setUserMenuOpen(false);
-    router.push("/auth/login");
-    router.refresh();
+    // Thành công thì tải lại toàn trang (xem lib/sign-out.ts); chỉ còn ở lại trang khi lỗi.
+    const { error } = await signOutAndReload("/auth/login");
+    if (error) setLoggingOut(false);
   };
 
   const initials = (() => {

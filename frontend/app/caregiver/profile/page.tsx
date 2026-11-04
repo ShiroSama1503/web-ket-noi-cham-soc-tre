@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { signOutAndReload } from "@/lib/sign-out";
 import { Check, LoaderCircle, LogOut, Pencil, X } from "lucide-react";
 import {
   AccountProfile,
@@ -13,7 +13,6 @@ import {
   updateCaregiverSkill,
   updateAccountProfile,
 } from "@/lib/api";
-import { createClient } from "@/lib/supabase/client";
 
 const emptyProfile = {
   name: "",
@@ -136,8 +135,6 @@ export default function CaregiverProfilePage() {
   const [isAddingSkill, setIsAddingSkill] = useState(false);
   const [editingSkillId, setEditingSkillId] = useState<number | null>(null);
   const [viewingSkillId, setViewingSkillId] = useState<number | null>(null);
-  const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
 
   useEffect(() => {
     let active = true;
@@ -281,14 +278,12 @@ export default function CaregiverProfilePage() {
   async function handleSignOut() {
     setLoggingOut(true);
     setLoadError(null);
-    const { error: signOutError } = await supabase.auth.signOut();
+    // Thành công thì tải lại toàn trang (xem lib/sign-out.ts).
+    const { error: signOutError } = await signOutAndReload("/");
     if (signOutError) {
       setLoadError("Không thể đăng xuất. Vui lòng thử lại.");
       setLoggingOut(false);
-      return;
     }
-    router.push("/");
-    router.refresh();
   }
 
   async function openSkillModal() {

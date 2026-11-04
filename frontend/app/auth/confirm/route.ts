@@ -6,8 +6,8 @@
 import { createClient } from "@/lib/supabase/server";
 import {
   createApplicationProfile,
-  getRoleHome,
   normalizeApplicationRole,
+  postLoginPath,
 } from "@/lib/auth-role";
 import { type EmailOtpType, type Session } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
@@ -61,13 +61,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const next =
-    requestedNext &&
-    ((role === "PHU_HUYNH" && requestedNext.startsWith("/parent/")) ||
-      (role === "NGUOI_GIU_TRE" && requestedNext.startsWith("/caregiver/")))
-      ? requestedNext
-      : role
-        ? getRoleHome(role)
-        : "/auth";
+  const next = role ? postLoginPath(role, requestedNext) : "/auth/login";
   return NextResponse.redirect(new URL(next, request.url));
 }

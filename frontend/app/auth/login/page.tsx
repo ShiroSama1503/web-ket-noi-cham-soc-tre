@@ -1,13 +1,23 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
+  ApplicationRoleError,
+  authPageUrl,
   getOrCreateApplicationRole,
-  getRoleHome,
+  postLoginPath,
 } from "@/lib/auth-role";
+
+/**
+ * Lỗi cho thấy tài khoản không dùng được (phiên sai, bị khóa, thiếu hồ sơ / vai trò):
+ * đăng xuất để người dùng đăng nhập lại. Lỗi mạng / máy chủ thì giữ phiên để thử lại.
+ */
+function isAccountError(error: unknown) {
+  return error instanceof ApplicationRoleError && [401, 403, 404, 422].includes(error.status);
+}
 
 function LoginForm() {
   const router = useRouter();
@@ -19,6 +29,20 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  // next.config.ts bật cacheComponents: khi chuyển trang, Next.js chỉ ẨN trang này
+  // (React <Activity>) chứ không gỡ đi, nên state được giữ lại. Nếu không đặt lại, lần
+  // quay lại sau (VD sau khi đăng xuất, hoặc bấm Back) nút vẫn "Đang đăng nhập..." và
+  // bị khóa. Cleanup của useLayoutEffect chạy ngay khi trang bị ẩn.
+  useLayoutEffect(() => {
+    return () => {
+      setLoading(false);
+      setPassword("");
+      setShowPassword(false);
+      setError(null);
+    };
+  }, []);
+
   const callbackError = searchParams.get("error");
   const callbackErrorMessage =
     callbackError === "profile_failed"
@@ -33,16 +57,12 @@ function LoginForm() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        getOrCreateApplicationRole(
-          session.access_token,
-          session.user.user_metadata,
-          session.user.email ?? "",
-        )
+        getOrCreateApplicationRole(session, session.user.email ?? "")
           .then((role) => {
-            if (role) router.replace(getRoleHome(role));
+            if (role) router.replace(postLoginPath(role, requestedRedirect));
           })
           .catch(async (caughtError) => {
-            await supabase.auth.signOut();
+            if (isAccountError(caughtError)) await supabase.auth.signOut();
             setError(
               caughtError instanceof Error
                 ? caughtError.message
@@ -51,17 +71,27 @@ function LoginForm() {
           });
       }
     });
-  }, [router, supabase.auth]);
+  }, [requestedRedirect, router, supabase.auth]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    let data: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>["data"];
+    let authError: { message: string } | null;
+    try {
+      ({ data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      }));
+    } catch {
+      // signInWithPassword có thể ném lỗi (mất mạng, Supabase không phản hồi) thay vì trả về
+      // `error`; nếu không bắt, nút sẽ kẹt ở trạng thái "Đang đăng nhập..." mãi.
+      setError("Không kết nối được máy chủ đăng nhập. Vui lòng kiểm tra mạng rồi thử lại.");
+      setLoading(false);
+      return;
+    }
 
     if (authError) {
       setError(
@@ -79,29 +109,21 @@ function LoginForm() {
       if (!data.user || !data.session) {
         throw new Error("Supabase không trả về phiên đăng nhập hợp lệ.");
       }
-      const role = await getOrCreateApplicationRole(
-        data.session.access_token,
-        data.user.user_metadata,
-        data.user.email ?? email.trim(),
-      );
-      const requestedPath =
-        requestedRedirect &&
-        ((role === "PHU_HUYNH" && requestedRedirect.startsWith("/parent/")) ||
-          (role === "NGUOI_GIU_TRE" && requestedRedirect.startsWith("/caregiver/")))
-          ? requestedRedirect
-          : getRoleHome(role);
-      router.push(requestedPath);
+      const role = await getOrCreateApplicationRole(data.session, data.user.email ?? email.trim());
+      // replace (không quay lại trang đăng nhập bằng nút Back). Không gọi router.refresh()
+      // ngay sau đó: refresh tải lại trang hiện tại (đăng nhập) và có thể hủy lệnh chuyển
+      // trang, làm nút "Đang đăng nhập..." xoay mãi. Ứng dụng không đọc phiên ở server
+      // nên không cần refresh.
+      router.replace(postLoginPath(role, requestedRedirect));
     } catch (caughtError) {
-      await supabase.auth.signOut();
+      if (isAccountError(caughtError)) await supabase.auth.signOut();
       setError(
         caughtError instanceof Error
           ? caughtError.message
           : "Không thể xác định vai trò tài khoản.",
       );
       setLoading(false);
-      return;
     }
-    router.refresh();
   };
 
   return (
@@ -212,7 +234,7 @@ function LoginForm() {
 
         <div className="mt-6 text-center text-sm text-slate-500">
           Chưa có tài khoản?{" "}
-          <Link href="/auth/register" className="text-teal-600 hover:text-teal-700 font-semibold">
+          <Link href={authPageUrl("register", requestedRedirect)} className="text-teal-600 hover:text-teal-700 font-semibold">
             Đăng ký ngay
           </Link>
         </div>

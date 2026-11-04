@@ -20,15 +20,37 @@ export function normalizeApplicationRole(value: unknown): ApplicationRole | null
   return value === "PHU_HUYNH" || value === "NGUOI_GIU_TRE" ? value : null;
 }
 
+// Backend (php artisan serve) xử lý từng request một và mỗi request đi qua Supabase,
+// nên có thể chậm; nhưng không được để giao diện chờ mãi (nút "Đang đăng nhập..." xoay vô hạn).
+const AUTH_REQUEST_TIMEOUT_MS = 20_000;
+
+/** fetch tới Laravel có timeout; lỗi mạng / quá giờ được đổi thành ApplicationRoleError (status 0). */
+async function backendFetch(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    throw new ApplicationRoleError(
+      timedOut
+        ? "Máy chủ phản hồi quá lâu. Vui lòng kiểm tra backend rồi thử lại."
+        : "Không kết nối được máy chủ. Vui lòng kiểm tra backend đang chạy rồi thử lại.",
+      0,
+    );
+  }
+}
+
 export async function getApplicationRole(
   accessToken: string,
 ): Promise<ApplicationRole | null> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+  const response = await backendFetch("/api/auth/me", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
     },
-    cache: "no-store",
   });
 
   if (response.ok) {
@@ -161,13 +183,22 @@ export async function resolveApplicationRole(
   return request;
 }
 
+/**
+ * Vai trò của phiên vừa đăng nhập; tạo hồ sơ ứng dụng nếu chưa có (404).
+ * Dùng chung request / bộ nhớ với thanh điều hướng (resolveApplicationRole), nên sau
+ * khi đăng nhập chỉ có một lượt gọi /api/auth/me thay vì nhiều lượt xếp hàng ở backend.
+ */
 export async function getOrCreateApplicationRole(
-  accessToken: string,
-  metadata: Record<string, unknown> | undefined,
+  session: {
+    access_token: string;
+    user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> };
+  },
   fallbackName: string,
 ): Promise<ApplicationRole> {
+  const accessToken = session.access_token;
+  const metadata = session.user.user_metadata;
   try {
-    const role = await getApplicationRole(accessToken);
+    const role = await resolveApplicationRole(session);
     if (role) return role;
   } catch (error) {
     if (!(error instanceof ApplicationRoleError) || error.status !== 404) {
@@ -196,7 +227,7 @@ export async function getOrCreateApplicationRole(
   const phone = typeof phoneValue === "string" ? phoneValue.trim() : undefined;
 
   await createApplicationProfile(accessToken, name, role, phone);
-  const resolvedRole = await getApplicationRole(accessToken);
+  const resolvedRole = await resolveApplicationRole(session, { force: true });
   if (!resolvedRole) {
     throw new ApplicationRoleError(
       "Không thể hoàn tất hồ sơ ứng dụng cho tài khoản.",
@@ -210,13 +241,45 @@ export function getRoleHome(role: ApplicationRole): string {
   return role === "NGUOI_GIU_TRE" ? "/caregiver/profile" : "/";
 }
 
+// ---------------------------------------------------------------------------
+// Đăng nhập / đăng ký dùng chung một bộ trang: /auth/login và /auth/register
+// (/auth chỉ còn chuyển hướng sang /auth/login, xem next.config.ts).
+// ---------------------------------------------------------------------------
+
+/** Khu vực của đường dẫn: /parent/... -> PHU_HUYNH, /caregiver/... -> NGUOI_GIU_TRE. */
+export function roleForPath(path: string | null | undefined): ApplicationRole | null {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
+  if (path === "/parent" || path.startsWith("/parent/") || path.startsWith("/parent?")) return "PHU_HUYNH";
+  if (path === "/caregiver" || path.startsWith("/caregiver/") || path.startsWith("/caregiver?")) {
+    return "NGUOI_GIU_TRE";
+  }
+  return null;
+}
+
+/**
+ * Trang mở sau khi đăng nhập / đăng ký: trang được yêu cầu nếu thuộc đúng khu vực
+ * của vai trò (chống chuyển hướng ra ngoài hoặc sang khu vực khác), ngược lại là
+ * trang mặc định của vai trò.
+ */
+export function postLoginPath(role: ApplicationRole, requested: string | null | undefined): string {
+  return requested && roleForPath(requested) === role ? requested : getRoleHome(role);
+}
+
+/** URL trang đăng nhập / đăng ký, kèm trang cần quay lại sau đó (nếu hợp lệ). */
+export function authPageUrl(page: "login" | "register", redirect?: string | null): string {
+  const base = page === "login" ? "/auth/login" : "/auth/register";
+  return redirect && roleForPath(redirect)
+    ? `${base}?redirect=${encodeURIComponent(redirect)}`
+    : base;
+}
+
 export async function createApplicationProfile(
   accessToken: string,
   name: string,
   role: ApplicationRole,
   phone?: string,
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/profile`, {
+  const response = await backendFetch("/api/auth/profile", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,

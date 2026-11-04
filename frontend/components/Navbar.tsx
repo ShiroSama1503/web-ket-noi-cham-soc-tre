@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { signOutAndReload } from "@/lib/sign-out";
 import { useState } from "react";
 import {
   Heart,
@@ -16,21 +17,16 @@ import {
   Bell,
   Users
 } from "lucide-react";
-import { createSupabaseBrowserClient } from "@/lib/supabase";
-import { clearCachedRole } from "@/lib/auth-role";
 import { useApplicationSession } from "@/lib/use-application-session";
 
 export default function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { email, role } = useApplicationSession();
 
   async function handleSignOut() {
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    clearCachedRole();
-    router.push("/");
+    // Tải lại toàn trang sau khi đăng xuất (xem lib/sign-out.ts).
+    await signOutAndReload("/");
   }
 
   const showParentNavigation = !email || role === "PHU_HUYNH";
@@ -181,7 +177,7 @@ export default function Navbar() {
             </div>
           ) : (
             <Link
-              href="/auth"
+              href="/auth/login"
               className="flex min-h-12 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
             >
               Đăng nhập

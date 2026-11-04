@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   ApplicationRole,
+  authPageUrl,
   getRoleHome,
   isAuthRoleError,
   readCachedRole,
@@ -27,6 +28,10 @@ export default function RoleGuard({
     const supabase = createClient();
     let active = true;
 
+    // Sau khi đăng nhập, quay lại đúng trang người dùng vừa mở.
+    const loginUrl = () =>
+      authPageUrl("login", `${window.location.pathname}${window.location.search}`);
+
     async function checkRole() {
       const {
         data: { session },
@@ -34,7 +39,7 @@ export default function RoleGuard({
       if (!active) return;
 
       if (!session) {
-        router.replace("/auth");
+        router.replace(loginUrl());
         return;
       }
 
@@ -51,12 +56,12 @@ export default function RoleGuard({
         } else if (currentRole) {
           router.replace(getRoleHome(currentRole));
         } else {
-          router.replace("/auth");
+          router.replace(loginUrl());
         }
       } catch (error) {
         if (!active) return;
         if (isAuthRoleError(error)) {
-          router.replace("/auth");
+          router.replace(loginUrl());
           return;
         }
         // Lỗi tạm thời (backend chưa chạy, mất mạng): nếu đã biết vai trò thì vẫn
