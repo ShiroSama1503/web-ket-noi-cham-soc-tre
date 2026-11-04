@@ -135,8 +135,9 @@ Ký hiệu: ✅ đã nối API thật · 🟡 có giao diện, chưa nối backe
 |---|---|---|
 | Hồ sơ trẻ (nhóm máu, bệnh nền, dị ứng, thói quen) | `/parent/children` | ✅ |
 | Tìm người giữ trẻ theo kỹ năng, từ khóa | `/parent/search` | ✅ |
-| Chi tiết người giữ trẻ (kỹ năng, bảng giá) | `/parent/caregiver/[id]` | ✅ |
-| Đặt lịch, tự tính tổng tiền và cọc 30% | `/parent/booking` | ✅ |
+| Chi tiết người giữ trẻ (kỹ năng, bảng giá, lịch rảnh) | `/parent/caregiver/[id]` | ✅ |
+| Đặt lịch: chọn bé, gói dịch vụ, khung giờ theo lịch rảnh; tính tiền và cọc 30% | `/parent/booking?caregiverId=` | ✅ |
+| Đơn của tôi: trạng thái đơn, thông tin chuyển khoản cọc, hủy đơn | `/parent/bookings` | ✅ |
 | Theo dõi nhật ký ca làm | `/parent/daily-log` | ✅ |
 | Hồ sơ cá nhân | `/parent/profile` | ✅ |
 | Chat 1-1 | `/parent/chat` | 🟡 |
@@ -178,6 +179,7 @@ Base URL: `http://127.0.0.1:8000/api`. Các endpoint có vai trò yêu cầu hea
 | GET | `/bookings` | Phụ huynh, Người giữ trẻ |
 | POST | `/bookings` | Phụ huynh |
 | PATCH | `/bookings/{id}/status` | Người giữ trẻ |
+| PATCH | `/bookings/{id}/cancel` | Phụ huynh |
 | GET | `/bookings/{id}/family-profile` | Người giữ trẻ |
 | GET | `/daily-logs` | Phụ huynh, Người giữ trẻ |
 | POST | `/daily-logs` | Người giữ trẻ |
