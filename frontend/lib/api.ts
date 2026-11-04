@@ -548,18 +548,17 @@ export async function createDailyLog(payload: {
   don_dat_lich_id: number;
   loai_nhat_ky: string;
   noi_dung: string;
-  nguoi_dung_id?: number;
-}) {
-  try {
-    const res = await apiFetch(`${API_BASE_URL}/api/daily-logs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error("Failed to send daily log");
-    return await res.json();
-  } catch (error) {
-    console.error("createDailyLog error:", error);
-    return null;
+}): Promise<DailyLogEntry> {
+  const res = await apiFetch(`${API_BASE_URL}/api/daily-logs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = (await res.json().catch(() => null)) as
+    | { message?: string; data?: DailyLogEntry }
+    | null;
+  if (!res.ok || !result?.data) {
+    throw new Error(result?.message || "Không thể gửi nhật ký ca làm.");
   }
+  return result.data;
 }

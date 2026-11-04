@@ -68,6 +68,13 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Múi giờ nghiệp vụ: giờ người dùng nhập (đặt lịch), lịch rảnh hằng tuần
+    | và giờ hiển thị đều tính theo múi giờ này. Dữ liệu trong DB vẫn lưu
+    | dạng TIMESTAMPTZ theo UTC.
+    */
+    'business_timezone' => env('APP_BUSINESS_TIMEZONE', 'Asia/Ho_Chi_Minh'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

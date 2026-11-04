@@ -39,6 +39,9 @@ interface LoadedCaregiver {
   pricing_packages?: PricingPackage[];
 }
 
+// Việt Nam không dùng giờ mùa hè nên offset cố định +07:00.
+const VIETNAM_UTC_OFFSET = "+07:00";
+
 export default function BookingPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -145,8 +148,9 @@ export default function BookingPage() {
         nguoi_giu_tre_id: caregiverId,
         tre_nho_id: selectedChildId,
         bang_gia_dich_vu_id: selectedPricing.id,
-        thoi_gian_bat_dau: `${bookingDate}T${startTime}:00`,
-        thoi_gian_ket_thuc: `${bookingDate}T${endTime}:00`,
+        // Giờ nhập là giờ Việt Nam; gửi kèm offset để backend không hiểu nhầm thành UTC.
+        thoi_gian_bat_dau: `${bookingDate}T${startTime}:00${VIETNAM_UTC_OFFSET}`,
+        thoi_gian_ket_thuc: `${bookingDate}T${endTime}:00${VIETNAM_UTC_OFFSET}`,
         ghi_chu_yeu_cau: [
           `Địa chỉ chăm sóc: ${address}`,
           specialSkills.length > 0 ? `Kỹ năng mong muốn: ${specialSkills.join(", ")}` : "",

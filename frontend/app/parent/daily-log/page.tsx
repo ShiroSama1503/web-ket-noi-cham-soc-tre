@@ -24,6 +24,17 @@ interface LogEntry {
   caregiver: string;
 }
 
+// Nhãn hiển thị cho cột nhat_ky_ca_lam.loai_nhat_ky.
+const LOG_TYPE_LABELS: Record<string, string> = {
+  BAT_DAU_CA: "Bắt đầu ca",
+  CAP_NHAT: "Cập nhật",
+  AN_UONG: "Bữa ăn",
+  HOC_TAP: "Học tập",
+  SUC_KHOE: "Sức khỏe",
+  KET_THUC_CA: "Kết thúc ca",
+  KHAC: "Khác",
+};
+
 export default function DailyLogTimelinePage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -39,7 +50,7 @@ export default function DailyLogTimelinePage() {
             id: l.id,
             time: timeStr,
             category: (l.loai_nhat_ky === "AN_UONG" ? "AN_UONG" : (l.loai_nhat_ky === "HOC_TAP" ? "HOC_TAP" : "CHECKIN")),
-            categoryLabel: l.loai_nhat_ky || "Cập nhật",
+            categoryLabel: LOG_TYPE_LABELS[l.loai_nhat_ky] ?? "Cập nhật",
             title: l.loai_nhat_ky === "AN_UONG" ? "Bữa ăn của bé" : (l.loai_nhat_ky === "HOC_TAP" ? "Hoạt động học tập & vui chơi" : "Cập nhật ca làm"),
             description: l.noi_dung,
             imageEmoji: l.loai_nhat_ky === "AN_UONG" ? "🍲" : (l.loai_nhat_ky === "HOC_TAP" ? "📚" : "🏠"),

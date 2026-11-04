@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { getDailyLogs, createDailyLog, DailyLogEntry } from "@/lib/api";
+import { getBookings, getDailyLogs, createDailyLog, DailyLogEntry } from "@/lib/api";
 
 interface LogEntry {
   id: string;
@@ -14,52 +14,108 @@ interface LogEntry {
   sentAt?: string;
 }
 
+interface ShiftBooking {
+  id: number;
+  trang_thai: string;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  ten_tre?: string | null;
+  ten_phu_huynh?: string | null;
+}
+
+// Giá trị phải khớp CHECK constraint của cột nhat_ky_ca_lam.loai_nhat_ky.
 const QUICK_TAGS = [
-  { label: "Bữa ăn", icon: "🍱" },
-  { label: "Học tập", icon: "📚" },
-  { label: "Vận động ngoài trời", icon: "🏃" },
-  { label: "Ngủ trưa", icon: "😴" },
-  { label: "Vệ sinh", icon: "🛁" },
-  { label: "Vui chơi", icon: "🎨" },
-];
+  { value: "BAT_DAU_CA", label: "Bắt đầu ca", icon: "🟢" },
+  { value: "AN_UONG", label: "Bữa ăn", icon: "🍱" },
+  { value: "HOC_TAP", label: "Học tập", icon: "📚" },
+  { value: "SUC_KHOE", label: "Sức khỏe", icon: "🩺" },
+  { value: "CAP_NHAT", label: "Cập nhật", icon: "📝" },
+  { value: "KHAC", label: "Khác", icon: "🎨" },
+  { value: "KET_THUC_CA", label: "Kết thúc ca", icon: "🏁" },
+] as const;
+
+// Trạng thái cho phép ghi nhật ký (khớp với kiểm tra ở backend).
+const LOGGABLE_STATUSES = ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"];
+
+function findTag(value: string) {
+  return QUICK_TAGS.find((tag) => tag.value === value);
+}
+
+function formatTime(value: string) {
+  return new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function toLogEntry(log: DailyLogEntry): LogEntry {
+  const time = log.thoi_diem ? formatTime(log.thoi_diem) : "--:--";
+  const tag = findTag(log.loai_nhat_ky);
+  return {
+    id: `l${log.id}`,
+    time,
+    tag: tag?.label ?? log.loai_nhat_ky,
+    tagIcon: tag?.icon ?? "📝",
+    description: log.noi_dung,
+    sentAt: time,
+  };
+}
+
+function describeShift(booking: ShiftBooking) {
+  const start = new Date(booking.thoi_gian_bat_dau);
+  const date = start.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" });
+  return `#${booking.id} · ${booking.ten_tre ?? "Bé"} · ${date} ${formatTime(booking.thoi_gian_bat_dau)}–${formatTime(booking.thoi_gian_ket_thuc)}`;
+}
 
 export default function CaregiverDailyLogPage() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
-  const activeBookingId: number | null = null;
+  const [shifts, setShifts] = useState<ShiftBooking[]>([]);
+  const [activeBookingId, setActiveBookingId] = useState<number | null>(null);
+  const [loadingShifts, setLoadingShifts] = useState(true);
+
+  // Tải các ca có thể ghi nhật ký; mặc định chọn ca đang diễn ra hoặc ca sắp tới gần nhất.
   useEffect(() => {
     let isMounted = true;
-    async function fetchLogs() {
-      try {
-        const dbLogs = await getDailyLogs();
-        if (isMounted && dbLogs && dbLogs.length > 0) {
-          const mapped: LogEntry[] = dbLogs.map((l: DailyLogEntry) => {
-            const timeStr = l.thoi_diem ? new Date(l.thoi_diem).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "08:00";
-            return {
-              id: "l" + l.id,
-              time: timeStr,
-              tag: l.loai_nhat_ky || "Cập nhật",
-              tagIcon: l.loai_nhat_ky === "AN_UONG" ? "🍱" : (l.loai_nhat_ky === "HOC_TAP" ? "🎨" : "📝"),
-              description: l.noi_dung,
-              sentAt: timeStr,
-            };
-          });
-          setEntries(mapped);
-        }
-      } catch (err) {
-        console.warn("Could not load daily logs from DB:", err);
-      }
-    }
-    fetchLogs();
+    getBookings()
+      .then((bookings: ShiftBooking[]) => {
+        if (!isMounted) return;
+        const nowMs = Date.now();
+        const eligible = bookings
+          .filter((b) => LOGGABLE_STATUSES.includes(b.trang_thai))
+          .filter((b) => new Date(b.thoi_gian_ket_thuc).getTime() >= nowMs - 24 * 60 * 60 * 1000)
+          .sort((a, b) => new Date(a.thoi_gian_bat_dau).getTime() - new Date(b.thoi_gian_bat_dau).getTime());
+        setShifts(eligible);
+        const current = eligible.find(
+          (b) =>
+            new Date(b.thoi_gian_bat_dau).getTime() <= nowMs &&
+            new Date(b.thoi_gian_ket_thuc).getTime() >= nowMs,
+        );
+        setActiveBookingId((current ?? eligible[0])?.id ?? null);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingShifts(false);
+      });
     return () => {
       isMounted = false;
     };
   }, []);
 
+  // Tải nhật ký của ca đang chọn.
+  useEffect(() => {
+    if (!activeBookingId) return;
+    let isMounted = true;
+    getDailyLogs(activeBookingId)
+      .then((dbLogs) => {
+        if (isMounted) setEntries(dbLogs.map(toLogEntry));
+      })
+      .catch((err) => console.warn("Could not load daily logs:", err));
+    return () => {
+      isMounted = false;
+    };
+  }, [activeBookingId]);
+
   const [selectedTag, setSelectedTag] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
-  const [activeShift] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   // 1. Giữ lại biến now trong State để dòng 222 không bị lỗi thiếu biến
   const [now, setNow] = useState<Date | null>(null);
@@ -86,43 +142,36 @@ export default function CaregiverDailyLogPage() {
     ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
     : "--:--";
 
+  const activeShift = shifts.find((b) => b.id === activeBookingId);
+  const isInShift = Boolean(
+    activeShift &&
+      now &&
+      new Date(activeShift.thoi_gian_bat_dau) <= now &&
+      new Date(activeShift.thoi_gian_ket_thuc) >= now,
+  );
+
   const handleSendLog = async () => {
-    if (!selectedTag || !description.trim()) return;
-    if (!activeBookingId) {
-      alert("Chưa có ca làm đang hoạt động để ghi nhật ký.");
-      return;
-    }
+    if (!selectedTag || !description.trim() || !activeBookingId) return;
     setIsSending(true);
+    setSendError(null);
 
     try {
-      await createDailyLog({
+      const saved = await createDailyLog({
         don_dat_lich_id: activeBookingId,
         loai_nhat_ky: selectedTag,
         noi_dung: description.trim(),
       });
+      // Chỉ thêm vào timeline khi backend đã lưu thành công.
+      setEntries((prev) => [...prev, toLogEntry(saved)]);
+      setDescription("");
+      setSelectedTag("");
+      setSentSuccess(true);
+      setTimeout(() => setSentSuccess(false), 3000);
     } catch (err) {
-      console.warn("Could not send daily log to DB:", err);
+      setSendError(err instanceof Error ? err.message : "Không thể gửi nhật ký ca làm.");
+    } finally {
+      setIsSending(false);
     }
-
-    // Lấy chính xác thời điểm người dùng bấm nút gửi
-    const submitDate = new Date();
-    const sendTime = `${String(submitDate.getHours()).padStart(2, "0")}:${String(submitDate.getMinutes()).padStart(2, "0")}`;
-
-    const newEntry: LogEntry = {
-      id: `e${Date.now()}`,
-      time: sendTime,
-      tag: selectedTag,
-      tagIcon: QUICK_TAGS.find((t) => t.label === selectedTag)?.icon || "📝",
-      description: description.trim(),
-      sentAt: sendTime,
-    };
-
-    setEntries((prev) => [...prev, newEntry]);
-    setDescription("");
-    setSelectedTag("");
-    setIsSending(false);
-    setSentSuccess(true);
-    setTimeout(() => setSentSuccess(false), 3000);
   };
 
   return (
@@ -142,7 +191,7 @@ export default function CaregiverDailyLogPage() {
           <h1 className="text-3xl font-bold text-slate-900">Nhật Ký Ca Làm</h1>
           <p className="text-slate-500 mt-1">Cập nhật hoạt động của bé để phụ huynh an tâm</p>
         </div>
-        {activeShift && (
+        {isInShift && (
           <div className="flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-200 rounded-2xl text-green-700 font-semibold text-sm">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
             Đang trong ca
@@ -155,6 +204,39 @@ export default function CaregiverDailyLogPage() {
         <div className="lg:col-span-2">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sticky top-24">
             <h2 className="text-lg font-bold text-slate-900 mb-5">Thêm nhật ký mới</h2>
+
+            {/* Chọn ca làm */}
+            <div className="mb-5">
+              <label htmlFor="shift-select" className="block text-base font-semibold text-slate-800 mb-2">
+                Ca làm
+              </label>
+              {loadingShifts ? (
+                <p className="text-sm text-slate-500">Đang tải ca làm...</p>
+              ) : shifts.length === 0 ? (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  Bạn chưa có ca làm nào đã được nhận để ghi nhật ký.
+                </p>
+              ) : (
+                <select
+                  id="shift-select"
+                  value={activeBookingId ?? ""}
+                  onChange={(e) => setActiveBookingId(Number(e.target.value) || null)}
+                  className="w-full h-12 px-3 rounded-xl border-2 border-slate-200 focus:border-teal-600 focus:outline-none text-base text-slate-800 bg-white"
+                >
+                  {shifts.map((shift) => (
+                    <option key={shift.id} value={shift.id}>
+                      {describeShift(shift)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {sendError && (
+              <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                {sendError}
+              </div>
+            )}
 
             {/* Photo Upload */}
             <div className="mb-5">
@@ -178,10 +260,10 @@ export default function CaregiverDailyLogPage() {
               <div className="grid grid-cols-2 gap-2">
                 {QUICK_TAGS.map((tag) => (
                   <button
-                    key={tag.label}
-                    id={`tag-${tag.label}`}
-                    onClick={() => setSelectedTag(tag.label === selectedTag ? "" : tag.label)}
-                    className={`h-12 px-3 rounded-xl border-2 text-sm font-semibold flex items-center gap-2 transition-all ${selectedTag === tag.label
+                    key={tag.value}
+                    id={`tag-${tag.value}`}
+                    onClick={() => setSelectedTag(tag.value === selectedTag ? "" : tag.value)}
+                    className={`h-12 px-3 rounded-xl border-2 text-sm font-semibold flex items-center gap-2 transition-all ${selectedTag === tag.value
                       ? "border-teal-500 bg-teal-50 text-teal-700"
                       : "border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50"
                       }`}
@@ -212,7 +294,7 @@ export default function CaregiverDailyLogPage() {
             <button
               id="send-log-btn"
               onClick={handleSendLog}
-              disabled={!selectedTag || !description.trim() || isSending}
+              disabled={!activeBookingId || !selectedTag || !description.trim() || isSending}
               className="w-full h-14 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isSending ? (
@@ -252,7 +334,7 @@ export default function CaregiverDailyLogPage() {
         <div className="lg:col-span-3">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
             <h2 className="text-lg font-bold text-slate-900 mb-6">
-              Nhật ký hôm nay — {now?.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" })}
+              {activeShift ? `Nhật ký ca ${describeShift(activeShift)}` : "Nhật ký ca làm"}
             </h2>
 
             {entries.length === 0 ? (
@@ -262,7 +344,7 @@ export default function CaregiverDailyLogPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                   </svg>
                 </div>
-                <p className="text-slate-500">Chưa có nhật ký nào hôm nay. Bắt đầu cập nhật ngay!</p>
+                <p className="text-slate-500">Chưa có nhật ký nào cho ca này. Bắt đầu cập nhật ngay!</p>
               </div>
             ) : (
               <div className="relative">
