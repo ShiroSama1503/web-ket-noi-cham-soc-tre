@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { useEffect } from "react";
 import {
   Heart,
   Search,
@@ -18,50 +17,19 @@ import {
   Users
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
-import {
-  ApplicationRole,
-  getApplicationRole,
-} from "@/lib/auth-role";
+import { clearCachedRole } from "@/lib/auth-role";
+import { useApplicationSession } from "@/lib/use-application-session";
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [email, setEmail] = useState<string | null>(null);
-  const [role, setRole] = useState<ApplicationRole | null>(null);
-
-  useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-    const loadAccount = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const user = session?.user ?? null;
-      setEmail(user?.email ?? null);
-      setRole(
-        user && session
-          ? await getApplicationRole(session.access_token).catch(() => null)
-          : null,
-      );
-    };
-    loadAccount();
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user?.email ?? null);
-      if (!session?.user) {
-        setRole(null);
-      } else {
-        getApplicationRole(session.access_token)
-          .then(setRole)
-          .catch(() => setRole(null));
-      }
-    });
-
-    return () => subscription.subscription.unsubscribe();
-  }, []);
+  const { email, role } = useApplicationSession();
 
   async function handleSignOut() {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
+    clearCachedRole();
     router.push("/");
   }
 

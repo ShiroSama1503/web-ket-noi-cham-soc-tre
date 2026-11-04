@@ -53,6 +53,114 @@ export async function getApplicationRole(
   throw new ApplicationRoleError(message, response.status);
 }
 
+// ---------------------------------------------------------------------------
+// Bộ nhớ vai trò theo phiên trình duyệt.
+//
+// Vai trò của một tài khoản không đổi, nhưng trước đây AppTaskbar, Navbar và
+// RoleGuard đều tự gọi GET /api/auth/me ở mỗi lần tải trang / đổi tab, khiến
+// thanh điều hướng lúc hiện lúc mất. Kết quả được nhớ theo user id (bộ nhớ +
+// sessionStorage) và các request trùng nhau được gộp làm một.
+// ---------------------------------------------------------------------------
+
+const ROLE_CACHE_KEY = "carenest.applicationRole";
+
+type CachedRole = { userId: string; role: ApplicationRole };
+
+let memoryRole: CachedRole | null = null;
+const inflightRoles = new Map<string, Promise<ApplicationRole | null>>();
+
+function readStoredRole(): CachedRole | null {
+  if (memoryRole) return memoryRole;
+  try {
+    const raw = window.sessionStorage.getItem(ROLE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedRole>;
+    const role = normalizeApplicationRole(parsed.role);
+    if (typeof parsed.userId === "string" && role) {
+      memoryRole = { userId: parsed.userId, role };
+      return memoryRole;
+    }
+  } catch {
+    // sessionStorage có thể bị chặn (chế độ riêng tư...): chỉ dùng bộ nhớ.
+  }
+  return null;
+}
+
+function writeCachedRole(userId: string, role: ApplicationRole) {
+  memoryRole = { userId, role };
+  try {
+    window.sessionStorage.setItem(ROLE_CACHE_KEY, JSON.stringify(memoryRole));
+  } catch {
+    // Bỏ qua: vẫn còn bản trong bộ nhớ.
+  }
+}
+
+/** Vai trò đã biết của user này (null nếu chưa có hoặc là user khác). */
+export function readCachedRole(userId: string): ApplicationRole | null {
+  if (typeof window === "undefined") return null;
+  const cached = readStoredRole();
+  return cached?.userId === userId ? cached.role : null;
+}
+
+/** Xóa vai trò đã nhớ (gọi khi đăng xuất / phiên không còn hợp lệ). */
+export function clearCachedRole() {
+  memoryRole = null;
+  inflightRoles.clear();
+  try {
+    window.sessionStorage.removeItem(ROLE_CACHE_KEY);
+  } catch {
+    // Bỏ qua.
+  }
+}
+
+/** Lỗi cho biết phiên / tài khoản thật sự không hợp lệ (không phải lỗi mạng tạm thời). */
+export function isAuthRoleError(error: unknown) {
+  return (
+    error instanceof ApplicationRoleError &&
+    [401, 403, 404].includes(error.status)
+  );
+}
+
+/**
+ * Lấy vai trò của phiên hiện tại.
+ * - Mặc định dùng vai trò đã nhớ nếu có; `force: true` luôn hỏi lại backend.
+ * - Các lời gọi cùng lúc cho cùng user dùng chung một request.
+ * - Lỗi 401/403/404: xóa vai trò đã nhớ và ném lỗi.
+ * - Lỗi tạm thời (backend chưa chạy, 5xx, mất mạng): trả về vai trò đã nhớ nếu có.
+ */
+export async function resolveApplicationRole(
+  session: { access_token: string; user: { id: string } },
+  options: { force?: boolean } = {},
+): Promise<ApplicationRole | null> {
+  const userId = session.user.id;
+  const cached = readCachedRole(userId);
+  if (cached && !options.force) return cached;
+
+  const pending = inflightRoles.get(userId);
+  if (pending) return pending;
+
+  const request = getApplicationRole(session.access_token)
+    .then((role) => {
+      if (role) writeCachedRole(userId, role);
+      else clearCachedRole();
+      return role;
+    })
+    .catch((error: unknown) => {
+      if (isAuthRoleError(error)) {
+        clearCachedRole();
+        throw error;
+      }
+      if (cached) return cached;
+      throw error;
+    })
+    .finally(() => {
+      inflightRoles.delete(userId);
+    });
+
+  inflightRoles.set(userId, request);
+  return request;
+}
+
 export async function getOrCreateApplicationRole(
   accessToken: string,
   metadata: Record<string, unknown> | undefined,

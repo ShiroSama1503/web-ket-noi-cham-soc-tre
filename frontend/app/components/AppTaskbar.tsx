@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Baby,
   CalendarCheck,
@@ -19,7 +19,8 @@ import {
   WalletCards,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { ApplicationRole, getApplicationRole } from "@/lib/auth-role";
+import { clearCachedRole } from "@/lib/auth-role";
+import { useApplicationSession } from "@/lib/use-application-session";
 
 type TaskbarItem = {
   href: string;
@@ -59,65 +60,16 @@ function ClipboardIcon() {
 export default function AppTaskbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [role, setRole] = useState<ApplicationRole | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
-  const [sessionReady, setSessionReady] = useState(false);
+  const { ready: sessionReady, email, role } = useApplicationSession();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const supabase = useMemo(() => createClient(), []);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadSession() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!active) return;
-      setEmail(session?.user.email ?? null);
-      if (session) {
-        setRole(await getApplicationRole(session.access_token).catch(() => null));
-      } else {
-        setRole(null);
-      }
-      setSessionReady(true);
-    }
-
-    loadSession();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user.email ?? null);
-      if (!session) {
-        setRole(null);
-        setSessionReady(true);
-        return;
-      }
-      setSessionReady(false);
-      getApplicationRole(session.access_token)
-        .then((resolvedRole) => {
-          setRole(resolvedRole);
-          setSessionReady(true);
-        })
-        .catch(() => {
-          setRole(null);
-          setSessionReady(true);
-        });
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, [supabase]);
 
   async function handleSignOut() {
     setLoggingOut(true);
     const { error } = await supabase.auth.signOut();
     if (!error) {
-      setEmail(null);
-      setRole(null);
+      clearCachedRole();
       router.push("/");
       router.refresh();
     }
