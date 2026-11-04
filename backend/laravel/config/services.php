@@ -38,6 +38,10 @@ return [
     'supabase' => [
         'url' => env('SUPABASE_URL'),
         'publishable_key' => env('SUPABASE_PUBLISHABLE_KEY'),
+        // Nhớ kết quả xác thực access token để không gọi Supabase Auth ở mỗi request.
+        // 0 = tắt. Token bị thu hồi vẫn được chấp nhận tối đa chừng này giây.
+        'token_cache_seconds' => (int) env('SUPABASE_TOKEN_CACHE_SECONDS', 60),
+        'token_cache_store' => env('SUPABASE_TOKEN_CACHE_STORE', 'file'),
     ],
 
     'booking_payment' => [
