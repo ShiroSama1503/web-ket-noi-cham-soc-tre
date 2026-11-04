@@ -109,7 +109,6 @@ Chi tiết từng bước (lấy connection string, cấu hình Storage, RLS): x
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
 ```
 
 ```bash
