@@ -1150,13 +1150,12 @@ Route::patch('/auth/profile', function (Request $request) {
         return $phoneError('Số điện thoại đã được tài khoản khác sử dụng.');
     }
 
-    try {
-        DB::transaction(function () use ($user, $validated, $phone): void {
-            DB::table('nguoi_dung')->where('id', $user->id)->update([
-                'ho_ten' => $validated['ho_ten'],
-                'so_dien_thoai' => $phone,
-                'updated_at' => now(),
-            ]);
+    DB::transaction(function () use ($user, $validated, $phone): void {
+        DB::table('nguoi_dung')->where('id', $user->id)->update([
+            'ho_ten' => $validated['ho_ten'],
+            'so_dien_thoai' => $phone,
+            'updated_at' => now(),
+        ]);
 
         if ($user->vai_tro === 'PHU_HUYNH') {
             DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->update([
