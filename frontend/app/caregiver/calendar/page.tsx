@@ -24,6 +24,21 @@ const initialSlots: SlotState[][] = TIME_SLOTS.map(() =>
   DAYS.map(() => 0 as SlotState)
 );
 
+function getMonday(date: Date) {
+  const monday = new Date(date);
+  const day = monday.getDay() || 7;
+  monday.setDate(monday.getDate() - day + 1);
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+}
+
+function formatDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function CaregiverCalendarPage() {
   const [slots, setSlots] = useState<SlotState[][]>(
     initialSlots.map((row) => [...row])
@@ -32,17 +47,22 @@ export default function CaregiverCalendarPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Track current week offset
-  const [weekOffset] = useState(0);
-  const [today, setToday] = useState<Date | null>(null);
+  const [weekStart, setWeekStart] = useState("");
+  const weekEnd = weekStart ? new Date(`${weekStart}T00:00:00`) : null;
+  if (weekEnd) weekEnd.setDate(weekEnd.getDate() + 6);
   useEffect(() => {
-    const todayTimer = window.setTimeout(() => setToday(new Date()), 0);
-
+    const timer = window.setTimeout(() => setWeekStart(formatDate(getMonday(new Date()))), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!weekStart) return;
     let isMounted = true;
-    getCaregiverAvailability()
-      .then(({ slots: availableSlots, booked }) => {
+    getCaregiverAvailability(weekStart)
+      .then(({ slots: availableSlots, booked, hasSchedule }) => {
         if (!isMounted) return;
-        const nextSlots = initialSlots.map((row) => [...row]);
+        const nextSlots = TIME_SLOTS.map(() =>
+          DAYS.map(() => (hasSchedule ? 0 : 1) as SlotState),
+        );
         availableSlots.forEach((slot) => {
           const row = TIME_SLOTS.indexOf(`${slot.start.slice(0, 5)} - ${slot.end.slice(0, 5)}`);
           const col = slot.day - 1;
@@ -70,21 +90,14 @@ export default function CaregiverCalendarPage() {
         if (isMounted) setIsLoading(false);
       });
 
-    return () => {
-      window.clearTimeout(todayTimer);
-      isMounted = false;
-    };
-  }, []);
+    return () => { isMounted = false; };
+  }, [weekStart]);
   const getWeekLabel = () => {
-    if (!today) return "...";
-    const start = new Date(today);
-    start.setDate(today.getDate() - today.getDay() + 1 + weekOffset * 7);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
+    if (!weekStart || !weekEnd) return "...";
     const fmt = (d: Date) =>
       d.toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" });
 
-    return `${fmt(start)} – ${fmt(end)}`;
+    return `${fmt(new Date(`${weekStart}T00:00:00`))} – ${fmt(weekEnd)}`;
   };
 
   const toggleSlot = (row: number, col: number) => {
@@ -100,6 +113,10 @@ export default function CaregiverCalendarPage() {
     setSlots(updated);
   };
 
+  const setAllEditableSlots = (state: 0 | 1) => {
+    setSlots((current) => current.map((row) => row.map((cell) => cell === 2 ? 2 : state)));
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     setErrorMessage(null);
@@ -112,7 +129,7 @@ export default function CaregiverCalendarPage() {
           return [{ day: colIndex + 1, start, end }];
         }),
       );
-      await updateCaregiverAvailability(selectedSlots);
+      await updateCaregiverAvailability(selectedSlots, weekStart);
       setSaveSuccess(true);
       window.setTimeout(() => setSaveSuccess(false), 3000);
     } catch (error: unknown) {
@@ -159,8 +176,10 @@ export default function CaregiverCalendarPage() {
           <p className="text-slate-500 mt-1">Nhấp vào ô để bật/tắt giờ rảnh của bạn</p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="px-4 py-2 bg-white rounded-xl border border-slate-200 text-sm font-medium text-slate-700">
-            📅 Tuần {getWeekLabel()}
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={!weekStart} onClick={() => setWeekStart((current) => { const next = new Date(`${current}T00:00:00`); next.setDate(next.getDate() - 7); return formatDate(next); })} className="h-10 w-10 rounded-xl border border-slate-200 bg-white text-lg font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" aria-label="Tuần trước">‹</button>
+            <div className="px-4 py-2 bg-white rounded-xl border border-slate-200 text-sm font-medium text-slate-700">📅 Tuần {getWeekLabel()}</div>
+            <button type="button" disabled={!weekStart} onClick={() => setWeekStart((current) => { const next = new Date(`${current}T00:00:00`); next.setDate(next.getDate() + 7); return formatDate(next); })} className="h-10 w-10 rounded-xl border border-slate-200 bg-white text-lg font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" aria-label="Tuần sau">›</button>
           </div>
           <button
             id="save-calendar-btn"
@@ -187,6 +206,11 @@ export default function CaregiverCalendarPage() {
               </>
             )}
           </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap justify-end gap-3">
+          <button type="button" onClick={() => setAllEditableSlots(1)} disabled={isLoading || isSaving} className="rounded-xl border border-green-300 bg-green-50 px-4 py-2 text-sm font-bold text-green-700 disabled:opacity-50">Chọn rảnh toàn bộ</button>
+          <button type="button" onClick={() => setAllEditableSlots(0)} disabled={isLoading || isSaving} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50">Chọn bận toàn bộ</button>
         </div>
       </div>
 

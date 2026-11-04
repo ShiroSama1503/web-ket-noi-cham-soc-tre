@@ -450,16 +450,19 @@ export async function getBookingFamilyProfile(
   return result as FamilyProfileResponse;
 }
 
-export async function getCaregiverAvailability(): Promise<{
+export async function getCaregiverAvailability(weekStart?: string): Promise<{
   slots: AvailabilitySlot[];
   booked: AvailabilitySlot[];
+  hasSchedule: boolean;
 }> {
-  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/availability`, {
+  const query = weekStart ? `?week_start=${encodeURIComponent(weekStart)}` : "";
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/availability${query}`, {
     cache: "no-store",
   });
   const result = (await res.json().catch(() => null)) as {
     slots?: AvailabilitySlot[];
     booked?: AvailabilitySlot[];
+    has_schedule?: boolean;
     message?: string;
   } | null;
   if (!res.ok) {
@@ -468,16 +471,18 @@ export async function getCaregiverAvailability(): Promise<{
   return {
     slots: result?.slots || [],
     booked: result?.booked || [],
+    hasSchedule: result?.has_schedule ?? false,
   };
 }
 
 export async function updateCaregiverAvailability(
   slots: AvailabilitySlot[],
+  weekStart: string,
 ): Promise<void> {
   const res = await apiFetch(`${API_BASE_URL}/api/caregiver/availability`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ slots }),
+    body: JSON.stringify({ slots, week_start: weekStart }),
   });
   const result = (await res.json().catch(() => null)) as {
     message?: string;

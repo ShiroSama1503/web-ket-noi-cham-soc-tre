@@ -1572,9 +1572,34 @@ Route::get('/caregiver/availability', function (Request $request) {
         ->first();
     abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
 
+    $weekStart = $request->query('week_start')
+        ? Carbon::createFromFormat('Y-m-d', $request->query('week_start'))->startOfDay()
+        : now()->startOfWeek(Carbon::MONDAY);
+    $weekEnd = $weekStart->copy()->addDays(6)->endOfDay();
+    $exactSchedule = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->whereDate('ngay_hieu_luc_tu', $weekStart->toDateString())
+        ->whereDate('ngay_hieu_luc_den', $weekEnd->toDateString());
+    $legacySchedule = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->whereNull('ngay_hieu_luc_tu')
+        ->whereNull('ngay_hieu_luc_den');
+    $isCurrentWeek = $weekStart->toDateString() === now()->startOfWeek(Carbon::MONDAY)->toDateString();
+    $hasSchedule = $exactSchedule->exists() || ($isCurrentWeek && $legacySchedule->exists());
     $slots = DB::table('lich_ranh_hang_tuan')
         ->where('nguoi_giu_tre_id', $caregiver->id)
         ->where('dang_hoat_dong', true)
+        ->where(function ($query) use ($weekStart, $weekEnd) {
+            $query->where(function ($exact) use ($weekStart, $weekEnd) {
+                $exact->whereDate('ngay_hieu_luc_tu', $weekStart->toDateString())
+                    ->whereDate('ngay_hieu_luc_den', $weekEnd->toDateString());
+            });
+            if ($weekStart->toDateString() === now()->startOfWeek(Carbon::MONDAY)->toDateString()) {
+                $query->orWhere(function ($legacy) {
+                    $legacy->whereNull('ngay_hieu_luc_tu')->whereNull('ngay_hieu_luc_den');
+                });
+            }
+        })
         ->select('id', 'thu_trong_tuan as day', 'gio_bat_dau as start', 'gio_ket_thuc as end')
         ->orderBy('thu_trong_tuan')
         ->orderBy('gio_bat_dau')
@@ -1583,7 +1608,8 @@ Route::get('/caregiver/availability', function (Request $request) {
     $booked = DB::table('don_dat_lich')
         ->where('nguoi_giu_tre_id', $caregiver->id)
         ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
-        ->where('thoi_gian_ket_thuc', '>=', now())
+        ->where('thoi_gian_bat_dau', '<', BusinessTime::toDb($weekEnd))
+        ->where('thoi_gian_ket_thuc', '>', BusinessTime::toDb($weekStart))
         ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
         ->get()
         ->flatMap(function ($booking) {
@@ -1611,6 +1637,7 @@ Route::get('/caregiver/availability', function (Request $request) {
     return response()->json([
         'slots' => $slots,
         'booked' => $booked,
+        'has_schedule' => $hasSchedule,
     ]);
 })->middleware([
     ValidateSupabaseToken::class,
@@ -1620,11 +1647,15 @@ Route::get('/caregiver/availability', function (Request $request) {
 Route::put('/caregiver/availability', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $validated = $request->validate([
-        'slots' => 'required|array',
+        'slots' => 'present|array',
+        'week_start' => ['required', 'date_format:Y-m-d'],
         'slots.*.day' => 'required|integer|between:1,7',
         'slots.*.start' => ['required', 'date_format:H:i'],
         'slots.*.end' => ['required', 'date_format:H:i'],
     ]);
+    $weekStart = Carbon::createFromFormat('Y-m-d', $validated['week_start'])->startOfDay();
+    abort_if($weekStart->dayOfWeekIso !== 1, 422, 'Ngày bắt đầu tuần phải là thứ Hai.');
+    $weekEnd = $weekStart->copy()->addDays(6)->endOfDay();
 
     $caregiver = DB::table('nguoi_giu_tre')
         ->where('nguoi_dung_id', $user->id)
@@ -1648,7 +1679,8 @@ Route::put('/caregiver/availability', function (Request $request) {
     $booked = DB::table('don_dat_lich')
         ->where('nguoi_giu_tre_id', $caregiver->id)
         ->whereIn('trang_thai', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'WAITING_PARENT_CONFIRMATION'])
-        ->where('thoi_gian_ket_thuc', '>=', now())
+        ->where('thoi_gian_bat_dau', '<', BusinessTime::toDb($weekEnd))
+        ->where('thoi_gian_ket_thuc', '>', BusinessTime::toDb($weekStart))
         ->select('thoi_gian_bat_dau', 'thoi_gian_ket_thuc')
         ->get()
         ->flatMap(function ($booking) {
@@ -1669,10 +1701,20 @@ Route::put('/caregiver/availability', function (Request $request) {
         ->unique()
         ->flip();
 
-    DB::transaction(function () use ($caregiver, $desired, $booked): void {
+    DB::transaction(function () use ($caregiver, $desired, $booked, $weekStart, $weekEnd): void {
         $existing = DB::table('lich_ranh_hang_tuan')
             ->where('nguoi_giu_tre_id', $caregiver->id)
-            ->where('dang_hoat_dong', true)
+            ->where(function ($query) use ($weekStart, $weekEnd) {
+                $query->where(function ($exact) use ($weekStart, $weekEnd) {
+                    $exact->whereDate('ngay_hieu_luc_tu', $weekStart->toDateString())
+                        ->whereDate('ngay_hieu_luc_den', $weekEnd->toDateString());
+                });
+                if ($weekStart->toDateString() === now()->startOfWeek(Carbon::MONDAY)->toDateString()) {
+                    $query->orWhere(function ($legacy) {
+                        $legacy->whereNull('ngay_hieu_luc_tu')->whereNull('ngay_hieu_luc_den');
+                    });
+                }
+            })
             ->get();
 
         foreach ($existing as $slot) {
@@ -1684,7 +1726,12 @@ Route::put('/caregiver/availability', function (Request $request) {
             if (! $booked->has($key) && ! $desired->has($key)) {
                 DB::table('lich_ranh_hang_tuan')
                     ->where('id', $slot->id)
-                    ->update(['dang_hoat_dong' => false, 'updated_at' => now()]);
+                    ->update([
+                        'dang_hoat_dong' => false,
+                        'ngay_hieu_luc_tu' => $weekStart->toDateString(),
+                        'ngay_hieu_luc_den' => $weekEnd->toDateString(),
+                        'updated_at' => now(),
+                    ]);
             }
         }
 
@@ -1703,18 +1750,42 @@ Route::put('/caregiver/availability', function (Request $request) {
             if ($exists) {
                 DB::table('lich_ranh_hang_tuan')
                     ->where('id', $exists->id)
-                    ->update(['dang_hoat_dong' => true, 'updated_at' => now()]);
+                    ->update([
+                        'dang_hoat_dong' => true,
+                        'ngay_hieu_luc_tu' => $weekStart->toDateString(),
+                        'ngay_hieu_luc_den' => $weekEnd->toDateString(),
+                        'updated_at' => now(),
+                    ]);
             } else {
                 DB::table('lich_ranh_hang_tuan')->insert([
                     'nguoi_giu_tre_id' => $caregiver->id,
                     'thu_trong_tuan' => $slot['day'],
                     'gio_bat_dau' => $slot['start'],
                     'gio_ket_thuc' => $slot['end'],
+                    'ngay_hieu_luc_tu' => $weekStart->toDateString(),
+                    'ngay_hieu_luc_den' => $weekEnd->toDateString(),
                     'dang_hoat_dong' => true,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
+        }
+
+        if ($desired->isEmpty() && ! $booked->isEmpty()) {
+            return;
+        }
+        if ($desired->isEmpty()) {
+            DB::table('lich_ranh_hang_tuan')->insert([
+                'nguoi_giu_tre_id' => $caregiver->id,
+                'thu_trong_tuan' => 1,
+                'gio_bat_dau' => '06:00',
+                'gio_ket_thuc' => '08:00',
+                'ngay_hieu_luc_tu' => $weekStart->toDateString(),
+                'ngay_hieu_luc_den' => $weekEnd->toDateString(),
+                'dang_hoat_dong' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
     });
 
