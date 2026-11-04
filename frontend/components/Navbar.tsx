@@ -181,7 +181,7 @@ export default function Navbar() {
             </div>
           ) : (
             <Link
-              href="/auth"
+              href="/auth/login"
               className="flex min-h-12 items-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
             >
               Đăng nhập

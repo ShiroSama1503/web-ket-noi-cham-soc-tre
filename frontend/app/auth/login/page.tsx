@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
+  authPageUrl,
   getOrCreateApplicationRole,
-  getRoleHome,
+  postLoginPath,
 } from "@/lib/auth-role";
 
 function LoginForm() {
@@ -39,7 +40,7 @@ function LoginForm() {
           session.user.email ?? "",
         )
           .then((role) => {
-            if (role) router.replace(getRoleHome(role));
+            if (role) router.replace(postLoginPath(role, requestedRedirect));
           })
           .catch(async (caughtError) => {
             await supabase.auth.signOut();
@@ -51,7 +52,7 @@ function LoginForm() {
           });
       }
     });
-  }, [router, supabase.auth]);
+  }, [requestedRedirect, router, supabase.auth]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,13 +85,7 @@ function LoginForm() {
         data.user.user_metadata,
         data.user.email ?? email.trim(),
       );
-      const requestedPath =
-        requestedRedirect &&
-        ((role === "PHU_HUYNH" && requestedRedirect.startsWith("/parent/")) ||
-          (role === "NGUOI_GIU_TRE" && requestedRedirect.startsWith("/caregiver/")))
-          ? requestedRedirect
-          : getRoleHome(role);
-      router.push(requestedPath);
+      router.push(postLoginPath(role, requestedRedirect));
     } catch (caughtError) {
       await supabase.auth.signOut();
       setError(
@@ -212,7 +207,7 @@ function LoginForm() {
 
         <div className="mt-6 text-center text-sm text-slate-500">
           Chưa có tài khoản?{" "}
-          <Link href="/auth/register" className="text-teal-600 hover:text-teal-700 font-semibold">
+          <Link href={authPageUrl("register", requestedRedirect)} className="text-teal-600 hover:text-teal-700 font-semibold">
             Đăng ký ngay
           </Link>
         </div>

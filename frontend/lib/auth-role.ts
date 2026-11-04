@@ -210,6 +210,38 @@ export function getRoleHome(role: ApplicationRole): string {
   return role === "NGUOI_GIU_TRE" ? "/caregiver/profile" : "/";
 }
 
+// ---------------------------------------------------------------------------
+// Đăng nhập / đăng ký dùng chung một bộ trang: /auth/login và /auth/register
+// (/auth chỉ còn chuyển hướng sang /auth/login, xem next.config.ts).
+// ---------------------------------------------------------------------------
+
+/** Khu vực của đường dẫn: /parent/... -> PHU_HUYNH, /caregiver/... -> NGUOI_GIU_TRE. */
+export function roleForPath(path: string | null | undefined): ApplicationRole | null {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
+  if (path === "/parent" || path.startsWith("/parent/") || path.startsWith("/parent?")) return "PHU_HUYNH";
+  if (path === "/caregiver" || path.startsWith("/caregiver/") || path.startsWith("/caregiver?")) {
+    return "NGUOI_GIU_TRE";
+  }
+  return null;
+}
+
+/**
+ * Trang mở sau khi đăng nhập / đăng ký: trang được yêu cầu nếu thuộc đúng khu vực
+ * của vai trò (chống chuyển hướng ra ngoài hoặc sang khu vực khác), ngược lại là
+ * trang mặc định của vai trò.
+ */
+export function postLoginPath(role: ApplicationRole, requested: string | null | undefined): string {
+  return requested && roleForPath(requested) === role ? requested : getRoleHome(role);
+}
+
+/** URL trang đăng nhập / đăng ký, kèm trang cần quay lại sau đó (nếu hợp lệ). */
+export function authPageUrl(page: "login" | "register", redirect?: string | null): string {
+  const base = page === "login" ? "/auth/login" : "/auth/register";
+  return redirect && roleForPath(redirect)
+    ? `${base}?redirect=${encodeURIComponent(redirect)}`
+    : base;
+}
+
 export async function createApplicationProfile(
   accessToken: string,
   name: string,

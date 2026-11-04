@@ -136,7 +136,7 @@ export default function AppTaskbar() {
             </>
           ) : (
             <Link
-              href="/auth"
+              href="/auth/login"
               aria-label="Đăng nhập"
               title="Đăng nhập"
               className="flex min-h-12 min-w-12 touch-manipulation items-center justify-center rounded-xl text-teal-700 transition duration-150 hover:bg-teal-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
