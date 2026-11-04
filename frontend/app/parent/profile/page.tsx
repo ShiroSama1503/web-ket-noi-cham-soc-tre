@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { signOutAndReload } from "@/lib/sign-out";
 import { ArrowLeft, Check, LoaderCircle, LogOut, Pencil, X } from "lucide-react";
 import { getAccountProfile, updateAccountProfile } from "@/lib/api";
-import { createClient } from "@/lib/supabase/client";
 
 export default function ParentProfilePage() {
   const [name, setName] = useState("");
@@ -18,8 +17,6 @@ export default function ParentProfilePage() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
 
   useEffect(() => {
     let active = true;
@@ -76,14 +73,12 @@ export default function ParentProfilePage() {
   async function handleSignOut() {
     setLoggingOut(true);
     setError(null);
-    const { error: signOutError } = await supabase.auth.signOut();
+    // Thành công thì tải lại toàn trang (xem lib/sign-out.ts).
+    const { error: signOutError } = await signOutAndReload("/");
     if (signOutError) {
       setError("Không thể đăng xuất. Vui lòng thử lại.");
       setLoggingOut(false);
-      return;
     }
-    // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
-    router.replace("/");
   }
 
   if (loading) {

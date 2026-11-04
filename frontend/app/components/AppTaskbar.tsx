@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { signOutAndReload } from "@/lib/sign-out";
+import { useState } from "react";
 import {
   Baby,
   CalendarCheck,
@@ -20,8 +21,6 @@ import {
   UserRound,
   WalletCards,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { clearCachedRole } from "@/lib/auth-role";
 import { useApplicationSession } from "@/lib/use-application-session";
 
 type TaskbarItem = {
@@ -63,21 +62,15 @@ function ClipboardIcon() {
 
 export default function AppTaskbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const { ready: sessionReady, email, role } = useApplicationSession();
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const supabase = useMemo(() => createClient(), []);
 
   async function handleSignOut() {
     setLoggingOut(true);
-    const { error } = await supabase.auth.signOut();
-    if (!error) {
-      clearCachedRole();
-      // Không gọi router.refresh() ngay sau khi chuyển trang (có thể hủy lệnh chuyển trang).
-      router.replace("/");
-    }
-    setLoggingOut(false);
+    // Thành công thì tải lại toàn trang (xem lib/sign-out.ts); chỉ còn ở lại trang khi lỗi.
+    const { error } = await signOutAndReload("/");
+    if (error) setLoggingOut(false);
   }
 
   const isAuthPage = pathname.startsWith("/auth");

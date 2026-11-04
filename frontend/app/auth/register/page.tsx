@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -41,6 +41,19 @@ function RegisterForm() {
   const [role, setRole] = useState<ApplicationRole>(
     () => roleForPath(requestedRedirect) ?? "PHU_HUYNH",
   );
+
+  // Đặt lại form khi Next.js ẩn trang này (cacheComponents giữ state qua <Activity>),
+  // để lần quay lại không còn nút "đang xử lý", mật khẩu cũ hay màn "Đăng ký thành công".
+  useLayoutEffect(() => {
+    return () => {
+      setLoading(false);
+      setError(null);
+      setSuccess(false);
+      setShowPassword(false);
+      setStep(1);
+      setForm((prev) => ({ ...prev, password: "", confirmPassword: "" }));
+    };
+  }, []);
 
   const update = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));

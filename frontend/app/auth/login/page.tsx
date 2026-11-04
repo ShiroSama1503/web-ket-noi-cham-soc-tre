@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +29,20 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  // next.config.ts bật cacheComponents: khi chuyển trang, Next.js chỉ ẨN trang này
+  // (React <Activity>) chứ không gỡ đi, nên state được giữ lại. Nếu không đặt lại, lần
+  // quay lại sau (VD sau khi đăng xuất, hoặc bấm Back) nút vẫn "Đang đăng nhập..." và
+  // bị khóa. Cleanup của useLayoutEffect chạy ngay khi trang bị ẩn.
+  useLayoutEffect(() => {
+    return () => {
+      setLoading(false);
+      setPassword("");
+      setShowPassword(false);
+      setError(null);
+    };
+  }, []);
+
   const callbackError = searchParams.get("error");
   const callbackErrorMessage =
     callbackError === "profile_failed"
