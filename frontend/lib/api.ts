@@ -154,15 +154,21 @@ export interface AccountProfile {
     gioi_thieu?: string | null;
     kinh_nghiem_nam?: number | null;
     dia_chi_lam_viec?: string | null;
+    tinh_thanh_id?: number | null;
+    phuong_xa_id?: number | null;
+    ten_tinh_thanh?: string | null;
+    ten_phuong_xa?: string | null;
     trang_thai_kyc?: string | null;
     dia_chi_chi_tiet?: string | null;
   } | null;
   skills?: Array<{
     id: number;
+    danh_muc_ky_nang_id: number;
     ten: string;
     nhom_ky_nang: string;
     muc_do?: string | null;
     kinh_nghiem_nam?: number | null;
+    mo_ta_kinh_nghiem?: string | null;
   }>;
 }
 
@@ -172,7 +178,86 @@ export interface AccountProfilePayload {
   gioi_thieu?: string;
   kinh_nghiem_nam?: number;
   dia_chi_lam_viec?: string;
+  tinh_thanh_id?: number | null;
+  phuong_xa_id?: number | null;
+  ten_ngan_hang?: string;
+  chu_tai_khoan?: string;
+  so_tai_khoan?: string;
   dia_chi_chi_tiet?: string;
+}
+
+export interface LocationOption {
+  id: number;
+  ten: string;
+}
+
+export async function getProvinces(): Promise<LocationOption[]> {
+  const res = await apiFetch(`${API_BASE_URL}/api/locations/provinces`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Không thể tải danh sách tỉnh/thành.");
+  const result = (await res.json()) as { data?: LocationOption[] };
+  return result.data ?? [];
+}
+
+export async function getWards(provinceId: number): Promise<LocationOption[]> {
+  const res = await apiFetch(
+    `${API_BASE_URL}/api/locations/wards?province_id=${provinceId}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) throw new Error("Không thể tải danh sách phường/xã.");
+  const result = (await res.json()) as { data?: LocationOption[] };
+  return result.data ?? [];
+}
+
+export interface CaregiverSkillPayload {
+  danh_muc_ky_nang_id: number;
+  muc_do: "CO_BAN" | "TRUNG_CAP" | "NANG_CAO" | "CHUYEN_NGHIEP";
+  kinh_nghiem_nam: number;
+  mo_ta_kinh_nghiem?: string;
+}
+
+export interface CaregiverSkillResponse extends Skill {
+  danh_muc_ky_nang_id: number;
+  kinh_nghiem_nam: number;
+  mo_ta_kinh_nghiem?: string | null;
+}
+
+export async function createCaregiverSkill(
+  data: CaregiverSkillPayload,
+): Promise<CaregiverSkillResponse> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/skills`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = (await res.json().catch(() => null)) as {
+    message?: string;
+    data?: CaregiverSkillResponse;
+  } | null;
+  if (!res.ok || !result?.data) {
+    throw new Error(result?.message || "Không thể thêm kỹ năng.");
+  }
+  return result.data;
+}
+
+export async function updateCaregiverSkill(
+  id: number,
+  data: Omit<CaregiverSkillPayload, "danh_muc_ky_nang_id">,
+): Promise<CaregiverSkillResponse> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/skills/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = (await res.json().catch(() => null)) as {
+    message?: string;
+    data?: CaregiverSkillResponse;
+  } | null;
+  if (!res.ok || !result?.data) {
+    throw new Error(result?.message || "Không thể cập nhật kỹ năng.");
+  }
+  return result.data;
 }
 
 export async function getAccountProfile(): Promise<AccountProfile> {
@@ -551,6 +636,122 @@ export interface PaymentAccount {
   bank_name: string | null;
   account_number: string | null;
   account_name: string | null;
+}
+
+export interface CaregiverService {
+  id: number;
+  danh_muc_ky_nang_id: number | null;
+  ten_goi_dich_vu: string;
+  loai_dich_vu: string;
+  mo_ta: string | null;
+  don_vi_tinh: string;
+  don_gia: number | string;
+  dang_hoat_dong: boolean;
+}
+
+export interface BlockedTime {
+  id: number;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  ly_do: string | null;
+  ca_ngay: boolean;
+}
+
+export async function getCaregiverServices(): Promise<CaregiverService[]> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/services`, { cache: "no-store" });
+  const result = (await res.json().catch(() => null)) as { data?: CaregiverService[]; message?: string } | null;
+  if (!res.ok) throw new Error(result?.message || "Không thể tải gói dịch vụ.");
+  return result?.data ?? [];
+}
+
+export async function saveCaregiverService(
+  data: Omit<CaregiverService, "id" | "dang_hoat_dong"> & { dang_hoat_dong?: boolean },
+  id?: number,
+): Promise<CaregiverService> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/services${id ? `/${id}` : ""}`, {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...data, dang_hoat_dong: data.dang_hoat_dong ?? true }),
+  });
+  const result = (await res.json().catch(() => null)) as { data?: CaregiverService; message?: string } | null;
+  if (!res.ok || !result?.data) throw new Error(result?.message || "Không thể lưu gói dịch vụ.");
+  return result.data;
+}
+
+export async function getCaregiverIncome() {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/income`, { cache: "no-store" });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result?.message || "Không thể tải thu nhập.");
+  return result as {
+    summary: { completed_jobs: number; gross_amount: number; pending_amount: number; paid_amount: number };
+    transactions: Array<{ id: number; date: string; gross_amount: number | string; parent_name: string; ten_goi_dich_vu_snapshot: string }>;
+    bank: { ten_ngan_hang: string | null; chu_tai_khoan: string | null; so_tai_khoan: string | null; has_account_number: boolean };
+  };
+}
+
+export async function updateCaregiverBankAccount(data: {
+  ten_ngan_hang: string;
+  chu_tai_khoan: string;
+  so_tai_khoan: string;
+}): Promise<void> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/bank-account`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (!res.ok) throw new Error(result?.message || "Không thể lưu tài khoản ngân hàng.");
+}
+
+export async function getCaregiverEarnings() {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/earnings`, { cache: "no-store" });
+  const result = await res.json();
+  if (!res.ok) throw new Error(result?.message || "Không thể tải thu nhập.");
+  return result as {
+    summary: { completed_jobs: number; gross_amount: number; available_balance: number; pending_payout: number };
+    bank: { ten_ngan_hang: string | null; chu_tai_khoan: string | null; has_account_number: boolean };
+    transactions: Array<{ id: number; date: string; amount: number; service_name: string; reserved_amount: number }>;
+  };
+}
+
+export async function withdrawCaregiverEarnings(amount: number): Promise<{ message: string }> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/earnings/withdraw`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amount }),
+  });
+  const result = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (!res.ok) throw new Error(result?.message || "Không thể gửi yêu cầu rút tiền.");
+  return { message: result?.message || "Đã tiếp nhận yêu cầu rút tiền." };
+}
+
+export async function getCaregiverBlockedTimes(): Promise<BlockedTime[]> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/blocked-times`, { cache: "no-store" });
+  const result = (await res.json().catch(() => null)) as { data?: BlockedTime[]; message?: string } | null;
+  if (!res.ok) throw new Error(result?.message || "Không thể tải lịch nghỉ.");
+  return result?.data ?? [];
+}
+
+export async function createCaregiverBlockedTime(data: {
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  ly_do?: string;
+  ca_ngay?: boolean;
+}): Promise<BlockedTime> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/blocked-times`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = (await res.json().catch(() => null)) as { data?: BlockedTime; message?: string } | null;
+  if (!res.ok || !result?.data) throw new Error(result?.message || "Không thể thêm lịch nghỉ.");
+  return result.data;
+}
+
+export async function deleteCaregiverBlockedTime(id: number): Promise<void> {
+  const res = await apiFetch(`${API_BASE_URL}/api/caregiver/blocked-times/${id}`, { method: "DELETE" });
+  const result = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (!res.ok) throw new Error(result?.message || "Không thể xóa lịch nghỉ.");
 }
 
 /**

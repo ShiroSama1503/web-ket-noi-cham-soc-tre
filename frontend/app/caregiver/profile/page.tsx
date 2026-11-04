@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { Check, LoaderCircle, LogOut, Pencil, X } from "lucide-react";
 import {
   AccountProfile,
+  createCaregiverSkill,
+  getProvinces,
+  getWards,
+  getSkillCategories,
   getAccountProfile,
+  updateCaregiverSkill,
   updateAccountProfile,
 } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
@@ -22,7 +27,16 @@ const emptyProfile = {
   reviewCount: 0,
   completedJobs: 0,
   kyc_status: "not_submitted",
-  skills: [] as Array<{ id: number; name: string; level: string; category: string }>,
+  skills: [] as Array<{
+    id: number;
+    categoryId: number;
+    name: string;
+    level: string;
+    category: string;
+    levelValue: (typeof skillLevels)[number]["value"];
+    experienceYears: number;
+    description: string;
+  }>,
   hourlyRate: 0,
   districts: [] as string[],
 };
@@ -32,6 +46,26 @@ const levelColors: Record<string, string> = {
   "Trung cấp": "bg-blue-50 text-blue-700 border-blue-200",
   "Cơ bản": "bg-slate-100 text-slate-700 border-slate-200",
 };
+
+const skillLevels = [
+  { value: "CO_BAN", label: "Cơ bản" },
+  { value: "TRUNG_CAP", label: "Trung cấp" },
+  { value: "NANG_CAO", label: "Nâng cao" },
+  { value: "CHUYEN_NGHIEP", label: "Chuyên nghiệp" },
+] as const;
+
+const skillGroups: Record<string, string> = {
+  CHAM_SOC: "Chăm sóc",
+  HOC_VAN: "Học vấn",
+  NGOAI_NGU: "Ngoại ngữ",
+  THE_THAO: "Thể thao",
+  NANG_KHIEU: "Năng khiếu",
+  KHAC: "Khác",
+};
+
+const skillLevelLabels: Record<string, string> = Object.fromEntries(
+  skillLevels.map(({ value, label }) => [value, label]),
+);
 
 const KYC_STATUS_MAP = {
   not_submitted: {
@@ -79,12 +113,29 @@ export default function CaregiverProfilePage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState(profile.phone);
   const [address, setAddress] = useState(profile.address);
+  const [provinceId, setProvinceId] = useState("");
+  const [wardId, setWardId] = useState("");
+  const [provinces, setProvinces] = useState<Array<{ id: number; ten: string }>>([]);
+  const [wards, setWards] = useState<Array<{ id: number; ten: string }>>([]);
   const [experience, setExperience] = useState(profile.experience);
   const [bio, setBio] = useState(profile.bio);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isSkillModalOpen, setIsSkillModalOpen] = useState(false);
+  const [skillCategories, setSkillCategories] = useState<
+    Array<{ id: number; ten: string; nhom_ky_nang: string }>
+  >([]);
+  const [skillCategoryId, setSkillCategoryId] = useState("");
+  const [skillLevel, setSkillLevel] =
+    useState<(typeof skillLevels)[number]["value"]>("CO_BAN");
+  const [skillExperience, setSkillExperience] = useState("0");
+  const [skillDescription, setSkillDescription] = useState("");
+  const [skillError, setSkillError] = useState<string | null>(null);
+  const [isAddingSkill, setIsAddingSkill] = useState(false);
+  const [editingSkillId, setEditingSkillId] = useState<number | null>(null);
+  const [viewingSkillId, setViewingSkillId] = useState<number | null>(null);
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
 
@@ -107,19 +158,27 @@ export default function CaregiverProfilePage() {
             caregiver?.trang_thai_kyc?.toLowerCase() ?? "not_submitted",
           skills: (data.skills ?? []).map((skill) => ({
             id: skill.id,
+            categoryId: skill.danh_muc_ky_nang_id,
             name: skill.ten,
-            level: skill.muc_do ?? "Cơ bản",
-            category: skill.nhom_ky_nang,
+            level: skillLevelLabels[skill.muc_do ?? ""] ?? "Cơ bản",
+            category: skillGroups[skill.nhom_ky_nang] ?? skill.nhom_ky_nang,
+            levelValue: (skill.muc_do ?? "CO_BAN") as (typeof skillLevels)[number]["value"],
+            experienceYears: skill.kinh_nghiem_nam ?? 0,
+            description: skill.mo_ta_kinh_nghiem ?? "",
           })),
-          districts: caregiver?.dia_chi_lam_viec
-            ? [caregiver.dia_chi_lam_viec]
-            : [],
+          districts: [
+            caregiver?.dia_chi_lam_viec,
+            caregiver?.ten_phuong_xa,
+            caregiver?.ten_tinh_thanh,
+          ].filter((value): value is string => Boolean(value)),
         };
         setProfile(nextProfile);
         setEmail(data.user.email);
         setName(nextProfile.name);
         setPhone(nextProfile.phone);
         setAddress(nextProfile.address);
+        setProvinceId(caregiver?.tinh_thanh_id ? String(caregiver.tinh_thanh_id) : "");
+        setWardId(caregiver?.phuong_xa_id ? String(caregiver.phuong_xa_id) : "");
         setExperience(nextProfile.experience);
         setBio(nextProfile.bio);
       })
@@ -152,6 +211,8 @@ export default function CaregiverProfilePage() {
         gioi_thieu: bio.trim(),
         kinh_nghiem_nam: Number.parseInt(experience, 10) || 0,
         dia_chi_lam_viec: address.trim(),
+        tinh_thanh_id: provinceId ? Number(provinceId) : null,
+        phuong_xa_id: wardId ? Number(wardId) : null,
       });
 
       const savedProfile = await getAccountProfile();
@@ -170,11 +231,17 @@ export default function CaregiverProfilePage() {
         address: savedAddress,
         experience: savedExperience,
         bio: caregiver?.gioi_thieu ?? "",
-        districts: savedAddress ? [savedAddress] : [],
+        districts: [
+          savedAddress,
+          caregiver?.ten_phuong_xa,
+          caregiver?.ten_tinh_thanh,
+        ].filter((value): value is string => Boolean(value)),
       }));
       setName(savedProfile.user.ho_ten);
       setPhone(savedProfile.user.so_dien_thoai ?? "");
       setAddress(savedAddress);
+      setProvinceId(caregiver?.tinh_thanh_id ? String(caregiver.tinh_thanh_id) : "");
+      setWardId(caregiver?.phuong_xa_id ? String(caregiver.phuong_xa_id) : "");
       setExperience(savedExperience);
       setBio(caregiver?.gioi_thieu ?? "");
       setEditMode(false);
@@ -191,6 +258,26 @@ export default function CaregiverProfilePage() {
     }
   };
 
+  useEffect(() => {
+    getProvinces()
+      .then(setProvinces)
+      .catch((error: unknown) =>
+        setLoadError(error instanceof Error ? error.message : "Không thể tải tỉnh/thành."),
+      );
+  }, []);
+
+  useEffect(() => {
+    if (!provinceId) {
+      return;
+    }
+
+    getWards(Number(provinceId))
+      .then(setWards)
+      .catch((error: unknown) =>
+        setLoadError(error instanceof Error ? error.message : "Không thể tải phường/xã."),
+      );
+  }, [provinceId]);
+
   async function handleSignOut() {
     setLoggingOut(true);
     setLoadError(null);
@@ -202,6 +289,121 @@ export default function CaregiverProfilePage() {
     }
     router.push("/");
     router.refresh();
+  }
+
+  async function openSkillModal() {
+    setSkillError(null);
+    setEditingSkillId(null);
+    setViewingSkillId(null);
+    setIsSkillModalOpen(true);
+    if (skillCategories.length > 0) return;
+
+    const categories = await getSkillCategories();
+    if (categories.length === 0) {
+      setSkillError("Không thể tải danh sách kỹ năng. Vui lòng thử lại.");
+      return;
+    }
+    setSkillCategories(categories);
+    setSkillCategoryId(String(categories[0].id));
+  }
+
+  function closeSkillModal() {
+    if (isAddingSkill) return;
+    setIsSkillModalOpen(false);
+    setSkillError(null);
+    setEditingSkillId(null);
+    setViewingSkillId(null);
+  }
+
+  function editSkill(skill: (typeof profile.skills)[number]) {
+    setEditingSkillId(skill.id);
+    setViewingSkillId(null);
+    setSkillCategoryId(String(skill.categoryId));
+    setSkillLevel(skill.levelValue);
+    setSkillExperience(String(skill.experienceYears));
+    setSkillDescription(skill.description);
+    setSkillError(null);
+    setIsSkillModalOpen(true);
+  }
+
+  async function viewSkill(skill: (typeof profile.skills)[number]) {
+    setEditingSkillId(null);
+    setViewingSkillId(skill.id);
+    setSkillCategoryId(String(skill.categoryId));
+    setSkillLevel(skill.levelValue);
+    setSkillExperience(String(skill.experienceYears));
+    setSkillDescription(skill.description);
+    setSkillError(null);
+    setIsSkillModalOpen(true);
+
+    if (skillCategories.length === 0) {
+      const categories = await getSkillCategories();
+      setSkillCategories(categories);
+    }
+  }
+
+  async function handleAddSkill(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!skillCategoryId) {
+      setSkillError("Vui lòng chọn một kỹ năng.");
+      return;
+    }
+
+    setIsAddingSkill(true);
+    setSkillError(null);
+    try {
+      const skill = editingSkillId
+        ? await updateCaregiverSkill(editingSkillId, {
+            muc_do: skillLevel,
+            kinh_nghiem_nam: Number(skillExperience),
+            mo_ta_kinh_nghiem: skillDescription.trim() || undefined,
+          })
+        : await createCaregiverSkill({
+            danh_muc_ky_nang_id: Number(skillCategoryId),
+            muc_do: skillLevel,
+            kinh_nghiem_nam: Number(skillExperience),
+            mo_ta_kinh_nghiem: skillDescription.trim() || undefined,
+          });
+      setProfile((current) => ({
+        ...current,
+        skills: editingSkillId
+          ? current.skills.map((currentSkill) =>
+              currentSkill.id === editingSkillId
+                ? {
+                    ...currentSkill,
+                    level: skillLevelLabels[skill.muc_do ?? ""] ?? "Cơ bản",
+                    levelValue: skillLevel,
+                    experienceYears: skill.kinh_nghiem_nam,
+                    description: skill.mo_ta_kinh_nghiem ?? "",
+                  }
+                : currentSkill,
+            )
+          : [
+              ...current.skills,
+              {
+                id: skill.id,
+                categoryId: skill.danh_muc_ky_nang_id,
+                name: skill.ten,
+                level: skillLevelLabels[skill.muc_do ?? ""] ?? "Cơ bản",
+                category: skillGroups[skill.nhom_ky_nang] ?? skill.nhom_ky_nang,
+                levelValue: skillLevel,
+                experienceYears: skill.kinh_nghiem_nam,
+                description: skill.mo_ta_kinh_nghiem ?? "",
+              },
+            ],
+      }));
+      closeSkillModal();
+      setSkillCategoryId("");
+      setSkillLevel("CO_BAN");
+      setSkillExperience("0");
+      setSkillDescription("");
+    } catch (error) {
+      setSkillError(
+        error instanceof Error ? error.message : "Không thể thêm kỹ năng.",
+      );
+    } finally {
+      setIsAddingSkill(false);
+    }
   }
 
   return (
@@ -325,13 +527,50 @@ export default function CaregiverProfilePage() {
                       className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
                     />
                   </label>
-                  <label className="text-sm font-semibold text-slate-700">
-                    Địa chỉ làm việc
+                  <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+                    Địa chỉ làm việc chi tiết
                     <input
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
+                      placeholder="Số nhà, tên đường, khu phố..."
                       className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
                     />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Tỉnh/thành phố
+                    <select
+                      value={provinceId}
+                      onChange={(event) => {
+                        setProvinceId(event.target.value);
+                        setWardId("");
+                      }}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                    >
+                      <option value="">Chọn tỉnh/thành phố</option>
+                      {provinces.map((province) => (
+                        <option key={province.id} value={province.id}>
+                          {province.ten}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Phường/xã
+                    <select
+                      value={wardId}
+                      onChange={(event) => setWardId(event.target.value)}
+                      disabled={!provinceId}
+                      className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100"
+                    >
+                      <option value="">
+                        {provinceId ? "Chọn phường/xã" : "Chọn tỉnh/thành trước"}
+                      </option>
+                      {wards.map((ward) => (
+                        <option key={ward.id} value={ward.id}>
+                          {ward.ten}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </div>
               )}
@@ -378,9 +617,8 @@ export default function CaregiverProfilePage() {
               <button
                 id="add-skill-btn"
                 type="button"
-                disabled
-                title="Tính năng đang được phát triển"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-4 text-sm font-semibold text-teal-700 opacity-60 transition-all disabled:cursor-not-allowed"
+                onClick={openSkillModal}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-4 text-sm font-semibold text-teal-700 transition-all hover:bg-teal-100"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -389,22 +627,180 @@ export default function CaregiverProfilePage() {
               </button>
             </div>
             <div className="space-y-3">
+              {profile.skills.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">
+                  Chưa có kỹ năng nào. Hãy thêm kỹ năng chuyên môn của bạn.
+                </p>
+              )}
               {profile.skills.map((skill) => (
                 <div
                   key={skill.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => viewSkill(skill)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      viewSkill(skill);
+                    }
+                  }}
                   className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-100 hover:border-teal-200 hover:bg-teal-50 transition-all"
                 >
                   <div>
                     <span className="font-semibold text-slate-800 text-base">{skill.name}</span>
                     <span className="ml-2 text-sm text-slate-400">• {skill.category}</span>
+                    <p className="mt-1 text-xs text-slate-500">{skill.experienceYears} năm kinh nghiệm</p>
                   </div>
-                  <span className={`px-3 py-1 rounded-lg text-sm font-medium border ${levelColors[skill.level] || "bg-slate-100 text-slate-700 border-slate-200"}`}>
-                    {skill.level}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-3 py-1 rounded-lg text-sm font-medium border ${levelColors[skill.level] || "bg-slate-100 text-slate-700 border-slate-200"}`}>
+                      {skill.level}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        editSkill(skill);
+                      }}
+                      className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-teal-700"
+                      aria-label={`Sửa kỹ năng ${skill.name}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
+
+          {isSkillModalOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) closeSkillModal();
+              }}
+            >
+              <form
+                onSubmit={(event) => {
+                  if (viewingSkillId !== null) {
+                    event.preventDefault();
+                    return;
+                  }
+                  handleAddSkill(event);
+                }}
+                className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="add-skill-title"
+              >
+                <div className="mb-5 flex items-center justify-between">
+                  <h4 id="add-skill-title" className="text-xl font-bold text-slate-900">
+                    {viewingSkillId !== null
+                      ? "Chi tiết kỹ năng"
+                      : editingSkillId
+                        ? "Sửa kỹ năng chuyên môn"
+                        : "Thêm kỹ năng chuyên môn"}
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={closeSkillModal}
+                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                    aria-label="Đóng"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                {skillError && (
+                  <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                    {skillError}
+                  </div>
+                )}
+                <div className="space-y-4">
+                  <label className="block text-sm font-semibold text-slate-700">
+                    Kỹ năng
+                    <select
+                      disabled={editingSkillId !== null || viewingSkillId !== null}
+                      value={skillCategoryId}
+                      onChange={(event) => setSkillCategoryId(event.target.value)}
+                      className={`mt-2 h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none ${
+                        viewingSkillId !== null ? "appearance-none" : ""
+                      }`}
+                      required
+                    >
+                      {skillCategories.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.ten} ({skillGroups[category.nhom_ky_nang] ?? category.nhom_ky_nang})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Mức độ
+                      <select
+                        disabled={viewingSkillId !== null}
+                        value={skillLevel}
+                        onChange={(event) =>
+                          setSkillLevel(event.target.value as (typeof skillLevels)[number]["value"])
+                        }
+                        className={`mt-2 h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none ${
+                          viewingSkillId !== null ? "appearance-none" : ""
+                        }`}
+                      >
+                        {skillLevels.map((level) => (
+                          <option key={level.value} value={level.value}>
+                            {level.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Kinh nghiệm (năm)
+                      <input
+                        type="number"
+                        readOnly={viewingSkillId !== null}
+                        min="0"
+                        max="80"
+                        value={skillExperience}
+                        onChange={(event) => setSkillExperience(event.target.value)}
+                        className="mt-2 h-11 w-full rounded-xl border-2 border-slate-200 px-3 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                        required
+                      />
+                    </label>
+                  </div>
+                  <label className="block text-sm font-semibold text-slate-700">
+                    Mô tả kinh nghiệm
+                    <textarea
+                      rows={3}
+                      readOnly={viewingSkillId !== null}
+                      value={skillDescription}
+                      onChange={(event) => setSkillDescription(event.target.value)}
+                      maxLength={2000}
+                      className="mt-2 w-full resize-none rounded-xl border-2 border-slate-200 px-3 py-2 font-normal text-slate-800 focus:border-teal-600 focus:outline-none"
+                    />
+                  </label>
+                </div>
+                <div className="mt-6 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={closeSkillModal}
+                    className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                  >
+                    {viewingSkillId !== null ? "Đóng" : "Hủy"}
+                  </button>
+                  {viewingSkillId === null && (
+                    <button
+                      type="submit"
+                      disabled={isAddingSkill || skillCategories.length === 0}
+                      className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isAddingSkill ? (editingSkillId ? "Đang sửa..." : "Đang thêm...") : editingSkillId ? "Lưu thay đổi" : "Thêm kỹ năng"}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          )}
 
           {/* Service Areas */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8">
@@ -501,7 +897,7 @@ export default function CaregiverProfilePage() {
             {isLoading ? (
               <>
                 <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
-                Đang lưu...
+                Đang sửa...
               </>
             ) : (
               <>

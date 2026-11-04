@@ -154,7 +154,9 @@ Ký hiệu: ✅ đã nối API thật · 🟡 có giao diện, chưa nối backe
 | Ghi nhật ký ca làm | `/caregiver/daily-log` | ✅ |
 | Hồ sơ cá nhân | `/caregiver/profile` | ✅ |
 | Yêu cầu mới | `/caregiver/requests` | 🟡 |
-| Thu nhập & ví | `/caregiver/income`, `/caregiver/earnings` | 🟡 |
+| Bảng giá dịch vụ | `/caregiver/services` | ✅ |
+| Thu nhập & tài khoản ngân hàng | `/caregiver/income`, `/caregiver/earnings` | ✅ |
+| Lịch nghỉ đột xuất | `/caregiver/blocked-times` | ✅ |
 
 ### Quản trị viên (`/admin` — Filament)
 
@@ -173,6 +175,7 @@ Base URL: `http://127.0.0.1:8000/api`. Các endpoint có vai trò yêu cầu hea
 |---|---|---|
 | GET | `/health` | công khai |
 | GET | `/skills/categories` | công khai |
+| GET | `/locations/provinces`, `/locations/wards?province_id=` | công khai |
 | GET | `/caregivers`, `/caregivers/{id}` | công khai |
 | GET · POST | `/children` | Phụ huynh |
 | PUT · DELETE | `/children/{id}` | Phụ huynh |
@@ -187,6 +190,14 @@ Base URL: `http://127.0.0.1:8000/api`. Các endpoint có vai trò yêu cầu hea
 | GET · POST · PATCH | `/auth/profile` | đã đăng nhập |
 | GET | `/parent/profile` | Phụ huynh |
 | GET | `/caregiver/profile` | Người giữ trẻ |
+| POST | `/caregiver/skills` | Người giữ trẻ |
+| PUT | `/caregiver/skills/{skill}` | Người giữ trẻ |
+| GET · POST · PUT | `/caregiver/services`, `/caregiver/services/{service}` | Người giữ trẻ |
+| GET | `/caregiver/income` | Người giữ trẻ |
+| GET | `/caregiver/earnings` | Người giữ trẻ |
+| POST | `/caregiver/earnings/withdraw` | Người giữ trẻ |
+| PATCH | `/caregiver/bank-account` | Người giữ trẻ |
+| GET · POST · DELETE | `/caregiver/blocked-times`, `/caregiver/blocked-times/{blockedTime}` | Người giữ trẻ |
 | GET · PUT | `/caregiver/availability` | Người giữ trẻ |
 | GET · POST | `/caregiver/kyc` | Người giữ trẻ |
 

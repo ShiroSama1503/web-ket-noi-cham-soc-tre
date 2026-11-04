@@ -55,6 +55,29 @@ Route::get('/skills/categories', function () {
     ]);
 });
 
+Route::get('/locations/provinces', function () {
+    return response()->json([
+        'data' => DB::table('tinh_thanh')
+            ->where('dang_hoat_dong', true)
+            ->orderBy('ten')
+            ->get(['id', 'ten']),
+    ]);
+});
+
+Route::get('/locations/wards', function (Request $request) {
+    $validated = $request->validate([
+        'province_id' => ['required', 'integer', 'exists:tinh_thanh,id'],
+    ]);
+
+    return response()->json([
+        'data' => DB::table('phuong_xa')
+            ->where('tinh_thanh_id', $validated['province_id'])
+            ->where('dang_hoat_dong', true)
+            ->orderBy('ten')
+            ->get(['id', 'ten']),
+    ]);
+});
+
 // 3. Danh sách người giữ trẻ (Kèm kỹ năng & bảng giá từ Database)
 Route::get('/caregivers', function (Request $request) {
     $skillId = $request->query('skill_id');
@@ -976,7 +999,12 @@ Route::get('/auth/profile', function (Request $request) {
     $user = $request->attributes->get('application_user');
     $profile = $user->vai_tro === 'PHU_HUYNH'
         ? DB::table('phu_huynh')->where('nguoi_dung_id', $user->id)->first()
-        : DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+        : DB::table('nguoi_giu_tre as gt')
+            ->leftJoin('tinh_thanh as tt', 'tt.id', '=', 'gt.tinh_thanh_id')
+            ->leftJoin('phuong_xa as px', 'px.id', '=', 'gt.phuong_xa_id')
+            ->where('gt.nguoi_dung_id', $user->id)
+            ->select('gt.*', 'tt.ten as ten_tinh_thanh', 'px.ten as ten_phuong_xa')
+            ->first();
 
     abort_unless($profile, 404, 'Hồ sơ tài khoản chưa được tạo.');
 
@@ -985,7 +1013,7 @@ Route::get('/auth/profile', function (Request $request) {
         $response['skills'] = DB::table('ky_nang_nguoi_giu_tre as kngt')
             ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
             ->where('kngt.nguoi_giu_tre_id', $profile->id)
-            ->select('dmk.id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam')
+            ->select('kngt.id', 'dmk.id as danh_muc_ky_nang_id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam', 'kngt.mo_ta_kinh_nghiem')
             ->orderBy('dmk.ten')
             ->get();
     }
@@ -1004,8 +1032,36 @@ Route::patch('/auth/profile', function (Request $request) {
         'gioi_thieu' => ['nullable', 'string', 'max:5000'],
         'kinh_nghiem_nam' => ['nullable', 'integer', 'min:0', 'max:80'],
         'dia_chi_lam_viec' => ['nullable', 'string', 'max:500'],
+        'tinh_thanh_id' => ['nullable', 'integer', 'exists:tinh_thanh,id'],
+        'phuong_xa_id' => ['nullable', 'integer', 'exists:phuong_xa,id'],
         'dia_chi_chi_tiet' => ['nullable', 'string', 'max:500'],
+        'ten_ngan_hang' => ['nullable', 'string', 'max:100'],
+        'chu_tai_khoan' => ['nullable', 'string', 'max:150'],
+        'so_tai_khoan' => ['nullable', 'string', 'max:100'],
     ]);
+
+    if (
+        $user->vai_tro === 'NGUOI_GIU_TRE' &&
+        $validated['phuong_xa_id'] !== null &&
+        $validated['tinh_thanh_id'] === null
+    ) {
+        return response()->json([
+            'message' => 'Vui lòng chọn tỉnh/thành trước khi chọn phường/xã.',
+        ], 422);
+    }
+
+    if (
+        $user->vai_tro === 'NGUOI_GIU_TRE' &&
+        $validated['phuong_xa_id'] !== null &&
+        ! DB::table('phuong_xa')
+            ->where('id', $validated['phuong_xa_id'])
+            ->where('tinh_thanh_id', $validated['tinh_thanh_id'])
+            ->exists()
+    ) {
+        return response()->json([
+            'message' => 'Phường/xã không thuộc tỉnh/thành đã chọn.',
+        ], 422);
+    }
 
     DB::transaction(function () use ($user, $validated): void {
         DB::table('nguoi_dung')->where('id', $user->id)->update([
@@ -1024,6 +1080,11 @@ Route::patch('/auth/profile', function (Request $request) {
                 'gioi_thieu' => $validated['gioi_thieu'] ?? null,
                 'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'] ?? 0,
                 'dia_chi_lam_viec' => $validated['dia_chi_lam_viec'] ?? null,
+                'tinh_thanh_id' => $validated['tinh_thanh_id'] ?? null,
+                'phuong_xa_id' => $validated['phuong_xa_id'] ?? null,
+                'ten_ngan_hang' => $validated['ten_ngan_hang'] ?? null,
+                'chu_tai_khoan' => $validated['chu_tai_khoan'] ?? null,
+                'so_tai_khoan_ma_hoa' => $validated['so_tai_khoan'] ?? null,
                 'updated_at' => now(),
             ]);
         }
@@ -1036,6 +1097,235 @@ Route::patch('/auth/profile', function (Request $request) {
     ValidateSupabaseToken::class,
     'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
 ]);
+
+Route::get('/caregiver/services', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    return response()->json([
+        'data' => DB::table('bang_gia_dich_vu')
+            ->where('nguoi_giu_tre_id', $caregiver->id)
+            ->orderByDesc('dang_hoat_dong')
+            ->orderBy('ten_goi_dich_vu')
+            ->get(),
+    ]);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::post('/caregiver/services', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $validated = $request->validate([
+        'danh_muc_ky_nang_id' => ['nullable', 'integer', 'exists:danh_muc_ky_nang,id'],
+        'ten_goi_dich_vu' => ['required', 'string', 'max:180'],
+        'loai_dich_vu' => ['required', 'in:CHAM_SOC,GIA_SU,KY_NANG,KET_HOP'],
+        'mo_ta' => ['nullable', 'string', 'max:2000'],
+        'don_vi_tinh' => ['required', 'in:THEO_GIO,THEO_NGAY,THEO_BUOI'],
+        'don_gia' => ['required', 'numeric', 'gt:0'],
+    ]);
+    $id = DB::table('bang_gia_dich_vu')->insertGetId($validated + [
+        'nguoi_giu_tre_id' => $caregiver->id,
+        'dang_hoat_dong' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    return response()->json(['data' => DB::table('bang_gia_dich_vu')->find($id)], 201);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::put('/caregiver/services/{service}', function (Request $request, int $service) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $validated = $request->validate([
+        'danh_muc_ky_nang_id' => ['nullable', 'integer', 'exists:danh_muc_ky_nang,id'],
+        'ten_goi_dich_vu' => ['required', 'string', 'max:180'],
+        'loai_dich_vu' => ['required', 'in:CHAM_SOC,GIA_SU,KY_NANG,KET_HOP'],
+        'mo_ta' => ['nullable', 'string', 'max:2000'],
+        'don_vi_tinh' => ['required', 'in:THEO_GIO,THEO_NGAY,THEO_BUOI'],
+        'don_gia' => ['required', 'numeric', 'gt:0'],
+        'dang_hoat_dong' => ['required', 'boolean'],
+    ]);
+    $query = DB::table('bang_gia_dich_vu')->where('id', $service)->where('nguoi_giu_tre_id', $caregiver->id);
+    abort_unless($query->exists(), 404, 'Không tìm thấy gói dịch vụ.');
+    $query->update($validated + ['updated_at' => now()]);
+    return response()->json(['data' => DB::table('bang_gia_dich_vu')->find($service)]);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::get('/caregiver/income', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $bookings = DB::table('don_dat_lich as d')
+        ->join('phu_huynh as ph', 'ph.id', '=', 'd.phu_huynh_id')
+        ->join('nguoi_dung as nd', 'nd.id', '=', 'ph.nguoi_dung_id')
+        ->where('d.nguoi_giu_tre_id', $caregiver->id)
+        ->where('d.trang_thai', 'COMPLETED')
+        ->select('d.id', 'd.thoi_gian_bat_dau as date', 'd.tong_tien as gross_amount', 'd.tien_coc', 'nd.ho_ten as parent_name', 'd.ten_goi_dich_vu_snapshot')
+        ->orderByDesc('d.thoi_gian_bat_dau')->limit(100)->get();
+    $transactions = DB::table('giao_dich_thanh_toan')->whereIn('don_dat_lich_id', $bookings->pluck('id'))->orderByDesc('created_at')->get();
+    return response()->json([
+        'summary' => [
+            'completed_jobs' => $bookings->count(),
+            'gross_amount' => (float) $bookings->sum('gross_amount'),
+            'pending_amount' => (float) $transactions->where('trang_thai', 'PENDING')->sum('so_tien'),
+            'paid_amount' => (float) $transactions->where('trang_thai', 'SUCCEEDED')->sum('so_tien'),
+        ],
+        'transactions' => $bookings,
+        'bank' => [
+            'ten_ngan_hang' => $caregiver->ten_ngan_hang,
+            'chu_tai_khoan' => $caregiver->chu_tai_khoan,
+            'so_tai_khoan' => $caregiver->so_tai_khoan_ma_hoa,
+            'has_account_number' => filled($caregiver->so_tai_khoan_ma_hoa),
+        ],
+    ]);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::get('/caregiver/earnings', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $bookings = DB::table('don_dat_lich')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('trang_thai', 'COMPLETED')
+        ->get(['id', 'tong_tien', 'thoi_gian_bat_dau', 'ten_goi_dich_vu_snapshot']);
+    $bookingIds = $bookings->pluck('id');
+    $payouts = DB::table('giao_dich_thanh_toan')
+        ->whereIn('don_dat_lich_id', $bookingIds)
+        ->where('loai_giao_dich', 'GIAI_NGAN')
+        ->whereIn('trang_thai', ['PENDING', 'SUCCEEDED'])
+        ->get(['don_dat_lich_id', 'so_tien', 'trang_thai']);
+    $reservedByBooking = $payouts->groupBy('don_dat_lich_id')->map(fn ($items) => (float) $items->sum('so_tien'));
+    $availableBalance = (float) $bookings->sum(fn ($booking) => max(0, (float) $booking->tong_tien - ($reservedByBooking[$booking->id] ?? 0)));
+
+    return response()->json([
+        'summary' => [
+            'completed_jobs' => $bookings->count(),
+            'gross_amount' => (float) $bookings->sum('tong_tien'),
+            'available_balance' => $availableBalance,
+            'pending_payout' => (float) $payouts->where('trang_thai', 'PENDING')->sum('so_tien'),
+        ],
+        'bank' => [
+            'ten_ngan_hang' => $caregiver->ten_ngan_hang,
+            'chu_tai_khoan' => $caregiver->chu_tai_khoan,
+            'so_tai_khoan' => $caregiver->so_tai_khoan_ma_hoa,
+            'has_account_number' => filled($caregiver->so_tai_khoan_ma_hoa),
+        ],
+        'transactions' => $bookings->map(fn ($booking) => [
+            'id' => $booking->id,
+            'date' => $booking->thoi_gian_bat_dau,
+            'amount' => (float) $booking->tong_tien,
+            'service_name' => $booking->ten_goi_dich_vu_snapshot,
+            'reserved_amount' => $reservedByBooking[$booking->id] ?? 0,
+        ])->values(),
+    ]);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::post('/caregiver/earnings/withdraw', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    abort_if(!filled($caregiver->ten_ngan_hang) || !filled($caregiver->chu_tai_khoan) || !filled($caregiver->so_tai_khoan_ma_hoa), 422, 'Vui lòng cập nhật tài khoản ngân hàng trước khi rút tiền.');
+
+    $validated = $request->validate(['amount' => ['required', 'numeric', 'gt:0']]);
+    $amount = round((float) $validated['amount']);
+    abort_if($amount < 10000, 422, 'Số tiền rút tối thiểu là 10.000đ.');
+
+    $result = DB::transaction(function () use ($caregiver, $user, $amount) {
+        $bookings = DB::table('don_dat_lich')->where('nguoi_giu_tre_id', $caregiver->id)->where('trang_thai', 'COMPLETED')->lockForUpdate()->get(['id', 'tong_tien']);
+        $remaining = $amount;
+        $created = [];
+        foreach ($bookings as $booking) {
+            if ($remaining <= 0) break;
+            $reserved = (float) DB::table('giao_dich_thanh_toan')->where('don_dat_lich_id', $booking->id)->where('loai_giao_dich', 'GIAI_NGAN')->whereIn('trang_thai', ['PENDING', 'SUCCEEDED'])->sum('so_tien');
+            $room = max(0, (float) $booking->tong_tien - $reserved);
+            $payout = min($remaining, $room);
+            if ($payout <= 0) continue;
+            $id = DB::table('giao_dich_thanh_toan')->insertGetId([
+                'don_dat_lich_id' => $booking->id,
+                'nguoi_thanh_toan_id' => $user->id,
+                'nguoi_nhan_id' => $user->id,
+                'loai_giao_dich' => 'GIAI_NGAN',
+                'nha_cung_cap' => 'BANK_TRANSFER',
+                'ma_giao_dich_noi_bo' => 'PAYOUT-' . (string) Str::uuid(),
+                'so_tien' => $payout,
+                'don_vi_tien' => 'VND',
+                'trang_thai' => 'PENDING',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $created[] = $id;
+            $remaining -= $payout;
+        }
+        abort_if($remaining > 0, 422, 'Số tiền rút vượt quá số dư khả dụng.');
+        return $created;
+    });
+
+    return response()->json(['message' => 'Đã tiếp nhận yêu cầu rút tiền, đang chờ xử lý.', 'transaction_ids' => $result], 202);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::patch('/caregiver/bank-account', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $validated = $request->validate([
+        'ten_ngan_hang' => ['required', 'string', 'max:100'],
+        'chu_tai_khoan' => ['required', 'string', 'max:150'],
+        'so_tai_khoan' => ['required', 'string', 'max:100'],
+    ]);
+    DB::table('nguoi_giu_tre')->where('id', $caregiver->id)->update([
+        'ten_ngan_hang' => $validated['ten_ngan_hang'],
+        'chu_tai_khoan' => $validated['chu_tai_khoan'],
+        'so_tai_khoan_ma_hoa' => $validated['so_tai_khoan'],
+        'updated_at' => now(),
+    ]);
+    return response()->json(['message' => 'Đã lưu tài khoản ngân hàng.']);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::get('/caregiver/blocked-times', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    return response()->json(['data' => DB::table('lich_nghi_dot_xuat')->where('nguoi_giu_tre_id', $caregiver->id)->where('thoi_gian_ket_thuc', '>=', now())->orderBy('thoi_gian_bat_dau')->get()]);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::post('/caregiver/blocked-times', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $validated = $request->validate([
+        'thoi_gian_bat_dau' => ['required', 'date'],
+        'thoi_gian_ket_thuc' => ['required', 'date', 'after:thoi_gian_bat_dau'],
+        'ly_do' => ['nullable', 'string', 'max:500'],
+        'ca_ngay' => ['boolean'],
+    ], [
+        'thoi_gian_ket_thuc.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    ]);
+    $start = BusinessTime::parseInput($validated['thoi_gian_bat_dau']);
+    $end = BusinessTime::parseInput($validated['thoi_gian_ket_thuc']);
+    abort_if($end->lessThanOrEqualTo($start), 422, 'Thời gian kết thúc phải sau thời gian bắt đầu.');
+    $overlap = DB::table('don_dat_lich')->where('nguoi_giu_tre_id', $caregiver->id)->whereIn('trang_thai', ['ACCEPTED','CONFIRMED','IN_PROGRESS','WAITING_PARENT_CONFIRMATION'])->where('thoi_gian_bat_dau', '<', $end)->where('thoi_gian_ket_thuc', '>', $start)->exists();
+    abort_if($overlap, 422, 'Khoảng nghỉ trùng với ca đã được xác nhận.');
+    $id = DB::table('lich_nghi_dot_xuat')->insertGetId([
+        'nguoi_giu_tre_id' => $caregiver->id,
+        'thoi_gian_bat_dau' => $start,
+        'thoi_gian_ket_thuc' => $end,
+        'ly_do' => $validated['ly_do'] ?? null,
+        'ca_ngay' => $validated['ca_ngay'] ?? false,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    return response()->json(['data' => DB::table('lich_nghi_dot_xuat')->find($id)], 201);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
+
+Route::delete('/caregiver/blocked-times/{blockedTime}', function (Request $request, int $blockedTime) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')->where('nguoi_dung_id', $user->id)->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+    $deleted = DB::table('lich_nghi_dot_xuat')->where('id', $blockedTime)->where('nguoi_giu_tre_id', $caregiver->id)->delete();
+    abort_unless($deleted, 404, 'Không tìm thấy khoảng nghỉ.');
+    return response()->json(['message' => 'Đã xóa khoảng nghỉ.']);
+})->middleware([ValidateSupabaseToken::class, 'application.role:NGUOI_GIU_TRE']);
 
 // 14. Hồ sơ phụ huynh (Kèm danh sách con cái từ DB)
 Route::get('/parent/profile', function (Request $request) {
@@ -1068,7 +1358,7 @@ Route::get('/caregiver/profile', function (Request $request) {
         ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
         ->where('kngt.nguoi_giu_tre_id', $profile->id)
         ->where('dmk.dang_hoat_dong', true)
-        ->select('dmk.id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam')
+        ->select('kngt.id', 'dmk.id as danh_muc_ky_nang_id', 'dmk.ten', 'dmk.nhom_ky_nang', 'kngt.muc_do', 'kngt.kinh_nghiem_nam', 'kngt.mo_ta_kinh_nghiem')
         ->orderBy('dmk.ten')
         ->get();
 
@@ -1076,6 +1366,116 @@ Route::get('/caregiver/profile', function (Request $request) {
         'user' => $user,
         'profile' => $profile,
         'skills' => $skills,
+    ]);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+Route::post('/caregiver/skills', function (Request $request) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $validated = $request->validate([
+        'danh_muc_ky_nang_id' => ['required', 'integer', 'exists:danh_muc_ky_nang,id'],
+        'muc_do' => ['required', 'in:CO_BAN,TRUNG_CAP,NANG_CAO,CHUYEN_NGHIEP'],
+        'kinh_nghiem_nam' => ['required', 'integer', 'min:0', 'max:80'],
+        'mo_ta_kinh_nghiem' => ['nullable', 'string', 'max:2000'],
+    ]);
+
+    $skillCategory = DB::table('danh_muc_ky_nang')
+        ->where('id', $validated['danh_muc_ky_nang_id'])
+        ->where('dang_hoat_dong', true)
+        ->first();
+    abort_unless($skillCategory, 422, 'Kỹ năng này hiện không hoạt động.');
+
+    $alreadyAdded = DB::table('ky_nang_nguoi_giu_tre')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('danh_muc_ky_nang_id', $validated['danh_muc_ky_nang_id'])
+        ->exists();
+    if ($alreadyAdded) {
+        return response()->json([
+            'message' => 'Bạn đã thêm kỹ năng này vào hồ sơ.',
+        ], 409);
+    }
+
+    $skillId = DB::table('ky_nang_nguoi_giu_tre')->insertGetId([
+        'nguoi_giu_tre_id' => $caregiver->id,
+        'danh_muc_ky_nang_id' => $validated['danh_muc_ky_nang_id'],
+        'muc_do' => $validated['muc_do'],
+        'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'],
+        'mo_ta_kinh_nghiem' => $validated['mo_ta_kinh_nghiem'] ?? null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $skill = DB::table('ky_nang_nguoi_giu_tre as kngt')
+        ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
+        ->where('kngt.id', $skillId)
+        ->select(
+            'kngt.id',
+            'dmk.id as danh_muc_ky_nang_id',
+            'dmk.ten',
+            'dmk.nhom_ky_nang',
+            'kngt.muc_do',
+            'kngt.kinh_nghiem_nam',
+            'kngt.mo_ta_kinh_nghiem'
+        )
+        ->first();
+
+    return response()->json([
+        'message' => 'Đã thêm kỹ năng vào hồ sơ.',
+        'data' => $skill,
+    ], 201);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:NGUOI_GIU_TRE',
+]);
+
+Route::put('/caregiver/skills/{skill}', function (Request $request, int $skill) {
+    $user = $request->attributes->get('application_user');
+    $caregiver = DB::table('nguoi_giu_tre')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($caregiver, 404, 'Hồ sơ người giữ trẻ chưa được tạo.');
+
+    $validated = $request->validate([
+        'muc_do' => ['required', 'in:CO_BAN,TRUNG_CAP,NANG_CAO,CHUYEN_NGHIEP'],
+        'kinh_nghiem_nam' => ['required', 'integer', 'min:0', 'max:80'],
+        'mo_ta_kinh_nghiem' => ['nullable', 'string', 'max:2000'],
+    ]);
+
+    $skillQuery = DB::table('ky_nang_nguoi_giu_tre')
+        ->where('id', $skill)
+        ->where('nguoi_giu_tre_id', $caregiver->id);
+    abort_unless($skillQuery->exists(), 404, 'Không tìm thấy kỹ năng trong hồ sơ.');
+
+    $skillQuery->update([
+            'muc_do' => $validated['muc_do'],
+            'kinh_nghiem_nam' => $validated['kinh_nghiem_nam'],
+            'mo_ta_kinh_nghiem' => $validated['mo_ta_kinh_nghiem'] ?? null,
+            'updated_at' => now(),
+        ]);
+
+    $updatedSkill = DB::table('ky_nang_nguoi_giu_tre as kngt')
+        ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
+        ->where('kngt.id', $skill)
+        ->select(
+            'kngt.id',
+            'dmk.ten',
+            'dmk.nhom_ky_nang',
+            'kngt.muc_do',
+            'kngt.kinh_nghiem_nam',
+            'kngt.mo_ta_kinh_nghiem'
+        )
+        ->first();
+
+    return response()->json([
+        'message' => 'Đã cập nhật kỹ năng.',
+        'data' => $updatedSkill,
     ]);
 })->middleware([
     ValidateSupabaseToken::class,

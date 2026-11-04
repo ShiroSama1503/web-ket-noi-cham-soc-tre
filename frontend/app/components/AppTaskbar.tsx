@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Baby,
   CalendarCheck,
+  CalendarX,
   Camera,
   Heart,
   Home,
@@ -15,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Star,
+  Tag,
   UserRound,
   WalletCards,
 } from "lucide-react";
@@ -44,6 +46,8 @@ const caregiverItems: TaskbarItem[] = [
   { href: "/caregiver/daily-log", label: "Nhật ký ca làm", icon: <Camera /> },
   { href: "/caregiver/income", label: "Thu nhập", icon: <WalletCards /> },
   { href: "/caregiver/earnings", label: "Chi tiết thu nhập", icon: <WalletCards /> },
+  { href: "/caregiver/services", label: "Bảng giá dịch vụ", icon: <Tag /> },
+  { href: "/caregiver/blocked-times", label: "Lịch nghỉ đột xuất", icon: <CalendarX /> },
   { href: "/caregiver/kyc", label: "Xác thực hồ sơ", icon: <ShieldCheck /> },
 ];
 
