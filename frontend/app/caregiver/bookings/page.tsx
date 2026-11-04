@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getBookings, updateBookingStatus } from "@/lib/api";
 
-type BookingStatus = "pending" | "accepted" | "rejected" | "completed";
+type BookingStatus = "pending" | "accepted" | "rejected" | "completed" | "cancelled";
 
 interface Booking {
   id: string;
@@ -30,6 +30,7 @@ interface RawBooking {
   ngay_sinh_tre?: string;
   dia_chi_phu_huynh?: string;
   thoi_gian_bat_dau?: string;
+  thoi_gian_ket_thuc?: string;
   tong_tien?: number | string;
   ghi_chu_yeu_cau?: string;
   trang_thai?: string;
@@ -49,7 +50,33 @@ const STATUS_STYLES: Record<BookingStatus, { label: string; color: string }> = {
   accepted: { label: "Đã chấp nhận", color: "bg-green-50 text-green-700 border-green-200" },
   rejected: { label: "Đã từ chối", color: "bg-rose-50 text-rose-700 border-rose-200" },
   completed: { label: "Hoàn thành", color: "bg-blue-50 text-blue-700 border-blue-200" },
+  cancelled: { label: "Phụ huynh đã hủy", color: "bg-slate-100 text-slate-600 border-slate-200" },
 };
+
+function mapBookingStatus(status?: string): BookingStatus {
+  switch (status) {
+    case "PENDING":
+      return "pending";
+    case "ACCEPTED":
+    case "CONFIRMED":
+    case "IN_PROGRESS":
+    case "WAITING_PARENT_CONFIRMATION":
+      return "accepted";
+    case "COMPLETED":
+      return "completed";
+    case "REJECTED":
+      return "rejected";
+    default:
+      return "cancelled";
+  }
+}
+
+// Ngày theo giờ địa phương (không cắt chuỗi UTC, tránh lệch ngày với ca sáng sớm).
+function toLocalDate(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 export default function CaregiverBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -70,17 +97,13 @@ export default function CaregiverBookingsPage() {
               childName: b.ten_tre || "Chưa cập nhật",
               childAge: age,
               address: b.dia_chi_phu_huynh || "Chưa cập nhật",
-              date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "",
+              date: toLocalDate(b.thoi_gian_bat_dau),
               timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
-              timeEnd: "",
+              timeEnd: b.thoi_gian_ket_thuc ? new Date(b.thoi_gian_ket_thuc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
               skills: [],
               estimatedPay: Number(b.tong_tien) || 0,
               notes: b.ghi_chu_yeu_cau || "",
-              status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED" || b.trang_thai === "CONFIRMED" || b.trang_thai === "WAITING_PARENT_CONFIRMATION")
-                ? "accepted"
-                : (b.trang_thai === "COMPLETED"
-                  ? "completed"
-                  : (b.trang_thai === "REJECTED" ? "rejected" : "pending")),
+              status: mapBookingStatus(b.trang_thai),
               createdAt: b.created_at || new Date().toISOString(),
             };
           });
@@ -120,15 +143,13 @@ export default function CaregiverBookingsPage() {
         childName: b.ten_tre || "Chưa cập nhật",
         childAge: b.ngay_sinh_tre ? Math.max(0, new Date().getFullYear() - new Date(b.ngay_sinh_tre).getFullYear()) : 0,
         address: b.dia_chi_phu_huynh || "Chưa cập nhật",
-        date: b.thoi_gian_bat_dau ? b.thoi_gian_bat_dau.slice(0, 10) : "",
+        date: toLocalDate(b.thoi_gian_bat_dau),
         timeStart: b.thoi_gian_bat_dau ? new Date(b.thoi_gian_bat_dau).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
-        timeEnd: "",
+        timeEnd: b.thoi_gian_ket_thuc ? new Date(b.thoi_gian_ket_thuc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "",
         skills: [],
         estimatedPay: Number(b.tong_tien) || 0,
         notes: b.ghi_chu_yeu_cau || "",
-        status: (b.trang_thai === "IN_PROGRESS" || b.trang_thai === "ACCEPTED" || b.trang_thai === "CONFIRMED" || b.trang_thai === "WAITING_PARENT_CONFIRMATION")
-          ? "accepted"
-          : (b.trang_thai === "COMPLETED" ? "completed" : (b.trang_thai === "REJECTED" ? "rejected" : "pending")),
+        status: mapBookingStatus(b.trang_thai),
         createdAt: b.created_at || new Date().toISOString(),
       })));
     } catch (error: unknown) {

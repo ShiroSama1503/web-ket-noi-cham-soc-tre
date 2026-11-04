@@ -31,7 +31,7 @@ const parentItems: TaskbarItem[] = [
   { href: "/parent/search", label: "Tìm người giữ trẻ", icon: <Search /> },
   { href: "/parent/profile", label: "Hồ sơ tài khoản", icon: <UserRound /> },
   { href: "/parent/children", label: "Hồ sơ của bé", icon: <Baby /> },
-  { href: "/parent/booking", label: "Đặt lịch", icon: <CalendarCheck /> },
+  { href: "/parent/bookings", label: "Đơn đặt lịch", icon: <CalendarCheck /> },
   { href: "/parent/daily-log", label: "Nhật ký của con", icon: <Camera /> },
   { href: "/parent/chat", label: "Tin nhắn", icon: <MessageSquare /> },
   { href: "/parent/reviews", label: "Đánh giá", icon: <Star /> },

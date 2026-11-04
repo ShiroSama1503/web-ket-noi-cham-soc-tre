@@ -220,7 +220,7 @@ export default async function Home() {
               </Link>
 
               <Link
-                href="/parent/booking"
+                href="/parent/search"
                 className="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition group"
               >
                 <CalendarCheck className="w-5 h-5 text-teal-600 mb-2 group-hover:scale-110 transition-transform" />

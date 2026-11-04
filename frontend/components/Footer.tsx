@@ -52,7 +52,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/parent/booking" className="hover:text-teal-700 transition">
+                <Link href="/parent/search" className="hover:text-teal-700 transition">
                   Quy trình đặt lịch & cọc 30%
                 </Link>
               </li>

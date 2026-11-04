@@ -68,8 +68,6 @@ Route::get('/caregivers', function (Request $request) {
             'gt.id',
             'gt.nguoi_dung_id',
             'nd.ho_ten',
-            'nd.email',
-            'nd.so_dien_thoai',
             'gt.gioi_thieu',
             'gt.kinh_nghiem_nam',
             'gt.dia_chi_lam_viec',
@@ -150,8 +148,6 @@ Route::get('/caregivers/{id}', function ($id) {
             'gt.id',
             'gt.nguoi_dung_id',
             'nd.ho_ten',
-            'nd.email',
-            'nd.so_dien_thoai',
             'gt.gioi_thieu',
             'gt.kinh_nghiem_nam',
             'gt.dia_chi_lam_viec',
@@ -163,9 +159,34 @@ Route::get('/caregivers/{id}', function ($id) {
             'px.ten as ten_phuong_xa'
         )
         ->where('gt.id', $id)
+        ->where('nd.vai_tro', 'NGUOI_GIU_TRE')
+        ->where('nd.trang_thai', 'ACTIVE')
+        ->where('gt.trang_thai_kyc', 'VERIFIED')
         ->first();
 
     abort_unless($caregiver, 404, 'Không tìm thấy hồ sơ người giữ trẻ.');
+
+    // Lịch rảnh hằng tuần đang hiệu lực (thứ 1 = Thứ Hai ... 7 = Chủ Nhật),
+    // để phụ huynh chọn giờ phù hợp trước khi gửi yêu cầu.
+    $today = now(BusinessTime::timezone())->toDateString();
+    $weeklyAvailability = DB::table('lich_ranh_hang_tuan')
+        ->where('nguoi_giu_tre_id', $caregiver->id)
+        ->where('dang_hoat_dong', true)
+        ->where(function ($query) use ($today) {
+            $query->whereNull('ngay_hieu_luc_den')
+                ->orWhereDate('ngay_hieu_luc_den', '>=', $today);
+        })
+        ->orderBy('thu_trong_tuan')
+        ->orderBy('gio_bat_dau')
+        ->get(['thu_trong_tuan', 'gio_bat_dau', 'gio_ket_thuc', 'ngay_hieu_luc_tu', 'ngay_hieu_luc_den'])
+        ->map(fn ($slot) => [
+            'day' => (int) $slot->thu_trong_tuan,
+            'start' => substr((string) $slot->gio_bat_dau, 0, 5),
+            'end' => substr((string) $slot->gio_ket_thuc, 0, 5),
+            'valid_from' => $slot->ngay_hieu_luc_tu,
+            'valid_to' => $slot->ngay_hieu_luc_den,
+        ])
+        ->values();
 
     $skills = DB::table('ky_nang_nguoi_giu_tre as kngt')
         ->join('danh_muc_ky_nang as dmk', 'dmk.id', '=', 'kngt.danh_muc_ky_nang_id')
@@ -190,6 +211,7 @@ Route::get('/caregivers/{id}', function ($id) {
         'skills' => $skills,
         'pricing_packages' => $pricing,
         'reviews' => $reviews,
+        'weekly_availability' => $weeklyAvailability,
     ]);
 });
 
@@ -343,10 +365,37 @@ Route::get('/bookings', function (Request $request) {
         ->orderByDesc('d.created_at')
         ->get();
 
-    return response()->json([
+    // Giao dịch cọc mới nhất của từng đơn.
+    $deposits = DB::table('giao_dich_thanh_toan')
+        ->whereIn('don_dat_lich_id', $bookings->pluck('id'))
+        ->where('loai_giao_dich', 'DAT_COC')
+        ->orderByDesc('id')
+        ->get(['don_dat_lich_id', 'trang_thai', 'so_tien'])
+        ->unique('don_dat_lich_id')
+        ->keyBy('don_dat_lich_id');
+
+    $bookings = $bookings->map(function ($booking) use ($deposits) {
+        $deposit = $deposits->get($booking->id);
+        $booking->trang_thai_coc = $deposit?->trang_thai;
+        $booking->noi_dung_chuyen_khoan = 'COC ' . $booking->id;
+
+        return $booking;
+    });
+
+    $response = [
         'count' => $bookings->count(),
         'data' => $bookings,
-    ]);
+    ];
+
+    if ($user->vai_tro === 'PHU_HUYNH') {
+        $response['payment_account'] = [
+            'bank_name' => config('services.booking_payment.bank_name'),
+            'account_number' => config('services.booking_payment.account_number'),
+            'account_name' => config('services.booking_payment.account_name'),
+        ];
+    }
+
+    return response()->json($response);
 })->middleware([
     ValidateSupabaseToken::class,
     'application.role:PHU_HUYNH,NGUOI_GIU_TRE',
@@ -531,6 +580,73 @@ Route::post('/bookings', function (Request $request) {
             'transfer_content' => 'COC ' . $bookingId,
         ],
     ], 201);
+})->middleware([
+    ValidateSupabaseToken::class,
+    'application.role:PHU_HUYNH',
+]);
+
+// 9d. Phụ huynh hủy yêu cầu đặt lịch (khi chưa xác nhận cọc)
+Route::patch('/bookings/{id}/cancel', function (Request $request, $id) {
+    $user = $request->attributes->get('application_user');
+    $validated = $request->validate([
+        'reason' => 'nullable|string|max:500',
+    ]);
+
+    $parent = DB::table('phu_huynh')
+        ->where('nguoi_dung_id', $user->id)
+        ->first();
+    abort_unless($parent, 404, 'Hồ sơ phụ huynh chưa được tạo.');
+
+    $booking = DB::transaction(function () use ($id, $parent, $validated, $user) {
+        $booking = DB::table('don_dat_lich')
+            ->where('id', $id)
+            ->where('phu_huynh_id', $parent->id)
+            ->lockForUpdate()
+            ->first();
+        abort_unless($booking, 404, 'Không tìm thấy yêu cầu đặt lịch.');
+        // Đơn đã xác nhận cọc (CONFIRMED) trở đi cần quy trình hoàn tiền, chưa hỗ trợ hủy trực tiếp.
+        abort_unless(
+            in_array($booking->trang_thai, ['PENDING', 'ACCEPTED'], true),
+            409,
+            'Chỉ có thể hủy đơn đang chờ xác nhận hoặc chưa thanh toán cọc.'
+        );
+
+        $reason = $validated['reason'] ?? 'Phụ huynh hủy yêu cầu đặt lịch.';
+
+        DB::table('don_dat_lich')
+            ->where('id', $booking->id)
+            ->update([
+                'trang_thai' => 'CANCELLED',
+                'updated_at' => now(),
+            ]);
+
+        DB::table('lich_su_trang_thai_don')->insert([
+            'don_dat_lich_id' => $booking->id,
+            'trang_thai_cu' => $booking->trang_thai,
+            'trang_thai_moi' => 'CANCELLED',
+            'loai_tac_nhan' => 'USER',
+            'nguoi_dung_id' => $user->id,
+            'ly_do' => $reason,
+            'created_at' => now(),
+        ]);
+
+        // Hủy giao dịch cọc chưa thanh toán để không bị đối soát nhầm.
+        DB::table('giao_dich_thanh_toan')
+            ->where('don_dat_lich_id', $booking->id)
+            ->where('loai_giao_dich', 'DAT_COC')
+            ->where('trang_thai', 'PENDING')
+            ->update([
+                'trang_thai' => 'CANCELLED',
+                'updated_at' => now(),
+            ]);
+
+        return DB::table('don_dat_lich')->where('id', $booking->id)->first();
+    });
+
+    return response()->json([
+        'message' => 'Đã hủy yêu cầu đặt lịch.',
+        'data' => $booking,
+    ]);
 })->middleware([
     ValidateSupabaseToken::class,
     'application.role:PHU_HUYNH',

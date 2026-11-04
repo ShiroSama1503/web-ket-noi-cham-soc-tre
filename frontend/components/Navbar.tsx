@@ -141,7 +141,7 @@ export default function Navbar() {
             Hồ sơ của bé
           </Link>
           <Link
-            href="/parent/booking"
+            href="/parent/bookings"
             className={`flex items-center gap-2 px-3 py-2 rounded-xl transition ${
               pathname.startsWith("/parent/booking")
                 ? "bg-teal-50 text-teal-700 font-bold"
@@ -149,7 +149,7 @@ export default function Navbar() {
             }`}
           >
             <CalendarCheck className="w-4 h-4 text-teal-600" />
-            Đặt lịch
+            Đơn đặt lịch
           </Link>
           <Link
             href="/parent/daily-log"
@@ -264,12 +264,12 @@ export default function Navbar() {
               Hồ sơ của bé
             </Link>
             <Link
-              href="/parent/booking"
+              href="/parent/bookings"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 font-medium text-slate-800"
             >
               <CalendarCheck className="w-5 h-5 text-teal-600" />
-              Đặt lịch dịch vụ
+              Đơn đặt lịch
             </Link>
             <Link
               href="/parent/daily-log"
