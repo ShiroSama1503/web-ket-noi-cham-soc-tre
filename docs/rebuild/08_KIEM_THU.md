@@ -23,9 +23,16 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 | `BookingAddress` | gộp khoảng trắng; chuỗi trắng → null; cắt 255 ký tự; `mapUrl` encode đúng |
 | `BusinessTime` | `"2026-11-20T08:00"` hiểu là +07:00; chuyển UTC đúng; thứ ISO đúng quanh nửa đêm |
 | `PricingService` | THEO_GIO 2h30 × 120.000 = 300.000, cọc 90.000; THEO_BUOI = 1 đơn vị; làm tròn |
-| `AvailabilityService` | ô 08–10 + 10–12 phủ 08:30–11:30 ✅; ô 08–10 + 12–14 không phủ 09–13 ❌; tôn trọng `ngay_hieu_luc_tu/den`; ô `dang_hoat_dong=false` bị bỏ qua |
+| `WorkScheduleService` (lưu) | gộp 07:00–09:00 + 08:30–11:00 → 07:00–11:00; nối 07:00–09:00 + 09:00–11:00 → 1 khung; giờ lẻ 07:15 → 422; lưu lịch mới không đổi đơn đã nhận, trả `affected_bookings` đúng |
+| `WorkScheduleService` (tính) | tóm tắt gộp thứ giống nhau đúng câu chữ; buổi SANG/CHIEU/TOI đúng ranh giới; `freeRanges` trừ đúng ca đã nhận ± `nghi_giua_ca_phut`, ngày nghỉ, đặt trước tối thiểu; ngoài `dat_truoc_toi_da_tuan` → rỗng; `TAM_NGUNG` → rỗng; múi giờ quanh nửa đêm |
+| `schedule_match` | cần "T3, T5 · Tối": người có T3 18–22, T5 18–22 → 2/2; chỉ T3 → 1/2; cần 18:00–19:30 mà khung 18:30–22:00 → không đáp ứng |
+| `RecurringBookingService` | 8 tuần với 1 ngày nghỉ → 7 buổi + 1 `skipped`; < 2 buổi hợp lệ → 422; `dot_thanh_toan` = ceil(k/4); số tiền đợt = Σ `tong_tien` buổi chưa hủy; tiền đợt chia đúng về từng buổi |
 | `KycService` | duyệt hết + đủ 2 mặt CCCD → VERIFIED; 1 giấy REJECTED → REJECTED; thiếu mặt sau → PENDING; xử lý giấy không PENDING → lỗi |
-| `EarningsService` | số dư = Σ(thực nhận − đã giữ); phân bổ rút tiền qua nhiều đơn; rút vượt số dư → lỗi, không tạo giao dịch; phí nền tảng 0% và 10% |
+| `EscrowService` | giải ngân 360.000 đ phí 10% → ví người giữ trẻ +324.000, `PHI_NEN_TANG` 36.000; gọi 2 lần không cộng 2 lần; đơn `TRANH_CHAP` không tự giải ngân |
+| `CancellationService` | bậc theo giờ còn lại: 25h → B (0%), 23h59 → C (15%), 3h59 → D (30%); phí không vượt số đã trả (đã cọc 30% hủy bậc D → mất đúng cọc); chia phí hủy cho người giữ trẻ sau phí nền tảng; người giữ trẻ hủy → hoàn 100% + vi phạm khi < 24h |
+| `WalletService` | cộng/trừ ghi sổ đúng `so_du_sau`; không cho âm; rút tiền trừ ví ngay, thất bại cộng lại; 2 request rút đồng thời không vượt số dư (khóa dòng) |
+| `PaymentService` | chuyển đúng → áp vào đơn; chuyển dư → dư vào ví; chuyển thiếu → toàn bộ vào ví + thông báo; nội dung không khớp → `CHUA_XAC_DINH`; trả bằng ví một phần + QR phần còn lại |
+| Bất biến 09 §9.2 | sau mọi kịch bản test tiền, `payments:reconcile` báo khớp |
 | `CaregiverRatingService` | refresh 1 người; refreshAll chỉ cập nhật dòng thay đổi; đánh giá bị ẩn không tính |
 
 ## 2. Feature test (API)
@@ -49,7 +56,7 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 
 ### 2.3. Đặt lịch
 - Đủ 12 bước kiểm tra 03 §8.2, mỗi bước 1 test với đúng mã lỗi và message.
-- Tạo đơn: 1 đơn PENDING + 1 dòng lịch sử + 1 giao dịch DAT_COC PENDING, số tiền khớp `PricingService`.
+- Tạo đơn: 1 đơn PENDING + 1 dòng lịch sử, **chưa** có giao dịch; chấp nhận → có yêu cầu thanh toán đúng khoản (cọc hoặc toàn bộ) và đúng hạn (09 §2.1).
 - Hai PH gửi PENDING trùng giờ → cả hai tạo được; GT chấp nhận đơn 1 → chấp nhận đơn 2 → 409.
 - Chấp nhận đồng thời 2 đơn trùng (2 request song song) → chỉ 1 thành công (EXCLUDE / lock).
 - Đổi giá gói sau khi đặt → đơn giữ `don_gia_snapshot`.
@@ -58,15 +65,27 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 
 ### 2.4. Máy trạng thái
 - Mọi chuyển hợp lệ trong 03 §8.6 thành công + ghi lịch sử đúng `loai_tac_nhan`.
-- Mọi chuyển **không** có trong bảng → 409 (VD: hủy đơn CONFIRMED bởi PH, start đơn ACCEPTED, confirm-completion đơn IN_PROGRESS).
-- Từ chối/hủy → giao dịch cọc PENDING thành CANCELLED.
-- `bookings:expire-unpaid`: đơn quá hạn chưa cọc → CANCELLED (SYSTEM); đơn đã có cọc SUCCEEDED → không đổi; chạy 2 lần liên tiếp → idempotent.
-- `bookings:auto-complete` sau 24h.
-- Webhook cọc: đúng secret → CONFIRMED; sai secret → 401; gửi trùng `bank_ref` → không xử lý lần 2; số tiền thiếu → không xác nhận.
+- Mọi chuyển **không** có trong bảng → 409 (VD: PH hủy đơn IN_PROGRESS, start đơn ACCEPTED, start đơn CONFIRMED khi mới cọc chưa trả phần còn lại, confirm-completion đơn IN_PROGRESS, mở khiếu nại sau khi hết 24 giờ).
+- Từ chối/hủy → giao dịch thanh toán PENDING thành CANCELLED; tiền đã trả xử lý đúng 09 §5.
+- `bookings:expire-unpaid`: PENDING hết hạn phản hồi → CANCELLED; ACCEPTED quá hạn chưa trả → CANCELLED không phí; CONFIRMED (`COC`) quá hạn phần còn lại → CANCELLED, mất đúng phí bậc D, hoàn phần còn lại; chạy 2 lần liên tiếp → idempotent.
+- `bookings:auto-complete` sau 24 giờ → COMPLETED + giải ngân; phụ huynh mở khiếu nại trước đó → DISPUTED, không giải ngân.
+- Webhook: `COC`/`CL`/`TT`/`DK D` đúng secret → đúng khoản; sai secret → 401; gửi trùng `bank_ref` → không xử lý lần 2; số tiền thiếu → không xác nhận, tiền vào ví.
+- Khiếu nại: admin giải ngân một phần (hoàn 100.000 đ của 360.000 đ) → phụ huynh +100.000, người giữ trẻ +234.000 (260.000 − 10%), phí 26.000; hoàn toàn bộ → đơn CANCELLED, phụ huynh nhận 100%.
 
-### 2.5. Lịch rảnh & lịch nghỉ
-- PUT availability: tắt ô bỏ chọn; bật lại ô cũ (không tạo trùng); ô đã có đơn không bị tắt dù không gửi lên (test cả dạng `"08:00:00"`).
-- Lịch nghỉ trùng ca đã nhận → 422; trùng PENDING → 201 + `warning`; đặt lịch vào khoảng nghỉ → 409.
+### 2.5. Thời gian làm việc, tìm kiếm theo lịch & lịch nghỉ
+- `PUT /caregiver/work-schedule` chỉ sửa được lịch của mình; PH gọi → 403.
+- `GET /caregivers/{id}`, `/free-time`, `/compare` không chứa tên bé/phụ huynh/đơn; `GET /caregiver/calendar` của mình có.
+- Tìm kiếm với `need_*`: sắp xếp `schedule_fit` đúng thứ tự; người `TAM_NGUNG` ở cuối; `free_only` loại người đã kín lịch.
+- Lịch nghỉ trùng ca đã nhận → 422; trùng PENDING → 201 và các đơn PENDING đó thành REJECTED (SYSTEM) + thông báo; đặt lịch vào ca nghỉ → 409.
+
+### 2.5b. Đặt lịch & định kỳ
+- Đặt ngoài thời gian làm việc (VD 11:00–12:30 khi khung là 07:30–11:30) → 422; đặt 07:30–11:30 → 201; giờ lẻ 15 phút / ngắn hơn 1 giờ → 422.
+- Đặt cách ca đã nhận ít hơn `nghi_giua_ca_phut` → 409; người giữ trẻ `TAM_NGUNG` → 422; đặt sát giờ hơn `dat_truoc_toi_thieu_gio` hoặc xa hơn `dat_truoc_toi_da_tuan` → 422.
+- Người giữ trẻ đổi thời gian làm việc sau khi đã nhận đơn → đơn vẫn giữ nguyên, vẫn bắt đầu/kết thúc ca được.
+- Chấp nhận 1 đơn → các đơn PENDING trùng giờ thành REJECTED (SYSTEM).
+- Chuỗi: chấp nhận cả chuỗi khi 1 buổi vừa bị chiếm → buổi đó REJECTED, còn lại ACCEPTED; `PATCH /bookings/{id}/status` cho buổi của chuỗi → 409.
+- Thanh toán đợt 1 qua webhook (`DK<id> D1`) → 4 buổi đầu CONFIRMED với `DA_THANH_TOAN_DU`; quá hạn đợt 2 → buổi 5..N CANCELLED, chuỗi `DA_DUNG`; `bookings:series-next-payment` chạy 2 lần không tạo trùng giao dịch.
+- Hủy theo biểu phí: ≥ 24 giờ hoàn 100% vào ví ngay; 4–24 giờ phí 15%; < 4 giờ phí 30%; chọn hoàn về ngân hàng → `HOAN_TIEN` PENDING chờ FINANCE. "Hủy các buổi còn lại" tính phí từng buổi.
 
 ### 2.6. KYC & file
 - Thiếu mặt CCCD / sai định dạng / > 5 MB → 422. Đang PENDING/VERIFIED nộp lại → 409.
@@ -80,7 +99,7 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 - `/caregiver/earnings` chỉ trả số tài khoản đã che.
 
 ### 2.8. Thu nhập, đánh giá, chat, thông báo
-- Rút < 10.000 → 422; chưa có ngân hàng → 422; vượt số dư → 422; hợp lệ → 202 + giao dịch GIAI_NGAN.
+- Rút < 10.000 → 422; chưa có ngân hàng → 422; vượt số dư ví → 422; hợp lệ → 202 + giao dịch `RUT_TIEN` + ví bị trừ ngay.
 - Đánh giá đơn chưa COMPLETED → 409; đánh giá 2 lần → 409; điểm trung bình người giữ trẻ cập nhật ngay.
 - Chat chỉ mở khi có đơn chung; đánh dấu đã đọc.
 - Mỗi sự kiện 03 §13 tạo đúng thông báo cho đúng người.
@@ -94,24 +113,29 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 | 3 | Hồ sơ trẻ | PH A không đọc/sửa được trẻ của PH B (thử bằng đổi id trên URL/API) |
 | 4 | Đặt lịch | PH tạo yêu cầu; đơn xuất hiện ở GT và admin; thông báo tới GT |
 | 5 | Xử lý đơn | GT chấp nhận/từ chối; PH thấy trạng thái mới; lịch sử trạng thái đầy đủ ở admin |
-| 6 | Cọc & ca làm | Admin FINANCE xác nhận cọc → CONFIRMED → GT bắt đầu ca → ghi nhật ký có ảnh → PH thấy trên timeline → GT kết thúc → PH xác nhận → COMPLETED → PH đánh giá → điểm GT cập nhật |
-| 7 | Lịch rảnh | Không đặt được ngoài lịch rảnh, vào ngày nghỉ, hoặc trùng ca đã nhận |
+| 6 | Tiền & ca làm | GT chấp nhận → PH cọc 30% (webhook) → CONFIRMED → GT không bắt đầu được → PH trả phần còn lại bằng ví + QR →  GT bắt đầu ca → ghi nhật ký có ảnh → PH thấy trên timeline → GT kết thúc → PH xác nhận → COMPLETED → ví GT +thực nhận (đã trừ 10%) → GT rút tiền → FINANCE duyệt → PH đánh giá → điểm GT cập nhật; đối soát khớp |
+| 7 | Thời gian làm việc | Người giữ trẻ khai "T2–T6 sáng, T7 cả ngày" → hồ sơ công khai hiện đúng thanh giờ + câu tóm tắt; phụ huynh lọc "T3 · Tối" → người đó không phù hợp, lọc "T3 · Sáng" → phù hợp; so sánh 3 người hiển thị đúng; báo nghỉ → "Lịch 2 tuần tới" hiện "Nghỉ", yêu cầu chờ bị từ chối; không đặt được ngoài thời gian làm việc, ngày nghỉ, trùng ca đã nhận |
+| 7b | Định kỳ | Phụ huynh đặt "Kèm Toán" 8 tuần (1 tuần người giữ trẻ nghỉ → 7 buổi) → người giữ trẻ chấp nhận cả lịch → trả đợt 1 → hủy 1 buổi trước 24 giờ → hoàn 100% buổi đó vào ví; hủy 1 buổi trước 10 giờ → mất 15% |
 | 8 | Nhật ký ca | Người không thuộc ca không xem/thêm được |
 | 9 | KYC | Hồ sơ chưa duyệt không hiện huy hiệu xác minh; link file KYC không mở được khi chưa đăng nhập admin hoặc hết hạn |
 | 10 | Quản trị | MODERATOR duyệt KYC được nhưng không thấy giao dịch; FINANCE ngược lại |
-| 11 | Hết hạn cọc | Tạo đơn, tua `han_thanh_toan_coc` về quá khứ, chạy `php artisan bookings:expire-unpaid` → đơn CANCELLED, khung giờ được giải phóng |
-| 12 | Rút tiền | GT có đơn COMPLETED rút tiền → admin duyệt → số dư cập nhật |
+| 11 | Hết hạn thanh toán | (a) tua `han_thanh_toan_coc` về quá khứ → `bookings:expire-unpaid` → đơn CANCELLED không phí, khung giờ được giải phóng; (b) đơn đã cọc, tua `han_thanh_toan_con_lai` → CANCELLED, PH mất cọc, GT nhận bồi thường |
+| 11b | Khiếu nại | GT kết thúc ca → PH "Báo cáo sự cố" → DISPUTED, tiền không tự giải ngân sau 24 giờ → GT phản hồi → admin giải ngân một phần → hai ví đúng số |
+| 11c | Không đến | (a) GT không đến, PH báo sau 30 phút → hoàn 100%, có khiếu nại và vi phạm; (b) PH vắng mặt, GT báo kèm ảnh → GT nhận bồi thường bậc D |
+| 12 | Ví & rút tiền | GT rút tiền → ví trừ ngay → FINANCE "Thất bại" → ví được cộng lại → rút lại → "Đã chuyển khoản"; PH rút số dư hoàn tiền về ngân hàng |
 | 13 | Lỗi hệ thống | Tắt backend → FE hiện "Không kết nối được máy chủ…" (không hiện danh sách rỗng); token hết hạn → về login; mạng chậm (throttle) → nút loading, không gửi 2 lần |
 
 ## 4. E2E (Playwright, tùy chọn nhưng khuyến khích)
 
 - `parent.spec.ts`: đăng nhập → thêm bé → tìm → đặt lịch 3 bước → thấy đơn PENDING → hủy.
-- `caregiver.spec.ts`: đăng nhập → bật lịch rảnh → chấp nhận đơn → bắt đầu ca → ghi nhật ký → kết thúc ca.
-- `full-flow.spec.ts`: kịch bản #6 ở trên (xác nhận cọc qua webhook mô phỏng).
+- `recurring.spec.ts`: phụ huynh đặt lịch hàng tuần → người giữ trẻ chấp nhận cả lịch → webhook đợt 1 → 4 buổi đầu "Đã giữ chỗ".
+- `caregiver.spec.ts`: đăng nhập → khai báo thời gian làm việc → chấp nhận đơn → bắt đầu ca → ghi nhật ký → kết thúc ca.
+- `full-flow.spec.ts`: kịch bản #6 ở trên (webhook mô phỏng).
+- `cancel.spec.ts`: hủy ở 3 bậc, kiểm tra câu giải thích phí và số dư ví sau hủy.
 Chạy với DB seed sạch (`php artisan migrate:fresh --seed` trước mỗi lần).
 
 ## 5. Frontend unit/component (Vitest)
-- `lib/booking.ts`: tính tiền khớp backend (cùng bộ số liệu với test `PricingService`), `mergeSlots`, kiểm tra khung giờ nằm trong lịch rảnh.
+- `lib/booking.ts`: tính tiền hiển thị khớp backend (cùng bộ số liệu với test `PricingService`); sinh danh sách lựa chọn giờ 30 phút trong khoảng trống của ca; hiển thị nhãn trạng thái ca.
 - `lib/format.ts`: tiền, ngày, tuổi (sinh nhật chưa tới trong năm, < 1 tuổi → tháng).
 - Wizard đặt lịch: không qua được bước 1 khi thiếu dữ liệu; hiện đúng danh sách lỗi.
 - `apiFetch`: 401 → gọi xóa phiên; lỗi mạng → ném lỗi có message tiếng Việt.

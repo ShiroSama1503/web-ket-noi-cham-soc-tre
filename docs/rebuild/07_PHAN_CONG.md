@@ -18,7 +18,7 @@
 - **Trưởng nhóm** chịu trách nhiệm cuối cùng về kiến trúc, schema, API contract, xác thực, nghiệp vụ và bản tích hợp. Là người duy nhất merge vào `develop`/`main`.
 - **Trung Cần** sở hữu trải nghiệm phụ huynh và **bộ component UI dùng chung**; không sửa backend/schema khi chưa thống nhất.
 - **Hồng Phúc** sở hữu trải nghiệm người giữ trẻ; không tự đổi quy tắc trạng thái đơn, KYC, quyền xem hồ sơ gia đình.
-- **Việt Trung** sở hữu trải nghiệm quản trị; quyền admin kiểm tra ở server/Filament, không chỉ ẩn nút. Được viết Service phục vụ admin nhưng phải dùng chung Service nghiệp vụ của trưởng nhóm (KycService, DepositService…) — không viết lại logic.
+- **Việt Trung** sở hữu trải nghiệm quản trị; quyền admin kiểm tra ở server/Filament, không chỉ ẩn nút. Được viết Service phục vụ admin nhưng phải dùng chung Service nghiệp vụ của trưởng nhóm (KycService, PaymentService, EscrowService, CancellationService, WalletService, DisputeService…) — không viết lại logic.
 - Cả 4 người viết kiểm thử cho module của mình, tham gia kiểm thử tích hợp và sửa lỗi do mình gây ra.
 - Muốn đổi request/response → sửa **04_API_CONTRACT.md** trong PR trước, trưởng nhóm duyệt rồi mới code.
 
@@ -31,7 +31,7 @@
 **A. Nền tảng (tuần 1)**
 - [ ] Tạo repo mới / nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml`.
 - [ ] Laravel 13 + Sanctum + Filament v5 cài sẵn; cấu hình pgsql, CORS, rate limit, `lang/vi`.
-- [ ] Toàn bộ migration 22 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
+- [ ] Toàn bộ migration 25 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
 - [ ] Seeder dữ liệu demo (02 §7).
 - [ ] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
 - [ ] `/health`, danh mục, địa giới.
@@ -40,18 +40,20 @@
 
 **B. Hồ sơ & tìm kiếm (tuần 2)**
 - [ ] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).
-- [ ] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `booked_slots`, `upcoming_leaves`).
-- [ ] Bảng giá, lịch rảnh (PUT đồng bộ), lịch nghỉ.
+- [ ] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `work_schedule`), `GET /caregivers/{id}/free-time`, `GET /caregivers/compare`.
+- [ ] Bảng giá, **thời gian làm việc** (`WorkScheduleService`: lưu + gộp khung giờ, tóm tắt/chip/buổi, tình trạng nhận việc, cài đặt đặt trước & nghỉ giữa ca), lịch nghỉ (kèm tự từ chối đơn PENDING).
+- [ ] `WorkScheduleService::freeRanges()` (giờ còn trống thực tế) + bộ lọc **"Tôi cần người vào…"** và `schedule_match` trong tìm kiếm (03 §7.4); `GET /caregiver/calendar`.
 - [ ] KYC nộp hồ sơ + `KycService` (duyệt/từ chối/tính lại trạng thái) + `PrivateFileService` (URL ký).
 
 **C. Đặt lịch — trọng tâm (tuần 3)**
-- [ ] `AvailabilityService` (thuật toán phủ lịch), `PricingService`, `BookingService::create`, `/bookings/quote`.
-- [ ] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/start/finish/confirm/admin cancel), lịch sử, bắt lỗi 23P01.
+- [ ] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
+- [ ] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
+- [ ] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
 - [ ] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
-- [ ] `DepositService` + webhook mô phỏng; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`.
+- [ ] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close`, `payments:remind`, `payments:reconcile`.
 
 **D. Vận hành (tuần 4)**
-- [ ] Nhật ký ca + ảnh đính kèm; thu nhập/rút tiền (`EarningsService`), tài khoản ngân hàng mã hóa.
+- [ ] Nhật ký ca + ảnh đính kèm; API thu nhập & ví (`/caregiver/earnings`, `/wallet/*`), tài khoản ngân hàng mã hóa; khiếu nại (`/bookings/{id}/disputes`, `/disputes/*`).
 - [ ] Đánh giá + `CaregiverRatingService` + `ratings:recalculate`.
 - [ ] Hội thoại/tin nhắn, thông báo (`NotificationService`) gắn vào mọi sự kiện 03 §13.
 
@@ -77,11 +79,13 @@
 
 **C. Hồ sơ & tìm kiếm (tuần 2)**
 - [ ] `/parent/profile`, `/parent/children` (modal, soft delete, cảnh báo dị ứng).
-- [ ] `/parent/search` bộ lọc server-side đồng bộ URL, phân trang; `/parent/caregiver/[id]` với lịch rảnh tuần.
+- [ ] `/parent/search` bộ lọc server-side đồng bộ URL (có khối **"Tôi cần người vào…"**, nhãn phù hợp lịch, chọn so sánh), phân trang; `/parent/caregiver/[id]` với **"Thời gian có thể làm việc"** (component `WorkScheduleBars` dùng chung với trang so sánh và trang hồ sơ người giữ trẻ) + "Lịch 2 tuần tới"; `/parent/compare`.
 
 **D. Đặt lịch (tuần 3)**
-- [ ] Wizard 3 bước `/parent/booking` (05 §6.3) dùng `/bookings/quote`; màn hình thành công + VietQR.
-- [ ] `/parent/bookings` 2 tab, hành động theo `can[]`, hủy bằng ConfirmDialog, xác nhận hoàn tất.
+- [ ] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).
+- [ ] Bước 3 chọn **Đặt cọc 30% / Thanh toán toàn bộ**, bảng chính sách hủy, câu giải thích escrow; component `PaymentBox`, `EscrowProgress`, `CancelPolicyTable`, `RefundDestinationPicker`.
+- [ ] `/parent/bookings` 2 tab, **thẻ lịch định kỳ**, hành động theo `can[]`, thanh toán từng khoản (QR + ví), hủy có xem trước phí & chọn nơi hoàn, "Người giữ trẻ không đến", xác nhận hoàn tất / **báo cáo sự cố**, "Đặt lại".
+- [ ] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
 
 **E. Sau đặt lịch (tuần 4)**
 - [ ] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
@@ -103,15 +107,15 @@
 **B. Hồ sơ chuyên môn (tuần 2)**
 - [ ] `/caregiver` tổng quan + checklist; `/caregiver/profile` (sửa hồ sơ, tỉnh/phường, kỹ năng CRUD, số liệu thật).
 - [ ] `/caregiver/kyc` (kiểm tra file client, tiến trình upload, trạng thái từng giấy tờ).
-- [ ] `/caregiver/services`, `/caregiver/calendar` (lưới 7×7, điều hướng tuần, mobile theo ngày), `/caregiver/blocked-times`.
+- [ ] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần, **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
 
 **C. Xử lý đơn (tuần 3)**
-- [ ] `/caregiver/bookings` 3 tab, chấp nhận/từ chối (modal lý do), bắt đầu/kết thúc ca.
+- [ ] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.
 - [ ] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
 
 **D. Ca làm & thu nhập (tuần 4)**
 - [ ] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.
-- [ ] `/caregiver/earnings` KPI, biểu đồ tuần, tài khoản ngân hàng, rút tiền.
+- [ ] `/caregiver/earnings` (số dư khả dụng / đang tạm giữ / chờ rút, thù lao – phí – thực nhận, biểu đồ, lịch sử ví, rút tiền); trên thẻ yêu cầu: thực nhận sau phí, trạng thái thanh toán của phụ huynh, khóa "Bắt đầu ca" khi chưa đủ tiền, "Hủy ca này", "Phụ huynh không có mặt", phản hồi khiếu nại.
 - [ ] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
 
 **E. Kiểm thử & bàn giao (tuần 5–6)**
@@ -131,10 +135,11 @@
 
 **C. KYC & đơn (tuần 3)**
 - [ ] `KycDocumentResource` + trang Split View duyệt theo người giữ trẻ (dùng `KycService`).
-- [ ] `BookingResource` chỉ đọc + timeline lịch sử + hủy đơn có hoàn cọc.
+- [ ] `BookingResource` chỉ đọc + timeline lịch sử + khối tiền của đơn + hủy đơn & hoàn 100%; `RecurringBookingResource` (chỉ đọc); hiển thị thời gian làm việc trong trang xem người giữ trẻ.
 
 **D. Tài chính & nội dung (tuần 4)**
-- [ ] `PaymentTransactionResource`: xác nhận cọc, duyệt rút tiền, hoàn tiền (dùng `DepositService`, `EarningsService`).
+- [ ] `PaymentTransactionResource` (xác nhận tiền vào, gán tiền không xác định, duyệt rút tiền, hoàn về ngân hàng), `WalletResource`, **`DisputeResource`** (split view, giải ngân toàn bộ / một phần / hoàn toàn bộ), trang `PaymentSettings` — đều gọi Service ở 09, không viết lại logic.
+- [ ] Widget tài chính: tiền đang tạm giữ, doanh thu phí, phí hủy, số dư ví, hàng chờ hoàn/rút, kết quả đối soát.
 - [ ] `ReviewResource` (ẩn/hiện), widget biểu đồ và bảng "Ca cần chú ý".
 
 **E. QA toàn hệ thống (tuần 5–6)**
@@ -148,9 +153,9 @@
 | Tuần | Trưởng nhóm | Trung Cần | Hồng Phúc | Việt Trung | Điều kiện qua giai đoạn |
 |---|---|---|---|---|---|
 | **1. Nền tảng** | Docker, migrations, seed, auth API | Design system, layout, auth pages | Hook polling, layout caregiver | Panel admin, kế hoạch test | Đăng ký → xác nhận email → đăng nhập đúng phân hệ; admin đăng nhập panel |
-| **2. Hồ sơ & tìm kiếm** | Profile, trẻ, tìm kiếm, bảng giá, lịch, KYC | Profile, children, search, chi tiết | Profile, KYC, services, calendar, blocked | Users, app users, skills, dashboard | Người giữ trẻ nộp KYC → admin duyệt → xuất hiện ở tìm kiếm |
-| **3. Đặt lịch** | Booking + trạng thái + cọc + scheduler | Wizard đặt lịch, đơn của tôi | Xử lý đơn, hồ sơ gia đình | KYC split view, tra cứu đơn | 1 đơn đi hết PENDING → ACCEPTED → CONFIRMED (cọc mô phỏng) |
-| **4. Vận hành** | Nhật ký, thu nhập, đánh giá, chat, thông báo | Daily log, reviews, chat | Daily log, earnings, chat, reviews | Giao dịch, đánh giá, biểu đồ | Đơn đi đến COMPLETED, có nhật ký, đánh giá, rút tiền |
+| **2. Hồ sơ & tìm kiếm** | Profile, trẻ, tìm kiếm + lọc theo lịch, bảng giá, thời gian làm việc, nghỉ, KYC | Profile, children, search, chi tiết + lịch làm việc, so sánh | Profile, KYC, services, calendar 3 tab | Users, app users, skills, dashboard | Người giữ trẻ nộp KYC → admin duyệt → khai báo thời gian làm việc → phụ huynh lọc "T3, T5 · Tối" và thấy người đó là "Phù hợp toàn bộ" |
+| **3. Đặt lịch & tiền** | Booking, chuỗi định kỳ, trạng thái, **thanh toán + escrow + hủy/hoàn + ví**, scheduler | Wizard đặt lịch (một lần + hàng tuần), đơn của tôi | Xử lý đơn + chuỗi, hồ sơ gia đình | KYC split view, tra cứu đơn & chuỗi | 1 đơn cọc 30% và 1 đơn trả toàn bộ đi đến CONFIRMED (webhook mô phỏng); hủy bậc B và C ra đúng phí/hoàn; đối soát khớp |
+| **4. Vận hành** | Nhật ký, thu nhập, đánh giá, chat, thông báo | Daily log, reviews, chat | Daily log, earnings, chat, reviews | Giao dịch, đánh giá, biểu đồ | Đơn đi đến COMPLETED → tiền vào ví người giữ trẻ đã trừ phí 10% → rút tiền; 1 đơn khiếu nại được admin giải ngân một phần |
 | **5. Tích hợp & test** | Feature test, sửa backend, bảo mật | E2E phụ huynh, sửa UI | E2E người giữ trẻ, sửa UI | QA quyền & nghiệp vụ | Không còn lỗi Blocker/Critical |
 | **6. Đóng gói & demo** | Release, README, kịch bản demo | Ảnh & mô tả phân hệ phụ huynh | Ảnh & mô tả phân hệ người giữ trẻ | Tài liệu admin, kết quả test | Bản `main` chạy ổn định từ `migrate:fresh --seed` |
 
@@ -164,14 +169,20 @@ Phụ thuộc quan trọng: FE làm song song với BE bằng **mock theo 04_API
 |---|:-:|---|
 | Đăng ký/đăng nhập/quên mật khẩu, phân quyền 3 nhóm | ✅ | |
 | Hồ sơ phụ huynh, hồ sơ trẻ (dị ứng, y tế) | ✅ | |
-| Hồ sơ người giữ trẻ, kỹ năng, bảng giá, lịch rảnh, lịch nghỉ | ✅ | |
+| Hồ sơ người giữ trẻ, kỹ năng, bảng giá, **thời gian làm việc**, lịch nghỉ | ✅ | |
 | KYC nộp & duyệt | ✅ | file giả |
-| Tìm kiếm + lọc + chi tiết | ✅ | |
-| Đặt lịch, cọc 30%, toàn bộ vòng đời trạng thái | ✅ | thanh toán **mô phỏng** |
+| Tìm kiếm + lọc theo lịch cần + độ phù hợp lịch + chi tiết | ✅ | |
+| So sánh lịch tối đa 3 người | Nên có | |
+| Đặt lịch trong thời gian làm việc, toàn bộ vòng đời trạng thái | ✅ | |
+| Thanh toán cọc 30% / toàn bộ, **escrow** & giải ngân sau hoàn thành, phí nền tảng 10% | ✅ | chuyển khoản **mô phỏng** |
+| Chính sách hủy 3 bậc, hoàn tiền về ví / ngân hàng | ✅ | |
+| Ví CareNest (phụ huynh & người giữ trẻ) | ✅ | |
+| Khiếu nại & admin xử lý tranh chấp | ✅ | |
+| Đặt lịch định kỳ hàng tuần, thanh toán theo đợt | ✅ | |
 | Nhật ký ca + ảnh | ✅ | |
-| Thu nhập, rút tiền (mô phỏng) | ✅ | |
+| Thu nhập, rút tiền từ ví (mô phỏng) | ✅ | |
 | Đánh giá | ✅ | |
-| Admin: dashboard, tài khoản, KYC, danh mục, đơn, giao dịch | ✅ | |
+| Admin: dashboard, tài khoản, KYC, danh mục, đơn, giao dịch, ví, khiếu nại | ✅ | |
 | Thông báo trong app | ✅ | polling |
 | Chat 1-1 | ✅ | polling; WebSocket (Reverb) là tùy chọn |
 | Cổng thanh toán thật, OTP SĐT, đăng nhập Google | ❌ | ghi vào "Hướng phát triển" |

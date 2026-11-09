@@ -10,7 +10,7 @@
 
 - Múi giờ nghiệp vụ: `Asia/Ho_Chi_Minh` (cấu hình `APP_BUSINESS_TIMEZONE`). DB lưu UTC (`TIMESTAMPTZ`).
 - Chuỗi thời gian người dùng gửi lên **không kèm múi giờ** (VD `2026-11-20T08:00`) được hiểu là **giờ Việt Nam**. Có offset thì tôn trọng offset.
-- "Thứ trong tuần" và "giờ trong ngày" khi so với lịch rảnh luôn tính theo giờ Việt Nam. Thứ: ISO, **1 = Thứ Hai … 7 = Chủ Nhật**.
+- "Thứ trong tuần" và "giờ trong ngày" khi so với thời gian làm việc luôn tính theo giờ Việt Nam. Thứ: ISO, **1 = Thứ Hai … 7 = Chủ Nhật**.
 - Khi bind vào truy vấn, luôn dùng ISO-8601 có offset để không phụ thuộc timezone của session PostgreSQL.
 - API trả thời gian dạng ISO-8601 có offset; frontend hiển thị `dd/MM/yyyy HH:mm` theo `vi-VN`.
 
@@ -119,13 +119,15 @@ Chỉ hiện khi: `nguoi_dung.vai_tro = NGUOI_GIU_TRE` **và** `trang_thai = ACT
 ### 4.2. Bộ lọc tìm kiếm
 - [GIỮ] `skill_id` — có kỹ năng này. `search` — `ILIKE` trên họ tên, giới thiệu, địa chỉ làm việc.
 - [MỚI] `province_id`, `ward_id`, `price_min`, `price_max` (so với giá thấp nhất trong các gói đang hoạt động), `service_type`, `min_rating`.
-- [GIỮ] Sắp xếp mặc định: `diem_danh_gia_tb DESC, so_luot_danh_gia DESC`. [MỚI] `sort=price_asc|price_desc|experience`.
+- [GIỮ] Sắp xếp mặc định: `diem_danh_gia_tb DESC, so_luot_danh_gia DESC`. [MỚI] `sort=price_asc|price_desc|experience|schedule_fit`.
+- [MỚI] Lọc theo lịch: `need_days` (VD `2,4`), `need_part` (`SANG|CHIEU|TOI`) hoặc `need_from` / `need_to` (`HH:mm`), `free_only` (còn trống 2 tuần tới) — trả thêm `schedule_match` cho từng người (§7.4).
 - [SỬA] Phân trang: `page`, `per_page` (mặc định 12, tối đa 50). Bản cũ trả toàn bộ.
 - Mỗi người: `hourly_rate` = **đơn giá thấp nhất** trong các gói đang hoạt động (null nếu chưa có gói), danh sách kỹ năng, các gói giá đang hoạt động.
 
 ### 4.3. Hồ sơ chi tiết công khai [GIỮ]
-Trả: thông tin hồ sơ (không email, không SĐT, không ngân hàng, không giấy tờ KYC), kỹ năng, gói giá đang hoạt động, đánh giá (mới nhất trước, kèm tên người đánh giá), **lịch rảnh hàng tuần còn hiệu lực** (`dang_hoat_dong = true` và `ngay_hieu_luc_den` null hoặc ≥ hôm nay) dạng `{day, start "HH:mm", end "HH:mm", valid_from, valid_to}`.
-[MỚI] Thêm `booked_slots` của 14 ngày tới (chỉ khoảng thời gian, không có thông tin gia đình) để tô xám ô đã có lịch, và `upcoming_leaves` (khoảng nghỉ đột xuất) — giúp phụ huynh không chọn nhầm.
+Trả: thông tin hồ sơ (không email, không SĐT, không ngân hàng, không giấy tờ KYC), kỹ năng, gói giá đang hoạt động, đánh giá (mới nhất trước, kèm tên người đánh giá), **thời gian làm việc** (khung giờ từng thứ + tóm tắt §7.2, tình trạng nhận việc, ghi chú lịch, đặt trước tối thiểu/tối đa).
+"Lịch 2 tuần tới" (giờ còn trống thực tế §7.3) lấy riêng qua `GET /caregivers/{id}/free-time?from=&to=` — chỉ trả khoảng thời gian, không có thông tin đơn/gia đình.
+Bộ lọc & độ phù hợp lịch: §7.4.
 
 ### 4.4. Danh mục kỹ năng & địa giới [GIỮ]
 - `GET /skills/categories` — chỉ `dang_hoat_dong = true`, sắp theo `nhom_ky_nang, ten`.
@@ -169,7 +171,7 @@ Thực hiện từng giấy tờ, trong transaction, khóa dòng (`lockForUpdate
 Chỉ admin có quyền (SUPER_ADMIN, ADMIN, MODERATOR) mở được, qua **URL ký có thời hạn 60 giây** (`Storage::temporaryUrl` trên disk private local, route `storage.private` có middleware `signed`). Người giữ trẻ xem lại danh sách giấy tờ của mình (tên, loại, trạng thái, lý do từ chối), **không** cần xem lại ảnh.
 
 ### 5.5. Ảnh hưởng của KYC
-- Chưa `VERIFIED`: không xuất hiện ở tìm kiếm, không nhận được đơn. Vẫn được chỉnh hồ sơ, kỹ năng, bảng giá, lịch rảnh để chuẩn bị.
+- Chưa `VERIFIED`: không xuất hiện ở tìm kiếm, không nhận được đơn. Vẫn được chỉnh hồ sơ, kỹ năng, bảng giá, thời gian làm việc để chuẩn bị.
 - Dashboard người giữ trẻ hiển thị rõ: *Chưa nộp* / *Đang chờ duyệt — dự kiến 24 giờ làm việc* / *Đã xác minh* / *Bị từ chối — xem lý do và nộp lại*.
 
 ---
@@ -183,132 +185,186 @@ Chỉ admin có quyền (SUPER_ADMIN, ADMIN, MODERATOR) mở được, qua **URL
 
 ---
 
-## 7. Lịch rảnh và lịch nghỉ
+## 7. Thời gian làm việc — thông tin hồ sơ của người giữ trẻ [SỬA — thay lưới lịch rảnh 2 giờ của bản cũ]
 
-### 7.1. Lưới lịch rảnh hàng tuần [GIỮ]
-- Lưới 7 ngày × **7 ô 2 giờ** từ 06:00 đến 20:00: `06–08, 08–10, 10–12, 12–14, 14–16, 16–18, 18–20`.
-- Phụ huynh khi đặt lịch chọn giờ bắt đầu/kết thúc **bước 30 phút**, không bắt buộc trùng ranh giới ô 2 giờ; chỉ cần nằm trọn trong các ô rảnh liền nhau (§8.3).
-- Mỗi ô có 3 trạng thái: **Rảnh** (xanh lá), **Bận** (xám), **Đã có lịch** (teal đậm, khóa — không tự sửa được).
-- Lưu: `PUT /caregiver/availability` gửi **toàn bộ danh sách ô rảnh mong muốn**. Server:
-  - Tính tập ô "đã có lịch" từ các đơn `ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION` chưa kết thúc (một đơn chiếm mọi ô 2h giao với khoảng thời gian của nó).
-  - Ô đang rảnh trong DB mà không có trong danh sách mới **và** không bị khóa → tắt (`dang_hoat_dong = false`).
-  - Ô trong danh sách mới: đã có bản ghi → bật lại; chưa có → tạo mới. Ô bị khóa thì bỏ qua (giữ nguyên).
-  - So khớp giờ theo dạng `"HH:mm"` (cột TIME trả `"08:00:00"` phải cắt về `"08:00"` trước khi so) — lỗi này bản cũ từng gặp.
-  - `end <= start` → 422 *"Khung giờ rảnh không hợp lệ."*
-- `GET /caregiver/availability` trả `slots` (ô rảnh) và `booked` (ô bị khóa).
+> Ý tưởng: lịch làm việc là **một phần hồ sơ**, giống kinh nghiệm hay khu vực hoạt động. Người giữ trẻ khai "tôi có thể làm việc vào những khung giờ nào"; phụ huynh nhìn vào đó để **biết nên chọn ai**: lọc theo lịch mình cần, xem độ phù hợp, so sánh lịch của nhiều người. Khi đặt, phụ huynh đề xuất ngày giờ nằm trong khung đó; người giữ trẻ chấp nhận hoặc từ chối.
+> Khác bản cũ: không còn ô 2 giờ cố định 06–20h; khung giờ tự do bước 30 phút; đơn đã đặt **không khóa** lịch hồ sơ.
 
-### 7.2. Lịch nghỉ đột xuất [GIỮ]
-- Tạo: `thoi_gian_bat_dau`, `thoi_gian_ket_thuc` (phải sau bắt đầu), `ly_do` (≤500), `ca_ngay` (nếu true thì frontend gửi 00:00 → 23:59 của ngày đó).
-- Trùng với ca đã xác nhận (`ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION`) → 422 *"Khoảng nghỉ trùng với ca đã được xác nhận."*
-- Danh sách chỉ hiện các khoảng nghỉ chưa kết thúc, theo thời gian bắt đầu. Xóa được khoảng nghỉ của mình (không phải của mình → 404).
-- [MỚI] Tạo khoảng nghỉ trùng với đơn `PENDING` → cho phép, nhưng trả `warning` liệt kê các đơn PENDING bị ảnh hưởng.
+### 7.1. Khai báo thời gian làm việc (`lich_lam_viec`)
+- Mỗi thứ (Thứ Hai … Chủ Nhật) có **0..n khung giờ**, bước 30 phút, trong khoảng 00:00–24:00, khung nằm trong 1 ngày. Thứ không có khung = "Không làm việc".
+- Mẫu nhanh trên giao diện: **Sáng** 07:00–11:30 · **Chiều** 13:00–17:30 · **Tối** 18:00–22:00 · **Cả ngày** 07:00–21:00. Nút "Áp dụng cho các ngày khác" (sao chép khung của một thứ sang các thứ được chọn).
+- Lưu: `PUT /caregiver/work-schedule` gửi **toàn bộ** lịch tuần `{khung_gio:[{thu, bat_dau, ket_thuc}]}`. Server:
+  - kiểm tra `ket_thuc > bat_dau`, phút ∈ {00, 30} → nếu sai 422 *"Khung giờ không hợp lệ (bước 30 phút, giờ kết thúc phải sau giờ bắt đầu)."*;
+  - **gộp** khung chồng/nối nhau trong cùng thứ (VD 07:00–09:00 + 08:30–11:00 → 07:00–11:00);
+  - thay toàn bộ dòng cũ trong 1 transaction;
+  - trả `warning` + `affected_bookings[]` nếu có đơn đã nhận (ACCEPTED trở đi) trong tương lai nằm **ngoài** lịch mới — các đơn đó **vẫn giữ nguyên**, chỉ để người giữ trẻ biết.
+- Thông tin đi kèm (cột trên `nguoi_giu_tre`):
+  - **Tình trạng nhận việc**: `DANG_NHAN` ("Đang nhận việc") / `TAM_NGUNG` ("Tạm ngưng nhận việc", tùy chọn đến ngày `tam_ngung_den`). Tạm ngưng → vẫn hiện trong tìm kiếm nhưng xếp cuối, có nhãn xám, **không nhận đơn mới** (422 *"Người giữ trẻ đang tạm ngưng nhận việc đến dd/mm/yyyy."*); đơn đã có không bị ảnh hưởng.
+  - **Ghi chú lịch** (≤255): VD "Có thể làm tối muộn nếu báo trước 1 ngày".
+  - **Đặt trước tối thiểu** `dat_truoc_toi_thieu_gio` (0–72, mặc định 3) · **Nhận đặt trước tối đa** `dat_truoc_toi_da_tuan` (1–12, mặc định 8) · **Nghỉ giữa 2 ca** `nghi_giua_ca_phut` (0–120, mặc định 30).
+- Hồ sơ "đủ điều kiện nhận việc" cần ≥ 1 khung giờ (checklist ở dashboard người giữ trẻ).
+
+### 7.2. Tóm tắt lịch để hiển thị & so sánh (`WorkScheduleService::summary`)
+Từ các khung giờ, server tính sẵn để frontend chỉ hiển thị:
+
+- **Buổi** của từng thứ: `SANG` (giao 06:00–12:00) · `CHIEU` (giao 12:00–18:00) · `TOI` (giao 18:00–24:00). Một khung có thể thuộc nhiều buổi.
+- **Câu tóm tắt** gộp các thứ giống nhau, VD: *"Thứ 2 – Thứ 6: 07:30–11:30, 18:00–22:00 · Thứ 7: 08:00–17:00 · Chủ Nhật: nghỉ"*.
+- **Chip ngắn** cho thẻ tìm kiếm (tối đa 3): VD *"Sáng T2–T6"*, *"Tối T2–T6"*, *"Cả ngày T7"*.
+- **Tổng số giờ có thể làm/tuần** (VD *"40 giờ/tuần"*).
+
+### 7.3. Giờ còn trống thực tế (`WorkScheduleService::freeRanges`)
+Thời gian làm việc là "có thể làm"; giờ **còn trống** của ngày D được tính:
+
+```
+khung(D)     = các khung giờ của thứ isoWeekday(D)            (giờ VN)
+da_nhan(D)   = đơn ACCEPTED|CONFIRMED|IN_PROGRESS|WAITING_PARENT_CONFIRMATION trong ngày D,
+               mỗi đơn nới rộng thêm nghi_giua_ca_phut ở hai đầu
+nghi(D)      = lich_nghi_dot_xuat giao ngày D
+con_trong(D) = khung(D) − da_nhan(D) − nghi(D)
+               − [00:00, now + dat_truoc_toi_thieu_gio)       (nếu D là hôm nay/ngày mai)
+chỉ tính cho D ∈ [hôm nay, hôm nay + dat_truoc_toi_da_tuan × 7]; TAM_NGUNG → rỗng
+```
+- Dùng chung cho: hiển thị "Lịch 2 tuần tới" trên hồ sơ, bộ lọc "còn trống", gợi ý giờ trong form đặt lịch, **và** kiểm tra khi tạo/chấp nhận đơn ⇒ một nguồn duy nhất, frontend không tự tính.
+- API công khai chỉ trả khoảng thời gian, **không** trả thông tin đơn/gia đình.
+
+### 7.4. Tìm & chọn người theo lịch [MỚI]
+Phụ huynh nhập **"Tôi cần người vào…"** ở trang tìm kiếm, theo một trong hai cách:
+1. **Theo buổi:** chọn các thứ (T2 … CN) + buổi (Sáng / Chiều / Tối). VD "T3, T5 · Tối".
+2. **Theo giờ cụ thể:** chọn các thứ + giờ từ–đến. VD "T3, T5 · 18:00–19:30".
+Tùy chọn **"Chỉ hiện người còn trống trong 2 tuần tới"** (dùng §7.3 thay vì §7.1).
+
+Độ phù hợp lịch (`schedule_match`) cho từng người:
+- Mỗi cặp (thứ, buổi/khung giờ) cần là 1 "yêu cầu". Yêu cầu được đáp ứng khi khung giờ của thứ đó **phủ trọn** khung cần (theo giờ cụ thể) hoặc **giao** buổi cần (theo buổi).
+- `schedule_match = {dap_ung: k, tong: n, chi_tiet: [{thu, can, dap_ung: bool}]}`.
+- Mặc định chỉ hiện người đáp ứng ≥ 1 yêu cầu; sắp xếp **"Phù hợp lịch nhất"**: k/n giảm dần → điểm đánh giá → số lượt đánh giá. Người `TAM_NGUNG` luôn xếp cuối.
+- Nhãn trên thẻ: **"✓ Phù hợp toàn bộ lịch bạn cần"** (k = n, xanh) · **"Phù hợp 2/3 khung"** (amber) kèm danh sách khung không đáp ứng.
+
+**So sánh lịch** [MỚI]: phụ huynh tick "So sánh" trên tối đa **3** thẻ → trang so sánh hiển thị lưới tuần của từng người cạnh nhau (các khung lịch phụ huynh cần được tô viền nổi bật), cùng giá thấp nhất, điểm, kinh nghiệm, khoảng cách khu vực → nút "Đặt lịch" ở từng cột.
+
+### 7.5. Nghỉ (`lich_nghi_dot_xuat`) [GIỮ + SỬA]
+- Ba cách tạo, cùng một bảng: **Nghỉ cả ngày** (`ca_ngay = true`), **Nghỉ theo giờ** (từ–đến trong một ngày), **Nghỉ nhiều ngày** (từ ngày → đến ngày, VD nghỉ Tết). Lý do ≤500.
+- Trùng với đơn **đã nhận** (`ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION`) → 422 *"Khoảng nghỉ trùng với ca đã được xác nhận."* [GIỮ]
+- Trùng đơn **PENDING** → cho phép; các đơn đó tự chuyển REJECTED (SYSTEM, *"Người giữ trẻ đã báo nghỉ khung giờ này."*), phụ huynh được thông báo. [MỚI]
+- Xóa khoảng nghỉ của mình (không phải của mình → 404). Danh sách chỉ hiện khoảng nghỉ chưa kết thúc.
+- Hồ sơ công khai hiện ngày nghỉ sắp tới dưới dạng "Nghỉ" trong "Lịch 2 tuần tới" (không hiện lý do).
 
 ---
 
 ## 8. Đặt lịch — module trọng tâm
 
 ### 8.1. Luồng phía phụ huynh
-Chọn người giữ trẻ → chọn bé → chọn gói dịch vụ → chọn ngày + giờ bắt đầu/kết thúc (theo lịch rảnh) → nhập/xác nhận **địa chỉ chăm sóc** → ghi chú → xem bảng chi phí → gửi yêu cầu → nhận thông tin chuyển khoản cọc.
+Xem thời gian làm việc / độ phù hợp lịch của người giữ trẻ → chọn người → chọn bé → chọn **gói dịch vụ** → chọn **ngày** (chỉ những ngày còn trống được bấm) và **giờ bắt đầu–kết thúc** trong khoảng còn trống (bước 30 phút) → chọn **Một lần** hoặc **Lặp lại hàng tuần N tuần** → xác nhận địa chỉ chăm sóc → ghi chú → xem chi phí → gửi yêu cầu → nhận thông tin chuyển khoản cọc → chờ người giữ trẻ chấp nhận.
 
-### 8.2. Kiểm tra khi tạo đơn `POST /bookings` [GIỮ — theo đúng thứ tự]
+### 8.2. Kiểm tra khi tạo đơn một lần `POST /bookings` [GIỮ + SỬA]
+
+Input: `nguoi_giu_tre_id`, `tre_nho_id`, `bang_gia_dich_vu_id`, `thoi_gian_bat_dau`, `thoi_gian_ket_thuc`, `lap_lai_so_tuan?`, `dia_chi_cham_soc?`, `ghi_chu_yeu_cau?` (≤5000).
 
 | # | Kiểm tra | Lỗi |
 |---|---|---|
-| 1 | Validate: `nguoi_giu_tre_id`, `tre_nho_id`, `bang_gia_dich_vu_id` (số nguyên ≥1), `thoi_gian_bat_dau`, `thoi_gian_ket_thuc` (date), `ghi_chu_yeu_cau` ≤5000, `dia_chi_cham_soc` ≤255 | 422 |
-| 2 | `ket_thuc > bat_dau` | 422 *"Thời gian kết thúc phải sau thời gian bắt đầu."* |
-| 3 | `bat_dau` không ở quá khứ | 422 *"Không thể đặt ca trong quá khứ."* |
-| 4 | Bắt đầu và kết thúc **cùng một ngày** (giờ VN) | 422 *"Ca làm phải bắt đầu và kết thúc trong cùng một ngày."* |
-| 5 | Địa chỉ: chuẩn hóa (gộp khoảng trắng, cắt 255) `dia_chi_cham_soc`; trống thì lấy `phu_huynh.dia_chi_chi_tiet`; vẫn trống → lỗi | 422 *"Vui lòng nhập địa chỉ chăm sóc trẻ."* |
-| 6 | Trẻ thuộc phụ huynh hiện tại (và chưa xóa) | 404 *"Không tìm thấy hồ sơ trẻ thuộc tài khoản."* |
-| 7 | Người giữ trẻ ACTIVE + VERIFIED | 404 *"Người giữ trẻ chưa sẵn sàng nhận đặt lịch."* |
-| 8 | Gói giá thuộc người giữ trẻ đó và đang hoạt động | 422 *"Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động."* |
-| 9 | **Lịch rảnh phủ kín** khoảng [bắt đầu, kết thúc] (§8.3) | 422 *"Người giữ trẻ chưa mở lịch rảnh cho toàn bộ khung giờ này."* |
-| 10 | Không giao với lịch nghỉ đột xuất | 409 *"Khung giờ này đang nằm trong lịch nghỉ của người giữ trẻ."* |
-| 11 | Không giao với đơn `ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION` | 409 *"Khung giờ này đã có ca được xác nhận."* |
-| 12 | [MỚI] Phụ huynh không có đơn hoạt động khác **cho cùng bé** giao thời gian | 409 *"Bé đã có lịch hẹn khác trong khung giờ này."* |
+| 1 | Validate kiểu dữ liệu | 422 |
+| 2 | `ket_thuc > bat_dau`, cùng một ngày (giờ VN), phút ∈ {00, 30}, thời lượng ≥ `BOOKING_MIN_MINUTES` (60) [GIỮ + MỚI] | 422 *"Thời gian kết thúc phải sau thời gian bắt đầu."* / *"Ca làm phải bắt đầu và kết thúc trong cùng một ngày."* / *"Ca làm tối thiểu 1 giờ."* |
+| 3 | Người giữ trẻ ACTIVE + VERIFIED [GIỮ] | 404 *"Người giữ trẻ chưa sẵn sàng nhận đặt lịch."* |
+| 4 | Người giữ trẻ đang `DANG_NHAN` [MỚI] | 422 *"Người giữ trẻ đang tạm ngưng nhận việc đến dd/mm/yyyy."* |
+| 5 | Bắt đầu ≥ now + `dat_truoc_toi_thieu_gio` và ≤ hôm nay + `dat_truoc_toi_da_tuan` tuần [GIỮ "không ở quá khứ" + MỚI] | 422 *"Cần đặt trước ít nhất N giờ."* / *"Người giữ trẻ chỉ nhận đặt trước tối đa N tuần."* |
+| 6 | Địa chỉ chăm sóc: chuẩn hóa; trống → lấy `phu_huynh.dia_chi_chi_tiet`; vẫn trống → lỗi [GIỮ] | 422 *"Vui lòng nhập địa chỉ chăm sóc trẻ."* |
+| 7 | Trẻ thuộc phụ huynh hiện tại, chưa xóa [GIỮ] | 404 *"Không tìm thấy hồ sơ trẻ thuộc tài khoản."* |
+| 8 | Gói giá thuộc người giữ trẻ và đang hoạt động [GIỮ] | 422 *"Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động."* |
+| 9 | Khoảng đặt **nằm trọn trong một khung giờ làm việc** của thứ đó [GIỮ ý tưởng "phủ kín lịch rảnh"] | 422 *"Khung giờ này nằm ngoài thời gian làm việc của người giữ trẻ."* |
+| 10 | Không giao lịch nghỉ [GIỮ] | 409 *"Khung giờ này đang nằm trong lịch nghỉ của người giữ trẻ."* |
+| 11 | Không giao đơn đã nhận, tính cả `nghi_giua_ca_phut` [GIỮ + MỚI] | 409 *"Khung giờ này đã có ca được xác nhận."* / *"Người giữ trẻ cần ít nhất N phút giữa hai ca."* |
+| 12 | Bé không có đơn hoạt động khác giao giờ [MỚI] | 409 *"Bé đã có lịch hẹn khác trong khung giờ này."* |
+| 13 | Phụ huynh không có đơn PENDING trùng (cùng người giữ trẻ, cùng bé, giao giờ) [MỚI] | 409 *"Bạn đã gửi yêu cầu cho khung giờ này."* |
 
-### 8.3. Thuật toán phủ lịch rảnh [GIỮ]
-Lịch rảnh lưu thành nhiều ô liền nhau (VD 08–10, 10–12). Ca hợp lệ khi các ô nối tiếp nhau phủ kín khoảng cần đặt:
+Vì các khung giờ của một thứ đã được gộp (§7.1), kiểm tra #9 chỉ cần tìm **một** khung chứa trọn `[bat_dau, ket_thuc]` — không cần thuật toán phủ nhiều ô như bản cũ.
 
-```
-slots = ô rảnh của người giữ trẻ
-        WHERE thu_trong_tuan = thứ ISO của ngày bắt đầu (giờ VN)
-          AND dang_hoat_dong
-          AND gio_ket_thuc > giờ_bắt_đầu AND gio_bat_dau < giờ_kết_thúc
-          AND (ngay_hieu_luc_tu IS NULL OR ngay_hieu_luc_tu <= ngày)
-          AND (ngay_hieu_luc_den IS NULL OR ngay_hieu_luc_den >= ngày)
-        ORDER BY gio_bat_dau
-covered = giờ_bắt_đầu
-for s in slots:
-    if s.gio_bat_dau > covered: break        # có khoảng trống
-    covered = max(covered, s.gio_ket_thuc)
-hợp lệ ⇔ covered >= giờ_kết_thúc
-```
+### 8.3. Đặt lặp lại hàng tuần (`lich_dinh_ky`) [MỚI]
+Dành cho gia sư, lớp kỹ năng, trông trẻ cố định (VD "Kèm Toán mỗi Thứ Ba 18:00–19:30 trong 8 tuần").
+
+- Input thêm: `lap_lai_so_tuan` (2–12). Buổi k (k = 1..N) có ngày = ngày đầu + 7×(k−1), cùng giờ, cùng gói.
+- Server chạy kiểm tra #2–#13 cho **từng buổi** (#5 áp dụng cho buổi đầu; các buổi sau được phép vượt `dat_truoc_toi_da_tuan` vì người giữ trẻ đồng ý cả chuỗi). Buổi không đạt bị **bỏ qua**, trả `skipped[] = {ngay, ly_do}`. Còn < 2 buổi hợp lệ → 422 *"Lịch định kỳ cần ít nhất 2 buổi còn trống."*
+- `POST /bookings/quote` trả trước danh sách buổi hợp lệ / bị bỏ qua để phụ huynh xem **trước khi gửi**.
+- Trong 1 transaction: tạo `lich_dinh_ky` (`CHO_XAC_NHAN`) + N đơn `don_dat_lich` PENDING (`so_thu_tu_buoi`, `dot_thanh_toan = ceil(k/4)`) + lịch sử từng đơn. Yêu cầu thanh toán đợt 1 tạo khi người giữ trẻ chấp nhận chuỗi (09 §7).
+- **Người giữ trẻ chấp nhận / từ chối cả chuỗi** bằng 1 thao tác:
+  - Chấp nhận → kiểm tra lại #9–#11 từng buổi; buổi không còn hợp lệ → REJECTED (SYSTEM, *"Trùng lịch tại thời điểm chấp nhận."*); các buổi còn lại → ACCEPTED; chuỗi → `DANG_HIEU_LUC`.
+  - Từ chối → mọi buổi REJECTED, chuỗi `DA_TU_CHOI`.
+- **Thanh toán toàn bộ theo đợt 4 buổi**, chia escrow về từng buổi, hạn đợt và quá hạn: **09 §7**.
+- Người giữ trẻ đổi thời gian làm việc sau đó **không** ảnh hưởng các buổi đã tạo.
+- Chuỗi → `HOAN_THANH` khi mọi buổi ở trạng thái kết thúc và có ≥1 COMPLETED.
 
 ### 8.4. Tính tiền [GIỮ]
+- Áp dụng cho **từng buổi**.
 - `so_luong_tinh_tien` = `THEO_GIO` ? `round(số_phút / 60, 2)` : `1` (THEO_NGAY, THEO_BUOI tính 1 đơn vị cho 1 ca).
 - `tong_tien` = `round(so_luong × don_gia)`.
-- `ty_le_coc` = **30** (%) — hằng số cấu hình `BOOKING_DEPOSIT_PERCENT`, phải nằm trong 20–30.
-- `tien_coc` = `round(tong_tien × 30 / 100)`.
-- `han_thanh_toan_coc` = thời điểm tạo + **24 giờ** (`BOOKING_DEPOSIT_DEADLINE_HOURS`).
+- `ty_le_coc` = **30** (%) — cấu hình `BOOKING_DEPOSIT_PERCENT`, phải nằm trong 20–30. `tien_coc` = `round(tong_tien × ty_le_coc / 100)`.
+- [MỚI] `phuong_thuc_thanh_toan` = `COC` | `TOAN_BO` (phụ huynh chọn; chuỗi định kỳ luôn trả toàn bộ theo đợt) — 09 §2.
+- [MỚI] `ty_le_phi_nen_tang` = `PLATFORM_FEE_PERCENT` tại thời điểm tạo (snapshot, mặc định 10); `phi_nen_tang` và `tien_nguoi_giu_tre_nhan` tính sẵn để hiển thị — 09 §6.1.
+- Hạn thanh toán: tính **khi người giữ trẻ chấp nhận** — 09 §2.1.
 - Snapshot: `ten_goi_dich_vu`, `loai_dich_vu`, `don_vi_tinh`, `don_gia` copy vào đơn.
-- Frontend được hiển thị **chi phí dự kiến** cùng công thức, nhưng luôn ghi *"Số tiền cuối cùng do hệ thống xác nhận"* và dùng số server trả về.
+- Frontend chỉ hiển thị số liệu do `POST /bookings/quote` trả về, ghi *"Số tiền cuối cùng do hệ thống xác nhận"*.
 
-### 8.5. Tạo đơn — trong 1 transaction [GIỮ]
-1. Insert `don_dat_lich` trạng thái `PENDING`.
+### 8.5. Tạo đơn — trong 1 transaction [GIỮ + SỬA]
+1. Insert `don_dat_lich` trạng thái `PENDING`, `trang_thai_tam_giu = CHUA_THANH_TOAN`.
 2. Insert `lich_su_trang_thai_don` (`null → PENDING`, `USER`, lý do *"Phụ huynh tạo yêu cầu đặt lịch."*).
-3. Insert `giao_dich_thanh_toan`: `DAT_COC`, `QR_WEBHOOK`, `ma_giao_dich_noi_bo = "DEP-" + 20 ký tự in hoa ngẫu nhiên`, `so_tien = tien_coc`, `PENDING`.
-4. [MỚI] `thong_bao` cho người giữ trẻ: *"Bạn có yêu cầu đặt lịch mới"*.
+3. [SỬA] **Không** tạo giao dịch cọc lúc này. Yêu cầu thanh toán (giao dịch PENDING + nội dung chuyển khoản + hạn) được tạo **khi người giữ trẻ chấp nhận** (09 §2.1) — tránh phụ huynh chuyển tiền rồi bị từ chối.
+4. [MỚI] `thong_bao` cho người giữ trẻ: *"Bạn có yêu cầu đặt lịch mới"* / *"Bạn có yêu cầu lịch định kỳ mới"*.
 
-Response 201: `booking_id` và `payment = {amount, status: "PENDING", bank_name, account_number, account_name, transfer_content: "COC <booking_id>"}`. Thông tin tài khoản nhận cọc của **nền tảng** lấy từ cấu hình `BOOKING_PAYMENT_BANK_NAME / _ACCOUNT_NUMBER / _ACCOUNT_NAME`.
+Response 201: `booking_id` (hoặc `series_id` + `booking_ids` + `skipped`), `phuong_thuc_thanh_toan`, `payment: null` và thông điệp *"Đã gửi yêu cầu. Bạn sẽ được thông báo để thanh toán khi người giữ trẻ chấp nhận."*
 
 ### 8.6. Máy trạng thái đơn
 
 ```
-                 người giữ trẻ từ chối
-        ┌──────────────────────────────────► REJECTED
+                 người giữ trẻ từ chối / hết hạn phản hồi
+        ┌──────────────────────────────────────────► REJECTED / CANCELLED
         │
- PENDING ──người giữ trẻ chấp nhận──► ACCEPTED ──cọc thành công──► CONFIRMED
-   │  │                                  │  │                          │
-   │  └─(phụ huynh hủy / quá hạn cọc)    │  └─(phụ huynh hủy /          │ người giữ trẻ "Bắt đầu ca"
-   │                                     │     quá hạn cọc)             ▼
-   └──────────────► CANCELLED ◄──────────┘                         IN_PROGRESS
-                        ▲                                               │ người giữ trẻ "Kết thúc ca"
-                        │ admin hủy (có hoàn tiền)                       ▼
-                        └──────────────── CONFIRMED          WAITING_PARENT_CONFIRMATION
-                                                                        │ phụ huynh xác nhận
-                                                                        │ hoặc tự động sau 24h
-                                                                        ▼
-                                                                    COMPLETED
+ PENDING ──chấp nhận──► ACCEPTED ──cọc hoặc toàn bộ vào escrow──► CONFIRMED
+                           │                                         │ (đủ 100% tiền) "Bắt đầu ca"
+                           │ hủy / quá hạn thanh toán                 ▼
+                           ▼                                    IN_PROGRESS
+                       CANCELLED ◄── hủy (theo biểu phí 09 §5) ──┘    │ "Kết thúc ca"
+                                     không trả phần còn lại            ▼
+                                     vắng mặt                WAITING_PARENT_CONFIRMATION
+                                                              │ xác nhận / hết 24h      │ "Báo cáo sự cố"
+                                                              ▼                         ▼
+                                                    COMPLETED (giải ngân)  ◄──admin──  DISPUTED ──admin──► CANCELLED (hoàn tiền)
 ```
 
-Bảng chuyển trạng thái hợp lệ (mọi chuyển khác → **409**):
+Bảng chuyển trạng thái hợp lệ (mọi chuyển khác → **409**). Phần tiền của mỗi chuyển: **09_THANH_TOAN_ESCROW**.
 
 | Từ | Sang | Ai | Điều kiện | Nguồn |
 |---|---|---|---|---|
 | — | PENDING | Phụ huynh | §8.2 | [GIỮ] |
-| PENDING | ACCEPTED | Người giữ trẻ của đơn | chưa quá hạn cọc; chưa qua giờ bắt đầu; không trùng ca đã nhận | [GIỮ] |
+| PENDING | ACCEPTED | Người giữ trẻ của đơn | chưa hết hạn phản hồi; chưa qua giờ bắt đầu; không trùng ca đã nhận. Tạo yêu cầu thanh toán (09 §2.1) | [GIỮ + SỬA] |
 | PENDING | REJECTED | Người giữ trẻ của đơn | lý do tùy chọn, mặc định *"Người giữ trẻ từ chối yêu cầu."* | [GIỮ] |
-| PENDING, ACCEPTED | CANCELLED | Phụ huynh của đơn | lý do tùy chọn ≤500, mặc định *"Phụ huynh hủy yêu cầu đặt lịch."* | [GIỮ] |
-| PENDING, ACCEPTED | CANCELLED | SYSTEM | quá `han_thanh_toan_coc`, chưa có cọc SUCCEEDED | [GIỮ] |
-| ACCEPTED (hoặc PENDING) | CONFIRMED | SYSTEM / ADMIN(FINANCE) | giao dịch DAT_COC chuyển SUCCEEDED (§9.2). Nếu cọc về khi đơn còn PENDING thì chỉ ghi nhận cọc, đơn chuyển CONFIRMED ngay khi người giữ trẻ chấp nhận | [MỚI] |
-| CONFIRMED | IN_PROGRESS | Người giữ trẻ | từ 30 phút trước giờ bắt đầu đến giờ kết thúc; ghi `thoi_diem_bat_dau_thuc_te`; tự tạo nhật ký `BAT_DAU_CA` | [MỚI] |
-| IN_PROGRESS | WAITING_PARENT_CONFIRMATION | Người giữ trẻ | ghi `thoi_diem_ket_thuc_thuc_te`; tự tạo nhật ký `KET_THUC_CA` | [MỚI] |
-| WAITING_PARENT_CONFIRMATION | COMPLETED | Phụ huynh | `phu_huynh_xac_nhan_hoan_tat = true`, `thoi_diem_xac_nhan_hoan_tat` | [MỚI] |
-| WAITING_PARENT_CONFIRMATION | COMPLETED | SYSTEM | sau 24h phụ huynh không phản hồi | [MỚI] |
-| CONFIRMED | CANCELLED | ADMIN (SUPER_ADMIN/ADMIN) | bắt buộc lý do; tạo giao dịch `HOAN_TIEN` PENDING bằng tiền cọc | [MỚI] |
+| PENDING | REJECTED | SYSTEM | (a) đơn khác **trùng giờ** vừa được nhận → *"Khung giờ đã được nhận cho yêu cầu khác."*; (b) người giữ trẻ báo nghỉ trùng giờ → *"Người giữ trẻ đã báo nghỉ khung giờ này."* | [MỚI] |
+| PENDING | CANCELLED | SYSTEM | hết hạn phản hồi `min(tạo + 24 giờ, bắt đầu − 2 giờ)` → *"Người giữ trẻ chưa phản hồi kịp."* | [MỚI] |
+| PENDING, ACCEPTED, CONFIRMED | CANCELLED | Phụ huynh của đơn | lý do tùy chọn ≤500; **phí hủy & hoàn tiền theo 09 §5.1** (xem trước bằng `cancel-preview`) | [GIỮ + SỬA] |
+| ACCEPTED | CANCELLED | SYSTEM | quá hạn thanh toán cọc/toàn bộ, chưa có tiền → *"Hệ thống tự hủy: quá hạn thanh toán."* | [GIỮ] |
+| CONFIRMED | CANCELLED | SYSTEM | `COC`: quá hạn trả phần còn lại (bắt đầu − 2 giờ) → coi như phụ huynh hủy sát giờ (09 §5.1 bậc D) | [MỚI] |
+| ACCEPTED, CONFIRMED | CANCELLED | Người giữ trẻ của đơn | lý do bắt buộc; **hoàn 100%** cho phụ huynh; hủy < 24 giờ ghi vi phạm (09 §5.2) | [MỚI] |
+| CONFIRMED, IN_PROGRESS | CANCELLED | Người giữ trẻ báo **"Phụ huynh không có mặt"** | sau giờ bắt đầu ≥ 30 phút, kèm ảnh check-in; phí bậc D (09 §5.1) | [MỚI] |
+| CONFIRMED | CANCELLED | Phụ huynh báo **"Người giữ trẻ không đến"** | sau giờ bắt đầu ≥ 30 phút; hoàn 100%, tự mở khiếu nại `KHONG_DEN` (09 §5.2, §8) | [MỚI] |
+| ACCEPTED | CONFIRMED | SYSTEM / FINANCE | `COC`: cọc vào escrow · `TOAN_BO`: đủ 100% (09 §2.3) | [GIỮ + SỬA] |
+| CONFIRMED | IN_PROGRESS | Người giữ trẻ | **escrow đã đủ 100%**; từ 30 phút trước giờ bắt đầu đến giờ kết thúc; ghi `thoi_diem_bat_dau_thuc_te`; tự tạo nhật ký `BAT_DAU_CA` | [MỚI] |
+| IN_PROGRESS | WAITING_PARENT_CONFIRMATION | Người giữ trẻ | ghi `thoi_diem_ket_thuc_thuc_te`; nhật ký `KET_THUC_CA`; escrow → `CHO_GIAI_NGAN`; bắt đầu **thời gian khiếu nại 24 giờ** | [MỚI] |
+| WAITING_PARENT_CONFIRMATION | COMPLETED | Phụ huynh | "Xác nhận hoàn tất" → **giải ngân ngay** (09 §3.1) | [MỚI] |
+| WAITING_PARENT_CONFIRMATION | COMPLETED | SYSTEM | hết thời gian khiếu nại → giải ngân | [MỚI] |
+| WAITING_PARENT_CONFIRMATION | DISPUTED | Phụ huynh | "Báo cáo sự cố" trong thời gian khiếu nại → escrow đóng băng (09 §8) | [MỚI] |
+| DISPUTED | COMPLETED / CANCELLED | ADMIN | quyết định khiếu nại: giải ngân toàn bộ / một phần → COMPLETED; hoàn toàn bộ → CANCELLED (09 §8) | [MỚI] |
+| ACCEPTED, CONFIRMED | CANCELLED | ADMIN (SUPER_ADMIN/ADMIN) | bắt buộc lý do; hoàn 100% | [MỚI] |
 
 Quy tắc chung cho mọi chuyển trạng thái:
-- Trong transaction, `SELECT … FOR UPDATE` dòng đơn, kiểm tra lại trạng thái hiện tại sau khi khóa.
+- Trong transaction, `SELECT … FOR UPDATE` dòng đơn, kiểm tra lại trạng thái hiện tại sau khi khóa. Phần tiền (escrow, ví, giao dịch) xử lý **trong cùng transaction**.
 - Ghi `lich_su_trang_thai_don` với đúng loại tác nhân.
-- Khi vào `CANCELLED`/`REJECTED`: mọi giao dịch `DAT_COC` đang `PENDING` → `CANCELLED` (tránh đối soát nhầm) [GIỮ].
+- Khi vào `CANCELLED`/`REJECTED`: giao dịch thanh toán đang `PENDING` → `CANCELLED` (tránh đối soát nhầm) [GIỮ]; tiền đã trả xử lý theo 09 §5.
 - Bắt lỗi vi phạm `EXCLUDE` (SQLSTATE 23P01) → 409 *"Khung giờ này đã bị trùng với ca đã xác nhận."*
 - [MỚI] Mỗi chuyển trạng thái tạo `thong_bao` cho bên còn lại.
-- Phụ huynh **không** tự hủy được đơn từ `CONFIRMED` trở đi (cần quy trình hoàn tiền) → 409 *"Chỉ có thể hủy đơn đang chờ xác nhận hoặc chưa thanh toán cọc."*
+- Từ IN_PROGRESS trở đi phụ huynh không tự hủy được → 409 (dùng "Báo cáo sự cố").
+- [MỚI] **Khi một đơn chuyển sang ACCEPTED** (bởi người giữ trẻ, hoặc khi chấp nhận chuỗi): trong cùng transaction, mọi đơn PENDING khác của người giữ trẻ **giao giờ** với đơn đó → REJECTED (SYSTEM). Nếu đơn bị loại thuộc một chuỗi đang `CHO_XAC_NHAN` thì chỉ buổi đó bị loại, chuỗi giữ nguyên.
+- [MỚI] Với buổi thuộc **chuỗi định kỳ**: người giữ trẻ chấp nhận/từ chối ở cấp chuỗi (§8.3); hủy, bắt đầu ca, kết thúc ca, xác nhận hoàn tất, khiếu nại, đánh giá thực hiện **từng buổi**. Phụ huynh có thêm **"Hủy các buổi còn lại"** — áp dụng 09 §5 cho từng buổi chưa diễn ra, chuỗi → `DA_HUY`.
 
 Thông báo lỗi khi chấp nhận [GIỮ]:
 - Đơn không còn PENDING → 409 *"Yêu cầu đặt lịch đã được xử lý trước đó."*
-- Quá hạn cọc → 409 *"Yêu cầu đã quá hạn thanh toán cọc và sẽ được hệ thống tự hủy."*
+- Hết hạn phản hồi → 409 *"Yêu cầu đã hết hạn và sẽ được hệ thống tự hủy."*
 - Đã qua giờ bắt đầu → 409 *"Ca làm này đã qua thời gian bắt đầu, không thể chấp nhận."*
 
 Nhãn trạng thái tiếng Việt (dùng chung FE + admin):
@@ -316,24 +372,26 @@ Nhãn trạng thái tiếng Việt (dùng chung FE + admin):
 | Mã | Nhãn phía phụ huynh | Mô tả phụ (phụ huynh) | Nhãn phía người giữ trẻ | Màu |
 |---|---|---|---|---|
 | PENDING | Chờ người giữ trẻ xác nhận | Người giữ trẻ chưa phản hồi yêu cầu. | Chờ xử lý | orange |
-| ACCEPTED | Đã nhận, chờ cọc | Người giữ trẻ đã nhận ca. Hãy chuyển khoản cọc để giữ chỗ. | Đã chấp nhận — chờ cọc | teal |
-| CONFIRMED | Đã xác nhận cọc | Ca làm đã được giữ chỗ. | Đã xác nhận cọc | emerald |
+| ACCEPTED | Đã nhận, chờ thanh toán | Người giữ trẻ đã nhận ca. Hãy thanh toán để giữ chỗ. | Đã chấp nhận — chờ phụ huynh thanh toán | teal |
+| CONFIRMED | Đã giữ chỗ | Đã cọc (còn phần còn lại cần trả trước giờ bắt đầu) hoặc đã thanh toán đủ. | Đã giữ chỗ | emerald |
 | IN_PROGRESS | Đang diễn ra | Ca làm đang diễn ra. | Đang trong ca | blue |
-| WAITING_PARENT_CONFIRMATION | Chờ bạn xác nhận hoàn tất | Người giữ trẻ đã kết thúc ca. | Chờ phụ huynh xác nhận | indigo |
-| COMPLETED | Hoàn thành | Ca làm đã hoàn thành. | Hoàn thành | slate (phụ huynh) / blue (người giữ trẻ) |
+| WAITING_PARENT_CONFIRMATION | Chờ bạn xác nhận hoàn tất | Người giữ trẻ đã kết thúc ca. Xác nhận hoặc báo sự cố trong 24 giờ. | Chờ phụ huynh xác nhận | indigo |
+| DISPUTED | Đang xử lý khiếu nại | CareNest đang xem xét. Tiền vẫn được giữ an toàn. | Đang có khiếu nại | amber |
+| COMPLETED | Hoàn thành | Ca làm đã hoàn thành. | Hoàn thành — đã nhận tiền | slate (phụ huynh) / blue (người giữ trẻ) |
 | REJECTED | Bị từ chối | Người giữ trẻ đã từ chối yêu cầu. | Đã từ chối | rose |
 | CANCELLED | Đã hủy | Yêu cầu đã được hủy. | Đã hủy | slate |
 
-Nhãn trạng thái cọc (`trang_thai_coc`): PENDING *Chờ đối soát* · SUCCEEDED *Đã nhận cọc* · FAILED *Thanh toán lỗi* · REFUNDED *Đã hoàn cọc* · CANCELLED *Đã hủy*.
+Nhãn trạng thái tiền (`trang_thai_tam_giu`): CHUA_THANH_TOAN *Chờ thanh toán* · DA_COC *Đã cọc* · DA_THANH_TOAN_DU *Đã thanh toán đủ* · CHO_GIAI_NGAN *CareNest đang giữ tiền* · TRANH_CHAP *Đang tạm giữ do khiếu nại* · DA_GIAI_NGAN *Đã chuyển cho người giữ trẻ* · GIAI_NGAN_MOT_PHAN *Đã giải quyết khiếu nại* · DA_HOAN_TIEN *Đã hoàn tiền* · DA_XU_LY_HUY *Đã xử lý hủy*.
 
 Lý do từ chối gợi sẵn (radio, người giữ trẻ): *Bận việc đột xuất* · *Khoảng cách quá xa* · *Không phù hợp kỹ năng yêu cầu* · *Đã nhận ca khác cùng thời điểm* · *Lý do cá nhân khác*.
 
 ### 8.7. Danh sách đơn `GET /bookings` [GIỮ + SỬA]
 - Phụ huynh thấy đơn của mình; người giữ trẻ thấy đơn gửi cho mình. Mới tạo trước.
-- Mỗi đơn kèm: tên/SĐT 2 bên, tên bé, tuổi, giới tính, `trang_thai_coc` (trạng thái giao dịch cọc mới nhất), `noi_dung_chuyen_khoan = "COC <id>"`, `dia_chi_cham_soc`.
+- Mỗi đơn kèm: tên/SĐT 2 bên, tên bé, tuổi, giới tính, `phuong_thuc_thanh_toan`, `trang_thai_tam_giu`, `so_tien_da_tra`, `khoan_can_tra` (`{loai, so_tien, han, noi_dung_chuyen_khoan}` hoặc null), phí nền tảng & thực nhận (chỉ trả cho người giữ trẻ), `dia_chi_cham_soc`, và nếu thuộc chuỗi: `lich_dinh_ky {id, so_thu_tu_buoi, tong_so_buoi, trang_thai}`.
+- [MỚI] `GET /recurring-bookings` trả danh sách chuỗi (gom nhóm) để UI hiển thị 1 thẻ / chuỗi.
 - Dữ liệu dị ứng/lưu ý của bé chỉ có khi thỏa §3.5.
 - SĐT phụ huynh chỉ hiện cho người giữ trẻ khi đơn đã ACCEPTED trở đi. [MỚI]
-- Phụ huynh nhận thêm `payment_account` (tài khoản nhận cọc của nền tảng).
+- Phụ huynh nhận thêm `payment_account` (tài khoản nhận tiền của nền tảng) và `so_du_vi`.
 - [SỬA] Có lọc `status`, `from`, `to` và phân trang.
 
 ### 8.8. Hồ sơ gia đình của ca `GET /bookings/{id}/family-profile` [GIỮ]
@@ -343,44 +401,27 @@ Chỉ người giữ trẻ của đơn. Trả: thông tin phụ huynh (tên, SĐ
 
 | Lệnh | Chu kỳ | Việc làm |
 |---|---|---|
-| `bookings:expire-unpaid` | 5 phút | [GIỮ] Đơn PENDING/ACCEPTED quá `han_thanh_toan_coc` và chưa có cọc SUCCEEDED → CANCELLED (tác nhân SYSTEM, lý do *"Hệ thống tự hủy: quá hạn thanh toán tiền cọc."*), hủy giao dịch cọc PENDING. Mỗi đơn xử lý trong transaction riêng, khóa dòng rồi kiểm tra lại |
+| `bookings:expire-unpaid` | 5 phút | [GIỮ + SỬA] (a) PENDING hết hạn phản hồi → CANCELLED; (b) ACCEPTED quá hạn cọc/toàn bộ, chưa có tiền → CANCELLED; (c) CONFIRMED (`COC`) quá hạn phần còn lại → CANCELLED theo phí bậc D (09 §5.1). Tác nhân SYSTEM, hủy giao dịch PENDING. Mỗi đơn xử lý trong transaction riêng, khóa dòng rồi kiểm tra lại |
 | `ratings:recalculate` | 1 giờ | [GIỮ] Đồng bộ `diem_danh_gia_tb` (AVG `diem_tong`, làm tròn 2) và `so_luot_danh_gia` từ `danh_gia_phan_hoi` bằng 1 câu UPDATE, chỉ cập nhật dòng thay đổi |
-| `bookings:auto-complete` | 15 phút | [MỚI] WAITING_PARENT_CONFIRMATION quá 24h → COMPLETED (SYSTEM) |
+| `bookings:auto-complete` | 15 phút | [MỚI] WAITING_PARENT_CONFIRMATION hết thời gian khiếu nại (24 giờ) → COMPLETED (SYSTEM) + **giải ngân escrow** (09 §3.1) |
+| `payments:remind` | 15 phút | [MỚI] Nhắc khoản cần trả khi còn 6 giờ và 1 giờ đến hạn (09 §2.1) |
+| `payments:reconcile` | hằng ngày 01:00 | [MỚI] Kiểm tra bất biến tiền (09 §9.2), báo lệch cho SUPER_ADMIN/FINANCE |
 | `bookings:remind-upcoming` | 15 phút | [MỚI] Thông báo cho 2 bên trước giờ bắt đầu 2 giờ (1 lần/đơn) |
+| `bookings:series-next-payment` | 1 giờ | [MỚI] Chuỗi `DANG_HIEU_LUC`: còn 7 ngày đến buổi đầu của đợt kế tiếp → tạo yêu cầu thanh toán đợt đó (09 §7), thông báo phụ huynh. Idempotent theo `(lich_dinh_ky_id, dot_thanh_toan)` |
+| `bookings:series-close` | 1 giờ | [MỚI] Đóng chuỗi `HOAN_THANH` / `DA_DUNG` theo §8.3 |
+
+`bookings:expire-unpaid` với buổi của chuỗi: quá hạn đợt k → hủy buổi của đợt k và mọi buổi sau, chuỗi → `DA_DUNG` (§8.3).
 
 Chạy local: `php artisan schedule:work`. Các lệnh phải an toàn khi chạy chồng (khóa từng dòng, idempotent).
 
 ---
 
-## 9. Thanh toán
+## 9. Thanh toán, tạm giữ tiền, hủy & hoàn tiền, phí nền tảng
 
-### 9.1. Nguyên tắc
-- **Chưa tích hợp cổng thanh toán thật.** Mọi màn hình phải ghi rõ "chuyển khoản thủ công / mô phỏng". Không thu thập thông tin thẻ.
-- Phụ huynh chuyển khoản tiền cọc đến tài khoản nền tảng với nội dung `COC <mã đơn>`. Frontend hiển thị mã **VietQR** sinh từ `https://img.vietqr.io/image/<bank>-<account>-compact2.png?amount=<tien_coc>&addInfo=COC%20<id>&accountName=<tên>` (ảnh tĩnh, không cần API key).
+Toàn bộ quy tắc tiền nằm ở **[09_THANH_TOAN_ESCROW.md](09_THANH_TOAN_ESCROW.md)**:
+phương thức thanh toán (cọc 30% / toàn bộ) và hạn (09 §2) · escrow & giải ngân (09 §3) · ví CareNest (09 §4) · biểu phí hủy & hoàn tiền (09 §5) · phí nền tảng 10–15% & rút tiền (09 §6) · lịch định kỳ (09 §7) · khiếu nại (09 §8) · sổ giao dịch & đối soát (09 §9).
 
-### 9.2. Xác nhận cọc [MỚI]
-Hai cách, cùng một service `DepositService::markSucceeded()`:
-1. **Admin FINANCE/SUPER_ADMIN** bấm "Xác nhận đã nhận cọc" trong Filament, nhập mã đối soát ngân hàng.
-2. **Webhook mô phỏng** `POST /api/payments/webhook` với header `X-Webhook-Secret` = `PAYMENT_WEBHOOK_SECRET`, body `{transfer_content, amount, bank_ref}`. Parse `COC <id>`.
-
-Xử lý: khóa giao dịch DAT_COC PENDING của đơn → kiểm tra số tiền ≥ `tien_coc` → `SUCCEEDED`, `ma_doi_soat_ngan_hang = bank_ref` (UNIQUE ⇒ webhook gửi trùng không xử lý 2 lần), `thoi_diem_thanh_toan` → nếu đơn đang `ACCEPTED` thì chuyển `CONFIRMED`. Đơn đã CANCELLED mà cọc về → ghi giao dịch SUCCEEDED + tạo `HOAN_TIEN` PENDING để admin xử lý.
-
-### 9.3. Thu nhập & rút tiền của người giữ trẻ [GIỮ]
-- Chỉ tính từ đơn `COMPLETED`.
-- `gross_amount` = tổng `tong_tien` các đơn COMPLETED.
-- [MỚI] Phí nền tảng: `PLATFORM_FEE_PERCENT` (mặc định **0** để giữ đúng hành vi cũ; nhóm có thể đặt 10). Thực nhận mỗi đơn = `tong_tien − round(tong_tien × phí/100)`.
-- Đã giữ chỗ của đơn = tổng giao dịch `GIAI_NGAN` ở trạng thái `PENDING` hoặc `SUCCEEDED`.
-- **Số dư khả dụng** = Σ max(0, thực_nhận_đơn − đã_giữ_chỗ_đơn).
-- `pending_payout` = tổng `GIAI_NGAN` PENDING.
-- **Rút tiền**:
-  - Phải có đủ tên ngân hàng, chủ tài khoản, số tài khoản → nếu thiếu 422 *"Vui lòng cập nhật tài khoản ngân hàng trước khi rút tiền."*
-  - Số tiền làm tròn, **tối thiểu 10.000đ** → 422 *"Số tiền rút tối thiểu là 10.000đ."*
-  - Trong transaction, khóa các đơn COMPLETED; phân bổ số tiền rút lần lượt vào từng đơn theo phần còn trống, mỗi phần tạo 1 giao dịch `GIAI_NGAN` (`BANK_TRANSFER`, `PAYOUT-<uuid>`, PENDING, người nhận = chính người giữ trẻ).
-  - Phân bổ không hết → 422 *"Số tiền rút vượt quá số dư khả dụng."* (rollback).
-  - Thành công → 202 *"Đã tiếp nhận yêu cầu rút tiền, đang chờ xử lý."*
-- [MỚI] Admin FINANCE duyệt rút tiền: `GIAI_NGAN` PENDING → SUCCEEDED (hoặc FAILED, trả lại số dư).
-- Tài khoản ngân hàng: lưu `ten_ngan_hang` (≤100), `chu_tai_khoan` (≤150), `so_tai_khoan` (≤100, mã hóa). API chỉ trả `so_tai_khoan_masked` (VD `•••• 6789`) và `has_account_number`.
-- Màn hình thu nhập có thêm: tổng thu nhập **tháng này**, số ca hoàn thành, biểu đồ cột thu nhập theo tuần (8 tuần gần nhất), bảng lịch sử: ngày, tên bé/gói, số tiền thực nhận, trạng thái `Đã quyết toán` (đã giải ngân hết) / `Đang xử lý`.
+Tài khoản ngân hàng (người giữ trẻ và phụ huynh): `ten_ngan_hang` (≤100), `chu_tai_khoan` (≤150), `so_tai_khoan` (≤100, mã hóa). API chỉ trả `so_tai_khoan_masked` (VD `•••• 6789`) và `has_account_number`. [GIỮ]
 
 ---
 
@@ -428,9 +469,17 @@ Xử lý: khóa giao dịch DAT_COC PENDING của đơn → kiểm tra số ti�
 | `loai_thong_bao` | Người nhận | Khi nào |
 |---|---|---|
 | `DON_MOI` | Người giữ trẻ | Phụ huynh tạo đơn |
+| `DINH_KY_MOI` / `DINH_KY_DA_NHAN` / `DINH_KY_BI_TU_CHOI` | Người giữ trẻ / Phụ huynh | Tạo / chấp nhận / từ chối chuỗi định kỳ (kèm số buổi bị loại) |
+| `CAN_THANH_TOAN` / `NHAC_THANH_TOAN` | Phụ huynh | Người giữ trẻ chấp nhận → cần thanh toán; còn 6 giờ / 1 giờ đến hạn; đến lúc trả đợt kế tiếp của chuỗi |
+| `DA_NHAN_TIEN` | Phụ huynh, người giữ trẻ | Tiền vào escrow (đã cọc / đã đủ); chuyển thiếu hoặc dư vào ví |
+| `DA_GIAI_NGAN` | Người giữ trẻ | Tiền ca đã vào ví (ghi rõ thù lao, phí, thực nhận) |
+| `DA_HOAN_TIEN` | Phụ huynh | Tiền hoàn vào ví / lệnh hoàn về ngân hàng đã chuyển |
+| `KHIEU_NAI_MOI` / `KHIEU_NAI_DA_XU_LY` | Bên kia, admin / cả hai bên | Mở / có quyết định khiếu nại |
+| `RUT_TIEN_THANH_CONG` / `RUT_TIEN_THAT_BAI` | Người rút | FINANCE xử lý lệnh rút |
+| `YEU_CAU_TU_DONG_TU_CHOI` | Phụ huynh | Yêu cầu bị hệ thống từ chối vì khung giờ đã được nhận cho người khác hoặc người giữ trẻ báo nghỉ |
 | `DON_DA_NHAN` / `DON_BI_TU_CHOI` | Phụ huynh | Người giữ trẻ chấp nhận / từ chối |
 | `DON_DA_HUY` | Bên còn lại | Hủy (phụ huynh / hệ thống / admin) |
-| `COC_DA_XAC_NHAN` | Cả hai | Cọc SUCCEEDED → CONFIRMED |
+| `COC_DA_XAC_NHAN` | Cả hai | Cọc / toàn bộ vào escrow → CONFIRMED |
 | `CA_BAT_DAU` / `CA_KET_THUC` | Phụ huynh | Bắt đầu / kết thúc ca |
 | `NHAT_KY_MOI` | Phụ huynh | Có nhật ký mới |
 | `NHAC_LICH` | Cả hai | 2 giờ trước ca |

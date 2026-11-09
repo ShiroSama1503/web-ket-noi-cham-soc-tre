@@ -99,8 +99,13 @@ nguoi_dung (tài khoản app: PHU_HUYNH | NGUOI_GIU_TRE)
               ├─1:N── ky_nang_nguoi_giu_tre ──N:1── danh_muc_ky_nang
               ├─1:N── bang_cap_xac_thuc (KYC)
               ├─1:N── bang_gia_dich_vu
-              ├─1:N── lich_ranh_hang_tuan
+              ├─1:N── lich_lam_viec (thời gian có thể làm việc — thông tin hồ sơ)
               └─1:N── lich_nghi_dot_xuat
+
+lich_dinh_ky (chuỗi đặt lặp hàng tuần) ──1:N── don_dat_lich
+nguoi_dung ──1:N── bien_dong_vi (sổ ví CareNest)
+don_dat_lich ──1:N── khieu_nai
+                                       ──1:N── giao_dich_thanh_toan (cọc theo đợt)
 
 don_dat_lich ──1:N── lich_su_trang_thai_don
              ──1:N── nhat_ky_ca_lam ──1:N── nhat_ky_tep
@@ -111,7 +116,9 @@ thong_bao (N:1 nguoi_dung)
 tinh_thanh ──1:N── phuong_xa   (dùng cho phu_huynh, nguoi_giu_tre)
 ```
 
-Tổng cộng **22 bảng nghiệp vụ** (giữ nguyên số bảng như thiết kế V2) + bảng hạ tầng Laravel.
+Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_hang_tuan` được thay bằng `lich_lam_viec`, + 3 bảng mới `lich_dinh_ky`, `bien_dong_vi`, `khieu_nai`) + bảng hạ tầng Laravel.
+
+> **Mô hình lịch: "Thời gian làm việc là thông tin hồ sơ".** Người giữ trẻ khai báo trong hồ sơ **những khung giờ có thể làm việc** theo từng thứ (VD "Thứ 2–6: 07:30–11:30, 18:00–22:00; Thứ 7: cả ngày"), giống như khai kinh nghiệm hay khu vực. Phụ huynh xem, lọc, so sánh lịch giữa nhiều người để chọn người phù hợp, rồi đề xuất ngày giờ nằm trong khung đó; người giữ trẻ chấp nhận/từ chối. Quy tắc chi tiết: 03_NGHIEP_VU §7–§8.
 
 ---
 
@@ -128,6 +135,13 @@ Tổng cộng **22 bảng nghiệp vụ** (giữ nguyên số bảng như thiế
 | 7 | `danh_muc_ky_nang` thêm `bieu_tuong` (tên icon lucide) | Thiết kế admin M3.4 có cột icon |
 | 8 | `nguoi_dung` thêm `ly_do_khoa` | Thiết kế admin "Khóa tài khoản kèm lý do" |
 | 9 | Bỏ `rls_policies.sql` và các hàm `nguoi_dung_hien_tai_id()`, `la_ben_cua_don()`… | Không còn truy cập DB từ trình duyệt; mọi kiểm tra quyền ở Laravel |
+| 10 | **Bỏ `lich_ranh_hang_tuan`** (ô 2 giờ cố định), thay bằng **`lich_lam_viec`** (khung giờ tự do, bước 30 phút) | Ô 2 giờ 06–20h cứng nhắc; ô có đơn bị khóa cho mọi tuần. Bản mới coi lịch là thông tin hồ sơ, đơn đã đặt không bao giờ khóa lịch |
+| 11 | Thêm bảng **`lich_dinh_ky`**; `don_dat_lich` thêm `lich_dinh_ky_id`, `so_thu_tu_buoi`, `dot_thanh_toan` | Đặt lặp lại hàng tuần (gia sư, lớp kỹ năng) |
+| 12 | `giao_dich_thanh_toan.don_dat_lich_id` cho phép null; thêm `lich_dinh_ky_id`, `dot_thanh_toan` | Cọc của chuỗi định kỳ được thu theo đợt 4 tuần |
+| 13 | `nguoi_giu_tre` thêm `trang_thai_nhan_viec`, `tam_ngung_den`, `ghi_chu_lich`, `dat_truoc_toi_thieu_gio`, `dat_truoc_toi_da_tuan`, `nghi_giua_ca_phut` | Thông tin lịch & cài đặt nhận việc hiển thị trên hồ sơ |
+| 14 | **Escrow**: `don_dat_lich` thêm `phuong_thuc_thanh_toan`, `trang_thai_tam_giu`, `so_tien_da_tra`, hạn thanh toán, phí nền tảng & thực nhận (snapshot), phí hủy / tiền hoàn; trạng thái đơn thêm `DISPUTED` | Tạm giữ tiền trung gian, giải ngân sau khi hoàn thành (09) |
+| 15 | **Ví**: `nguoi_dung.so_du_vi` + bảng `bien_dong_vi`; `phu_huynh` thêm nơi nhận tiền hoàn + tài khoản ngân hàng | Hoàn tiền vào ví, bảo lưu số dư, thu nhập người giữ trẻ (thay thuật toán phân bổ rút tiền cũ) |
+| 16 | Bảng `khieu_nai`; `giao_dich_thanh_toan` thêm loại `THANH_TOAN_TOAN_BO, BOI_THUONG_HUY, RUT_TIEN, NAP_VI`, `GIAI_NGAN` đổi nghĩa thành giải ngân escrow | Khiếu nại, chính sách hủy, đối soát (09 §9) |
 
 ---
 
@@ -164,6 +178,7 @@ Ký hiệu: **PK** khóa chính, **FK** khóa ngoại, **U** unique, **NN** not 
 | trang_thai | varchar(20) | NN, default `ACTIVE`, CHECK `ACTIVE, SUSPENDED, INACTIVE` |
 | ly_do_khoa | text | null — admin nhập khi chuyển SUSPENDED/INACTIVE |
 | lan_dang_nhap_cuoi | timestamptz | null |
+| so_du_vi | numeric(14,0) | NN default 0, CHECK `>= 0` — số dư ví CareNest (cache của `bien_dong_vi`, 09 §4) |
 | created_at / updated_at | timestamptz | |
 
 Index: `(vai_tro, trang_thai)`.
@@ -186,6 +201,9 @@ Index: `(vai_tro, trang_thai)`.
 | phuong_xa_id | bigint | null; FK kép `(phuong_xa_id, tinh_thanh_id)` → `phuong_xa(id, tinh_thanh_id)` |
 | dia_chi_chi_tiet | varchar(255) | null — địa chỉ nhà mặc định, gợi ý sẵn khi đặt lịch |
 | anh_dai_dien | text | null — đường dẫn file trên disk `public` |
+| noi_nhan_hoan_tien | varchar(20) | NN default `VI`, CHECK `VI, NGAN_HANG` — nơi nhận tiền hoàn mặc định (09 §5.3) |
+| ten_ngan_hang, chu_tai_khoan | varchar(100), varchar(150) | null — dùng khi hoàn về ngân hàng / rút ví |
+| so_tai_khoan_ma_hoa | text | null — **encrypted cast** |
 | timestamps | | |
 
 CHECK: `phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL`.
@@ -207,6 +225,12 @@ CHECK: `phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL`.
 | ten_ngan_hang | varchar(100) | null |
 | chu_tai_khoan | varchar(150) | null |
 | so_tai_khoan_ma_hoa | text | null — **encrypted cast**, API chỉ trả 4 số cuối |
+| trang_thai_nhan_viec | varchar(20) | NN default `DANG_NHAN`, CHECK `DANG_NHAN, TAM_NGUNG` — hiển thị "Đang nhận việc" / "Tạm ngưng nhận việc" |
+| tam_ngung_den | date | null — tạm ngưng đến ngày (hết ngày tự trở lại `DANG_NHAN`) |
+| ghi_chu_lich | varchar(255) | null — VD "Có thể làm tối muộn nếu báo trước 1 ngày" |
+| dat_truoc_toi_thieu_gio | smallint | NN default 3, CHECK 0..72 — phải đặt trước giờ bắt đầu ít nhất N giờ |
+| dat_truoc_toi_da_tuan | smallint | NN default 8, CHECK 1..12 — chỉ nhận đặt trong N tuần tới |
+| nghi_giua_ca_phut | smallint | NN default 30, CHECK 0..120, bội số 15 — thời gian di chuyển/nghỉ bắt buộc giữa 2 ca đã nhận |
 | timestamps | | |
 
 Index tìm kiếm: `(trang_thai_kyc, tinh_thanh_id, phuong_xa_id, diem_danh_gia_tb DESC)`.
@@ -284,21 +308,22 @@ Index `(nguoi_giu_tre_id, trang_thai_duyet)`.
 
 `UNIQUE (id, nguoi_giu_tre_id)`; index `(nguoi_giu_tre_id, dang_hoat_dong, don_vi_tinh, don_gia)`, `(danh_muc_ky_nang_id)`.
 
-### 5.12. `lich_ranh_hang_tuan` — lịch rảnh lặp hàng tuần
+### 5.12. `lich_lam_viec` — thời gian có thể làm việc (thông tin hồ sơ, thay `lich_ranh_hang_tuan`)
 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | id | bigint | PK |
 | nguoi_giu_tre_id | bigint | FK NN |
 | thu_trong_tuan | smallint | NN, 1..7 (**1 = Thứ Hai … 7 = Chủ Nhật**, ISO) |
-| gio_bat_dau, gio_ket_thuc | time | NN, `gio_bat_dau < gio_ket_thuc` |
-| ngay_hieu_luc_tu, ngay_hieu_luc_den | date | null; nếu cả hai có thì `den >= tu` |
-| dang_hoat_dong | boolean | NN default true — tắt ô = false, không xóa |
+| gio_bat_dau, gio_ket_thuc | time | NN, `gio_bat_dau < gio_ket_thuc`, phút ∈ {00, 30}; `gio_ket_thuc` tối đa `24:00` (lưu `23:59:59` hoặc dùng cột phút — chọn 1 cách và ghi rõ trong code) |
 | timestamps | | |
 
-Index `(nguoi_giu_tre_id, thu_trong_tuan, dang_hoat_dong)`.
+Index `(nguoi_giu_tre_id, thu_trong_tuan)`.
+- Mỗi dòng là **một khung giờ** của một thứ; một thứ có thể có nhiều khung (VD Thứ 2: 07:30–11:30 và 18:00–22:00). Thứ không có dòng nào = không làm việc.
+- Khi lưu, server **gộp** các khung chồng/nối nhau trong cùng thứ ⇒ trong DB các khung của một thứ không bao giờ chồng nhau.
+- Lưu kiểu "thay toàn bộ" (xóa các dòng cũ, chèn lại) trong 1 transaction — vì đây là thông tin hồ sơ, **không** liên kết khóa ngoại với đơn; đơn đã đặt không bị ảnh hưởng.
 
-### 5.13. `lich_nghi_dot_xuat` — ngày nghỉ đột xuất
+### 5.13. `lich_nghi_dot_xuat` — ngày nghỉ / nghỉ theo giờ
 
 id, `nguoi_giu_tre_id` FK NN, `thoi_gian_bat_dau` / `thoi_gian_ket_thuc` timestamptz NN (`bat_dau < ket_thuc`), `ly_do` text, `ca_ngay` bool default false, timestamps.
 Index GIST: `(nguoi_giu_tre_id, tstzrange(thoi_gian_bat_dau, thoi_gian_ket_thuc, '[)'))`.
@@ -312,7 +337,10 @@ Index GIST: `(nguoi_giu_tre_id, tstzrange(thoi_gian_bat_dau, thoi_gian_ket_thuc,
 | nguoi_giu_tre_id | bigint | FK NN |
 | tre_nho_id | bigint | NN; FK kép `(tre_nho_id, phu_huynh_id)` → `tre_nho(id, phu_huynh_id)` (trẻ phải của đúng phụ huynh) |
 | bang_gia_dich_vu_id | bigint | null; FK kép `(bang_gia_dich_vu_id, nguoi_giu_tre_id)` (gói phải của đúng người giữ trẻ) |
-| trang_thai | varchar(32) | NN default `PENDING`, CHECK `PENDING, ACCEPTED, CONFIRMED, REJECTED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION, COMPLETED, CANCELLED` |
+| lich_dinh_ky_id | bigint | FK→lich_dinh_ky null — null = đặt một lần |
+| so_thu_tu_buoi | smallint | null — buổi thứ mấy trong chuỗi (1, 2, …) |
+| dot_thanh_toan | smallint | null — đợt cọc của buổi trong chuỗi (buổi 1–4 = đợt 1, 5–8 = đợt 2, …) |
+| trang_thai | varchar(32) | NN default `PENDING`, CHECK `PENDING, ACCEPTED, CONFIRMED, REJECTED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION, DISPUTED, COMPLETED, CANCELLED` |
 | thoi_gian_bat_dau, thoi_gian_ket_thuc | timestamptz | NN, `bat_dau < ket_thuc` |
 | dia_chi_cham_soc | varchar(255) | **NN**, `BTRIM(...) <> ''` — chụp lại lúc đặt |
 | ghi_chu_yeu_cau | text | null — dặn dò ăn uống, thuốc, yêu cầu kèm học |
@@ -326,13 +354,27 @@ Index GIST: `(nguoi_giu_tre_id, tstzrange(thoi_gian_bat_dau, thoi_gian_ket_thuc,
 | tong_tien | numeric(14,0) | NN, ≥ 0 |
 | ty_le_coc | numeric(5,2) | NN default 30, CHECK 20..30 |
 | tien_coc | numeric(14,0) | NN, ≥ 0 |
-| han_thanh_toan_coc | timestamptz | null — = thời điểm tạo + 24h |
+| han_phan_hoi | timestamptz | NN — `min(tạo + 24h, bắt đầu − 2h)`; PENDING quá hạn → tự hủy |
+| thoi_diem_chap_nhan | timestamptz | null |
+| phuong_thuc_thanh_toan | varchar(10) | NN default `COC`, CHECK `COC, TOAN_BO` |
+| han_thanh_toan_coc | timestamptz | null — hạn khoản đầu (cọc hoặc toàn bộ), đặt khi chấp nhận (09 §2.1) |
+| han_thanh_toan_con_lai | timestamptz | null — `COC`: bắt đầu − 2h |
+| trang_thai_tam_giu | varchar(25) | NN default `CHUA_THANH_TOAN`, CHECK `CHUA_THANH_TOAN, DA_COC, DA_THANH_TOAN_DU, CHO_GIAI_NGAN, TRANH_CHAP, DA_GIAI_NGAN, GIAI_NGAN_MOT_PHAN, DA_HOAN_TIEN, DA_XU_LY_HUY` |
+| so_tien_da_tra | numeric(14,0) | NN default 0, `0 ≤ so_tien_da_tra ≤ tong_tien` — tiền đang trong escrow của đơn |
+| ty_le_phi_nen_tang | numeric(5,2) | NN, CHECK 0..30 — snapshot `PLATFORM_FEE_PERCENT` |
+| phi_nen_tang | numeric(14,0) | NN — `round(tong_tien × ty_le / 100)` |
+| tien_nguoi_giu_tre_nhan | numeric(14,0) | NN — `tong_tien − phi_nen_tang` |
+| phi_huy | numeric(14,0) | null — khi hủy có phí (09 §5.1) |
+| so_tien_hoan | numeric(14,0) | null — tổng đã/ sẽ hoàn cho phụ huynh |
+| ben_huy | varchar(15) | null, CHECK `PHU_HUYNH, NGUOI_GIU_TRE, SYSTEM, ADMIN` |
+| thoi_diem_giai_ngan | timestamptz | null |
 | thoi_diem_bat_dau_thuc_te, thoi_diem_ket_thuc_thuc_te | timestamptz | null, `bat_dau <= ket_thuc` |
 | phu_huynh_xac_nhan_hoan_tat | boolean | NN default false |
 | thoi_diem_xac_nhan_hoan_tat | timestamptz | null |
 | timestamps | | |
 
-Index: `(phu_huynh_id, thoi_gian_bat_dau DESC)`, `(nguoi_giu_tre_id, trang_thai, thoi_gian_bat_dau)`, `(trang_thai, thoi_gian_bat_dau)`.
+Index: `(phu_huynh_id, thoi_gian_bat_dau DESC)`, `(nguoi_giu_tre_id, trang_thai, thoi_gian_bat_dau)`, `(trang_thai, thoi_gian_bat_dau)`, `(lich_dinh_ky_id, so_thu_tu_buoi)`.
+CHECK: `(lich_dinh_ky_id IS NULL) = (so_thu_tu_buoi IS NULL)`; `thoi_gian_bat_dau` và `thoi_gian_ket_thuc` (giờ VN) cùng một ngày — kiểm tra ở service.
 
 **Ràng buộc chống trùng ca (bắt buộc, viết bằng `DB::statement` trong migration):**
 
@@ -374,21 +416,25 @@ id, `nhat_ky_ca_lam_id` FK NN, `ten_tep_goc` varchar(255) NN, `duong_dan_storage
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | id | bigint | PK |
-| don_dat_lich_id | bigint | FK NN |
+| don_dat_lich_id | bigint | FK **null** — giao dịch của 1 đơn |
+| lich_dinh_ky_id | bigint | FK null — cọc theo đợt của chuỗi định kỳ |
+| dot_thanh_toan | smallint | null — đợt cọc (1, 2, …), đi cùng `lich_dinh_ky_id` |
 | nguoi_thanh_toan_id | bigint | FK→nguoi_dung null |
 | nguoi_nhan_id | bigint | FK→nguoi_dung null |
-| loai_giao_dich | varchar(20) | NN, CHECK `DAT_COC, THANH_TOAN_CON_LAI, HOAN_TIEN, GIAI_NGAN, PHI_NEN_TANG` |
-| nha_cung_cap | varchar(40) | NN default `QR_WEBHOOK` (`QR_WEBHOOK`, `BANK_TRANSFER`, `MANUAL`) |
-| ma_giao_dich_noi_bo | varchar(100) | NN, U — `DEP-<20 ký tự>` (cọc), `PAYOUT-<uuid>` (rút tiền) |
+| loai_giao_dich | varchar(20) | NN, CHECK `DAT_COC, THANH_TOAN_CON_LAI, THANH_TOAN_TOAN_BO, HOAN_TIEN, GIAI_NGAN, PHI_NEN_TANG, BOI_THUONG_HUY, RUT_TIEN, NAP_VI` — ý nghĩa từng loại: 09 §9.1 |
+| nha_cung_cap | varchar(40) | NN default `QR_WEBHOOK` (`QR_WEBHOOK`, `BANK_TRANSFER`, `VI_CARENEST`, `NOI_BO`, `MANUAL`) |
+| ma_giao_dich_noi_bo | varchar(100) | NN, U — `DEP-<20 ký tự>` (tiền vào), `PAYOUT-<uuid>` (rút tiền), `REF-<uuid>` (hoàn), `ESC-<uuid>` (giải ngân / phí nội bộ) |
 | ma_doi_soat_ngan_hang | varchar(150) | U null — mã từ ngân hàng/webhook, đảm bảo idempotent |
 | so_tien | numeric(14,0) | NN > 0 |
 | don_vi_tien | varchar(3) | NN default `VND`, CHECK = 'VND' |
-| trang_thai | varchar(20) | NN default `PENDING`, CHECK `PENDING, SUCCEEDED, FAILED, REFUNDED, CANCELLED` |
+| trang_thai | varchar(20) | NN default `PENDING`, CHECK `PENDING, SUCCEEDED, FAILED, REFUNDED, CANCELLED, CHUA_XAC_DINH` (`CHUA_XAC_DINH` = tiền vào không nhận diện được, FINANCE xử lý) |
 | du_lieu_webhook | jsonb | null |
 | thoi_diem_thanh_toan | timestamptz | null |
 | timestamps | | |
 
-Index `(don_dat_lich_id, trang_thai)`, `(created_at DESC)`.
+Index `(don_dat_lich_id, trang_thai)`, `(lich_dinh_ky_id, dot_thanh_toan, trang_thai)`, `(created_at DESC)`.
+CHECK: `don_dat_lich_id IS NOT NULL OR (lich_dinh_ky_id IS NOT NULL AND dot_thanh_toan IS NOT NULL)`.
+Thanh toán của chuỗi: 1 giao dịch `THANH_TOAN_TOAN_BO` / đợt, `so_tien` = Σ `tong_tien` các buổi chưa hủy của đợt; khi SUCCEEDED, tiền được chia vào `so_tien_da_tra` của từng buổi (09 §7).
 
 ### 5.19. `cuoc_tro_chuyen` — hội thoại 1-1
 
@@ -410,6 +456,64 @@ CHECK `nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id`; `UNIQUE (don_dat_lich_id, n
 id, `nguoi_dung_id` FK NN, `loai_thong_bao` varchar(40) NN, `tieu_de` varchar(180) NN, `noi_dung` text NN, `don_dat_lich_id` FK SET NULL, `du_lieu` jsonb (không chứa secret/URL), `da_doc_luc` timestamptz, `created_at`.
 Index `(nguoi_dung_id, da_doc_luc, created_at DESC)`.
 
+### 5.23. `lich_dinh_ky` — chuỗi đặt lịch lặp lại hàng tuần [MỚI]
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| id | bigint | PK — hiển thị "Lịch định kỳ #DK{id}" |
+| phu_huynh_id | bigint | FK NN |
+| nguoi_giu_tre_id | bigint | FK NN |
+| tre_nho_id | bigint | NN; FK kép `(tre_nho_id, phu_huynh_id)` |
+| bang_gia_dich_vu_id | bigint | NN; FK kép `(bang_gia_dich_vu_id, nguoi_giu_tre_id)` |
+| thu_trong_tuan | smallint | NN, 1..7 — thứ của các buổi |
+| ngay_bat_dau | date | NN — ngày buổi đầu tiên |
+| so_tuan | smallint | NN, CHECK 2..12 |
+| gio_bat_dau, gio_ket_thuc | time | NN — giờ của mỗi buổi |
+| trang_thai | varchar(20) | NN default `CHO_XAC_NHAN`, CHECK `CHO_XAC_NHAN, DANG_HIEU_LUC, DA_TU_CHOI, DA_HUY, DA_DUNG, HOAN_THANH` |
+| ly_do | text | null — lý do từ chối / hủy / dừng |
+| tong_so_buoi | smallint | NN — số buổi được tạo (đã bỏ buổi không khả dụng) |
+| timestamps | | |
+
+Index `(phu_huynh_id, trang_thai)`, `(nguoi_giu_tre_id, trang_thai)`. Mỗi buổi là 1 dòng `don_dat_lich` với `lich_dinh_ky_id` trỏ về đây.
+
+### 5.24. `bien_dong_vi` — sổ ví CareNest [MỚI]
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| id | bigint | PK |
+| nguoi_dung_id | bigint | FK NN |
+| loai | varchar(25) | NN, CHECK `NAP_TU_CHUYEN_KHOAN, THANH_TOAN_DON, HOAN_TIEN, THU_NHAP_CA_LAM, BOI_THUONG_HUY, RUT_TIEN, HOAN_RUT_TIEN, DIEU_CHINH_ADMIN` |
+| so_tien | numeric(14,0) | NN, ≠ 0 — dương = cộng, âm = trừ |
+| so_du_sau | numeric(14,0) | NN, ≥ 0 |
+| don_dat_lich_id | bigint | FK null |
+| giao_dich_thanh_toan_id | bigint | FK null |
+| admin_id | bigint | FK→users null — bắt buộc với `DIEU_CHINH_ADMIN` |
+| ghi_chu | varchar(255) | null — bắt buộc với `DIEU_CHINH_ADMIN` |
+| created_at | timestamptz | |
+
+Index `(nguoi_dung_id, created_at DESC)`. Chỉ thêm, **không sửa/xóa**. Ghi cùng transaction với cập nhật `nguoi_dung.so_du_vi` (khóa dòng).
+
+### 5.25. `khieu_nai` — khiếu nại / tranh chấp [MỚI]
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| id | bigint | PK |
+| don_dat_lich_id | bigint | FK NN |
+| nguoi_tao_id | bigint | FK→nguoi_dung NN |
+| loai | varchar(25) | NN, CHECK `KHONG_DEN, DEN_TRE, CHAT_LUONG, AN_TOAN, PHU_HUYNH_VANG_MAT, THANH_TOAN, KHAC` |
+| mo_ta | text | NN, ≥ 20 ký tự |
+| minh_chung | jsonb | null — danh sách path ảnh trên disk private (≤ 4) |
+| phan_hoi_ben_kia | text | null |
+| trang_thai | varchar(20) | NN default `MO`, CHECK `MO, DANG_XU_LY, DA_GIAI_QUYET` |
+| ket_qua | varchar(25) | null, CHECK `GIAI_NGAN_TOAN_BO, GIAI_NGAN_MOT_PHAN, HOAN_TOAN_BO` |
+| so_tien_hoan | numeric(14,0) | null |
+| admin_xu_ly_id | bigint | FK→users null |
+| ly_do_quyet_dinh | text | null — bắt buộc khi `DA_GIAI_QUYET` |
+| thoi_diem_giai_quyet | timestamptz | null |
+| timestamps | | |
+
+Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 khiếu nại đang mở (partial unique index `WHERE trang_thai <> 'DA_GIAI_QUYET'`).
+
 ---
 
 ## 6. Thứ tự migration
@@ -426,7 +530,8 @@ Index `(nguoi_dung_id, da_doc_luc, created_at DESC)`.
 0009_create_danh_muc_ky_nang / ky_nang_nguoi_giu_tre
 0010_create_bang_cap_xac_thuc
 0011_create_bang_gia_dich_vu
-0012_create_lich_ranh_hang_tuan / lich_nghi_dot_xuat
+0012_create_lich_lam_viec / lich_nghi_dot_xuat
+0012b_create_lich_dinh_ky
 0013_create_don_dat_lich               (+ EXCLUDE constraint bằng DB::statement)
 0014_create_lich_su_trang_thai_don
 0015_create_nhat_ky_ca_lam / nhat_ky_tep
@@ -434,6 +539,8 @@ Index `(nguoi_dung_id, da_doc_luc, created_at DESC)`.
 0017_create_cuoc_tro_chuyen / tin_nhan
 0018_create_danh_gia_phan_hoi
 0019_create_thong_bao
+0020_create_bien_dong_vi
+0021_create_khieu_nai
 ```
 
 CHECK constraint và FK kép mà Blueprint không hỗ trợ trực tiếp thì viết bằng `DB::statement(...)` trong cùng migration. Mỗi migration phải có `down()` chạy được.
@@ -447,7 +554,8 @@ CHECK constraint và FK kép mà Blueprint không hỗ trợ trực tiếp thì 
 | `AdminUserSeeder` | `superadmin@carenest.local` (SUPER_ADMIN), `admin@…` (ADMIN), `moderator@…` (MODERATOR), `finance@…` (FINANCE). Mật khẩu chung `Password@12345` (≥ 12 ký tự) |
 | `LocationSeeder` | Tối thiểu: Hà Nội, TP. Hồ Chí Minh, Đà Nẵng + 5–10 phường/xã mỗi tỉnh |
 | `SkillCategorySeeder` | Chăm trẻ sơ sinh (CHAM_SOC), Chăm sóc cơ bản (CHAM_SOC), Kèm Toán (HOC_VAN), Kèm Tiếng Việt (HOC_VAN), Tiếng Anh giao tiếp (NGOAI_NGU), Bơi lội (THE_THAO), Võ thuật (THE_THAO), Đàn Piano (NANG_KHIEU), Vẽ tranh (NANG_KHIEU), Sơ cấp cứu nhi khoa (KHAC) |
-| `DemoAccountSeeder` | 2 phụ huynh (`parent1@demo.local`, `parent2@demo.local`), mỗi người 1–2 trẻ (có trẻ dị ứng đậu phộng để demo cảnh báo); 4 người giữ trẻ: 2 `VERIFIED` (có kỹ năng, bảng giá, lịch rảnh), 1 `PENDING`, 1 `NOT_SUBMITTED`. Mật khẩu `Demo@123456`, `email_verified_at` = now |
-| `DemoBookingSeeder` | Mỗi trạng thái đơn ít nhất 1 đơn, kèm lịch sử trạng thái, giao dịch cọc, nhật ký ca và 2–3 đánh giá |
+| `DemoAccountSeeder` | 2 phụ huynh (`parent1@demo.local`, `parent2@demo.local`), mỗi người 1–2 trẻ (có trẻ dị ứng đậu phộng để demo cảnh báo); 4 người giữ trẻ: 2 `VERIFIED` (có kỹ năng, bảng giá, thời gian làm việc), 1 `PENDING`, 1 `NOT_SUBMITTED`. Mật khẩu `Demo@123456`, `email_verified_at` = now |
+| `WorkScheduleSeeder` | Người giữ trẻ 1 (bảo mẫu): T2–T6 07:30–11:30 và 18:00–22:00, T7 08:00–17:00. Người giữ trẻ 2 (gia sư): T3, T5 17:30–21:00, T7–CN 08:00–11:00, ghi chú lịch "Ưu tiên lịch học cố định hàng tuần". Người giữ trẻ 3: chỉ cuối tuần, đang `TAM_NGUNG` đến hết tháng — để demo bộ lọc và so sánh lịch |
+| `DemoBookingSeeder` | Mỗi trạng thái đơn ít nhất 1 đơn, 1 lịch định kỳ 8 buổi (đợt 1 đã trả, 2 buổi đã giải ngân), 1 đơn đang `DISPUTED` có khiếu nại, 1 đơn hủy bậc C có phí hủy; ví phụ huynh có số dư hoàn tiền, ví người giữ trẻ có thu nhập và 1 lệnh rút chờ duyệt, kèm lịch sử trạng thái, giao dịch cọc, nhật ký ca và 2–3 đánh giá |
 
 File KYC mẫu: ảnh placeholder tự sinh (ví dụ ảnh xám có chữ "MẪU"), **không dùng giấy tờ thật**.

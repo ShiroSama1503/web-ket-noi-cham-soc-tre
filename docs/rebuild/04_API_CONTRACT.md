@@ -117,7 +117,7 @@ Mã lỗi đăng nhập: `INVALID_CREDENTIALS` (401), `EMAIL_NOT_VERIFIED` (403)
 
 ### 2.5. Tìm kiếm người giữ trẻ (công khai)
 
-`GET /caregivers?search=&skill_id=&province_id=&ward_id=&price_min=&price_max=&service_type=&min_rating=&sort=&page=&per_page=` — §4.2
+`GET /caregivers?search=&skill_id=&province_id=&ward_id=&price_min=&price_max=&service_type=&min_rating=&need_days=&need_part=&need_from=&need_to=&free_only=&sort=&page=&per_page=` — 03 §4.2, §7.4
 
 ```json
 {
@@ -143,12 +143,36 @@ Mã lỗi đăng nhập: `INVALID_CREDENTIALS` (401), `EMAIL_NOT_VERIFIED` (403)
     "skills": [{"id": 2, "ten": "Kèm Toán", "nhom_ky_nang": "HOC_VAN", "muc_do": "NANG_CAO", "kinh_nghiem_nam": 3, "mo_ta_kinh_nghiem": "…"}],
     "pricing_packages": [ ],
     "reviews": [{"id": 1, "so_sao": 5, "diem_an_toan": 5, "diem_chuyen_mon": 5, "diem_thai_do": 4, "nhan_xet": "…", "created_at": "…", "ten_phu_huynh": "Lê M."}],
-    "weekly_availability": [{"day": 1, "start": "08:00", "end": "10:00", "valid_from": null, "valid_to": null}],
-    "booked_slots": [{"start": "2026-11-20T08:00:00+07:00", "end": "2026-11-20T11:00:00+07:00"}],
-    "upcoming_leaves": [{"start": "…", "end": "…", "ca_ngay": true}]
+    "work_schedule": {
+      "trang_thai_nhan_viec": "DANG_NHAN", "tam_ngung_den": null,
+      "ghi_chu_lich": "Có thể làm tối muộn nếu báo trước 1 ngày",
+      "dat_truoc_toi_thieu_gio": 3, "dat_truoc_toi_da_tuan": 8,
+      "khung_gio": [{"thu": 1, "bat_dau": "07:30", "ket_thuc": "11:30"}, {"thu": 1, "bat_dau": "18:00", "ket_thuc": "22:00"}],
+      "buoi_theo_thu": {"1": ["SANG","TOI"], "2": ["SANG","TOI"], "6": ["SANG","CHIEU"], "7": []},
+      "tom_tat": "Thứ 2 – Thứ 6: 07:30–11:30, 18:00–22:00 · Thứ 7: 08:00–17:00 · Chủ Nhật: nghỉ",
+      "chips": ["Sáng T2–T6", "Tối T2–T6", "Cả ngày T7"],
+      "tong_gio_tuan": 49
+    }
   }
 }
 ```
+
+`GET /caregivers/{id}/free-time?from=YYYY-MM-DD&to=YYYY-MM-DD` — giờ còn trống thực tế (tối đa 31 ngày/lần, trong cửa sổ nhận đặt) — 03 §7.3
+
+```json
+{
+  "data": [
+    {"ngay": "2026-11-20", "thu": 5, "con_trong": [{"start": "07:30", "end": "09:00"}, {"start": "18:00", "end": "22:00"}], "nghi": false},
+    {"ngay": "2026-11-21", "thu": 6, "con_trong": [], "nghi": true}
+  ]
+}
+```
+Không trả thông tin đơn hay gia đình — chỉ khoảng thời gian.
+
+Mỗi phần tử trong `GET /caregivers` có thêm `schedule_chips[]`, `trang_thai_nhan_viec`, và khi có tham số `need_*`: `schedule_match = {dap_ung, tong, chi_tiet:[{thu, can, dap_ung}]}` (03 §7.4).
+
+`GET /caregivers/compare?ids=3,7,9` [MỚI] — tối đa 3 người: hồ sơ rút gọn + `work_schedule` + giá thấp nhất + điểm, để trang so sánh hiển thị cạnh nhau.
+
 
 Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) để bảo vệ riêng tư.
 
@@ -158,13 +182,24 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
 |---|---|---|---|---|
 | GET | `/bookings?status=&from=&to=&page=` | PH,GT | `status` có thể nhiều giá trị cách dấu phẩy | §8.7 |
 | GET | `/bookings/{id}` | PH,GT (bên của đơn) | chi tiết + `history[]` (lịch sử trạng thái) + `can[]` (hành động được phép) | §8.6 |
-| POST | `/bookings` | PH | `nguoi_giu_tre_id, tre_nho_id, bang_gia_dich_vu_id, thoi_gian_bat_dau, thoi_gian_ket_thuc, dia_chi_cham_soc?, ghi_chu_yeu_cau?` | §8.2–8.5 |
-| POST | `/bookings/quote` | PH | như POST, **không tạo đơn**, trả `{so_luong_tinh_tien, tong_tien, ty_le_coc, tien_coc, con_lai}` hoặc lỗi kiểm tra | §8.4 |
-| PATCH | `/bookings/{id}/status` | GT | `status: ACCEPTED \| REJECTED`, `reason?` (≤500) | §8.6 |
-| PATCH | `/bookings/{id}/cancel` | PH | `reason?` (≤500) | §8.6 |
-| PATCH | `/bookings/{id}/start` | GT | — → IN_PROGRESS | §8.6 [MỚI] |
+| POST | `/bookings` | PH | `nguoi_giu_tre_id, tre_nho_id, bang_gia_dich_vu_id, thoi_gian_bat_dau, thoi_gian_ket_thuc, phuong_thuc_thanh_toan (COC\|TOAN_BO), lap_lai_so_tuan?, dia_chi_cham_soc?, ghi_chu_yeu_cau?` — có `lap_lai_so_tuan` (2–12) thì tạo chuỗi định kỳ (luôn trả toàn bộ theo đợt) | §8.2–8.5, 09 §2 |
+| POST | `/bookings/quote` | PH | như POST, **không tạo đơn**; xem dưới | §8.3–8.4 |
+| PATCH | `/bookings/{id}/status` | GT | `status: ACCEPTED \| REJECTED`, `reason?` (≤500) — chỉ đơn lẻ; buổi của chuỗi → 409 *"Vui lòng xử lý ở cấp lịch định kỳ."* | §8.6 |
+| GET | `/bookings/{id}/cancel-preview` | PH,GT (bên của đơn) | `{bac, phi_huy, so_tien_hoan, noi_nhan_hoan_tien, giai_thich}` — PH xem phí; GT xem "phụ huynh được hoàn 100%" và cảnh báo vi phạm nếu < 24 giờ | 09 §5.4 |
+| PATCH | `/bookings/{id}/cancel` | PH | `reason?` (≤500), `noi_nhan_hoan_tien?` (`VI\|NGAN_HANG`) — PENDING/ACCEPTED/CONFIRMED; phí theo 09 §5.1; trả `{phi_huy, so_tien_hoan, noi_nhan_hoan_tien}` | §8.6, 09 §5 |
+| PATCH | `/bookings/{id}/caregiver-cancel` | GT | `reason` (bắt buộc) — ACCEPTED/CONFIRMED; hoàn 100% cho phụ huynh | 09 §5.2 [MỚI] |
+| POST | `/bookings/{id}/report-no-show` | PH,GT | multipart: `mo_ta`, `anh[]?` (GT bắt buộc ≥1 ảnh check-in) — sau giờ bắt đầu ≥ 30 phút. PH báo người giữ trẻ không đến → hoàn 100% + khiếu nại; GT báo phụ huynh vắng mặt → phí bậc D | 09 §5 [MỚI] |
+| POST | `/bookings/{id}/pay` | PH | `khoan` (`COC\|CON_LAI\|TOAN_BO`), `dung_vi` (bool) → trả lại khoản sau khi trừ ví: `{da_tru_vi, con_phai_chuyen, noi_dung_chuyen_khoan, vietqr_url, han}`; ví đủ → thanh toán xong ngay | 09 §2.2 [MỚI] |
+| POST | `/bookings/{id}/disputes` | PH (GT với loại `THANH_TOAN`, `PHU_HUYNH_VANG_MAT`) | multipart: `loai, mo_ta, anh[]?` (≤4) → đơn DISPUTED | 09 §8 [MỚI] |
+| GET | `/recurring-bookings?status=` | PH,GT | danh sách chuỗi: `{id, goi, thu_text, gio, ngay_bat_dau, so_tuan, tong_so_buoi, so_buoi_hoan_thanh, trang_thai, tre, doi_phuong, dot_thanh_toan_hien_tai}` | §8.3 |
+| GET | `/recurring-bookings/{id}` | bên của chuỗi | chuỗi + `buoi[]` (booking rút gọn) + `dot_thanh_toan[]` `{dot, so_tien, han, trang_thai, noi_dung_chuyen_khoan}` | §8.3 |
+| PATCH | `/recurring-bookings/{id}/accept` | GT | → `{data, rejected_sessions:[{ngay, ly_do}]}` | §8.3 |
+| PATCH | `/recurring-bookings/{id}/reject` | GT | `reason?` | §8.3 |
+| PATCH | `/recurring-bookings/{id}/cancel` | PH | `reason?`, `noi_nhan_hoan_tien?` — hủy các buổi còn lại theo 09 §5.5; trả `{sessions:[{id, ngay, phi_huy, so_tien_hoan}], tong_phi, tong_hoan}` (có `GET …/cancel-preview` tương ứng) | 09 §5.5 |
+| POST | `/recurring-bookings/{id}/pay` | PH | `dot`, `dung_vi` — như `/bookings/{id}/pay` | 09 §7 |
+| PATCH | `/bookings/{id}/start` | GT | — → IN_PROGRESS; 409 *"Phụ huynh chưa hoàn tất thanh toán."* nếu escrow chưa đủ 100% | §8.6, 09 §3 [MỚI] |
 | PATCH | `/bookings/{id}/finish` | GT | `tom_tat?` → WAITING_PARENT_CONFIRMATION | §8.6 [MỚI] |
-| PATCH | `/bookings/{id}/confirm-completion` | PH | — → COMPLETED | §8.6 [MỚI] |
+| PATCH | `/bookings/{id}/confirm-completion` | PH | — → COMPLETED + giải ngân | §8.6, 09 §3.1 [MỚI] |
 | GET | `/bookings/{id}/family-profile` | GT (của đơn) | xem dưới | §8.8 |
 
 Đối tượng `booking` (danh sách & chi tiết):
@@ -179,8 +214,11 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
   "ten_goi_dich_vu_snapshot": "Trông trẻ theo giờ", "loai_dich_vu_snapshot": "CHAM_SOC",
   "don_vi_tinh_snapshot": "THEO_GIO", "don_gia_snapshot": 120000,
   "so_luong_tinh_tien": 3, "tong_tien": 360000, "ty_le_coc": 30, "tien_coc": 108000,
-  "han_thanh_toan_coc": "2026-11-19T10:15:00+07:00",
-  "trang_thai_coc": "PENDING", "noi_dung_chuyen_khoan": "COC 12",
+  "phuong_thuc_thanh_toan": "COC", "trang_thai_tam_giu": "DA_COC", "so_tien_da_tra": 108000,
+  "khoan_can_tra": {"loai": "CON_LAI", "so_tien": 252000, "han": "2026-11-20T06:00:00+07:00", "noi_dung_chuyen_khoan": "CL 12"},
+  "han_phan_hoi": "2026-11-19T10:15:00+07:00", "han_khieu_nai": null,
+  "phi_nen_tang": 36000, "tien_nguoi_giu_tre_nhan": 324000,
+  "phi_huy": null, "so_tien_hoan": null, "ben_huy": null,
   "phu_huynh": {"ten": "Nguyễn Thị An", "so_dien_thoai": "0912345678"},
   "nguoi_giu_tre": {"id": 3, "ten": "Trần Thu Hà", "so_dien_thoai": "0987…", "anh_dai_dien_url": null},
   "tre": {"id": 4, "ho_ten": "Bé Na", "tuoi_hien_thi": "5 tuổi", "gioi_tinh": "NU", "di_ung": "Đậu phộng", "luu_y_dac_biet": null},
@@ -189,31 +227,54 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
 ```
 - `phu_huynh.so_dien_thoai`, `tre.di_ung`, `tre.luu_y_dac_biet` là `null` với người giữ trẻ khi đơn còn PENDING (§3.5).
 - `nguoi_giu_tre.so_dien_thoai` chỉ trả cho phụ huynh từ CONFIRMED.
-- Danh sách của phụ huynh có thêm ở cấp gốc: `payment_account: {bank_name, account_number, account_name}`.
+- `phi_nen_tang`, `tien_nguoi_giu_tre_nhan` chỉ trả cho người giữ trẻ và admin.
+- `han_khieu_nai` có giá trị khi WAITING_PARENT_CONFIRMATION (= kết thúc ca + 24 giờ).
+- Danh sách của phụ huynh có thêm ở cấp gốc: `payment_account: {bank_name, bank_bin, account_number, account_name}`, `so_du_vi`.
+- Mỗi booking có thêm: `lich_dinh_ky: null | {id, so_thu_tu_buoi, tong_so_buoi, trang_thai}`.
+
+Response `POST /bookings/quote`:
+
+```json
+{
+  "data": {
+    "goi": {"id": 9, "ten_goi_dich_vu": "Kèm Toán lớp 3"}, "gio_bat_dau": "18:00", "gio_ket_thuc": "19:30",
+    "don_gia": 150000, "don_vi_tinh": "THEO_BUOI",
+    "phuong_thuc_thanh_toan": "TOAN_BO",
+    "buoi": [{"ngay": "2026-11-24", "so_luong_tinh_tien": 1, "tong_tien": 150000, "tien_coc": 45000, "dot_thanh_toan": 1}],
+    "skipped": [{"ngay": "2026-12-08", "ly_do": "Người giữ trẻ nghỉ ngày này"}],
+    "tong_chuoi": 1050000,
+    "dot_thanh_toan": [{"dot": 1, "so_tien": 600000, "han": "sau khi người giữ trẻ chấp nhận 24 giờ"},
+                       {"dot": 2, "so_tien": 450000, "han": "2026-12-20T18:00:00+07:00"}],
+    "chinh_sach_huy": [{"bac": "B", "dieu_kien": "Còn ≥ 24 giờ", "phi_phan_tram": 0},
+                       {"bac": "C", "dieu_kien": "Còn 4 – 24 giờ", "phi_phan_tram": 15},
+                       {"bac": "D", "dieu_kien": "Còn < 4 giờ / vắng mặt", "phi_phan_tram": 30}],
+    "so_du_vi": 50000
+  }
+}
+```
+Đơn lẻ: `buoi` có 1 phần tử, `skipped` rỗng, không có `dot_thanh_toan`; trả thêm `tien_coc`, `con_lai` theo `phuong_thuc_thanh_toan`.
 
 Response `POST /bookings` (201):
 
 ```json
 {
-  "message": "Đã tạo yêu cầu đặt lịch. Vui lòng chuyển khoản cọc để hệ thống đối soát.",
+  "message": "Đã gửi yêu cầu. Bạn sẽ được thông báo để thanh toán khi người giữ trẻ chấp nhận.",
   "data": {
     "booking_id": 12,
-    "payment": {
-      "amount": 108000, "status": "PENDING",
-      "bank_name": "Vietcombank", "account_number": "0123456789", "account_name": "CONG TY CARENEST",
-      "transfer_content": "COC 12", "deadline": "2026-11-19T10:15:00+07:00",
-      "vietqr_url": "https://img.vietqr.io/image/…"
-    }
+    "series_id": null, "booking_ids": [12], "skipped": [],
+    "phuong_thuc_thanh_toan": "COC",
+    "payment": null
   }
 }
 ```
+Yêu cầu thanh toán xuất hiện trong `booking.khoan_can_tra` sau khi người giữ trẻ chấp nhận (09 §2.1).
 
 Response `GET /bookings/{id}/family-profile`:
 
 ```json
 {
   "data": {
-    "booking": {"id": 12, "trang_thai": "CONFIRMED", "tong_tien": 360000, "tien_coc": 108000},
+    "booking": {"id": 12, "trang_thai": "CONFIRMED", "tong_tien": 360000, "tien_nguoi_giu_tre_nhan": 324000, "trang_thai_tam_giu": "DA_THANH_TOAN_DU"},
     "parent": {"name": "…", "phone": "…", "emergencyPhone": "…", "address": "…", "mapUrl": "https://www.google.com/maps/search/?api=1&query=…", "note": "…"},
     "children": [{"id": "4", "name": "Bé Na", "age": 5, "gender": "Bé gái", "bloodType": "O",
                   "allergies": ["Đậu phộng"], "medicalNotes": "Hen suyễn khi trời lạnh",
@@ -223,13 +284,20 @@ Response `GET /bookings/{id}/family-profile`:
 }
 ```
 
-### 2.7. Thanh toán
+### 2.7. Thanh toán, ví, khiếu nại [MỚI]
 
 | Method | Path | Vai trò | Mô tả | Ref |
 |---|---|---|---|---|
-| POST | `/payments/webhook` | header `X-Webhook-Secret` | Webhook **mô phỏng**: `{transfer_content:"COC 12", amount:108000, bank_ref:"FT2611…"}` → 200 idempotent | §9.2 |
+| POST | `/payments/webhook` | header `X-Webhook-Secret` | Webhook **mô phỏng**: `{transfer_content:"COC 12"\|"CL 12"\|"TT 12"\|"DK5 D2", amount, bank_ref, sender_account?}` → 200 idempotent theo `bank_ref`; thiếu/dư/không khớp → vào ví | 09 §2.3 |
+| GET | `/wallet` | PH,GT | `{so_du_vi, dang_tam_giu, cho_rut, bank:{ten_ngan_hang, chu_tai_khoan, so_tai_khoan_masked, has_account_number}, noi_nhan_hoan_tien?}` — `dang_tam_giu`: PH = tiền đang trong escrow các đơn của mình; GT = thực nhận dự kiến các ca đã nhận chưa giải ngân | 09 §4 |
+| GET | `/wallet/transactions?page=` | PH,GT | `bien_dong_vi` mới nhất trước: `{id, loai, so_tien, so_du_sau, don_dat_lich_id, ghi_chu, created_at}` | 09 §4 |
+| POST | `/wallet/withdraw` | PH,GT | `amount` → 202 *"Đã tiếp nhận yêu cầu rút tiền, đang chờ xử lý."* | 09 §6.2 |
+| PATCH | `/wallet/bank-account` | PH,GT | `ten_ngan_hang, chu_tai_khoan, so_tai_khoan` (bắt buộc) → *"Đã lưu tài khoản ngân hàng."* | 09 §6.2 |
+| PATCH | `/wallet/refund-preference` | PH | `noi_nhan_hoan_tien` (`VI\|NGAN_HANG`; `NGAN_HANG` cần đã có tài khoản) | 09 §5.3 |
+| GET | `/disputes/{id}` | 2 bên của đơn | khiếu nại + phản hồi + quyết định (ảnh qua URL ký) | 09 §8 |
+| POST | `/disputes/{id}/response` | bên còn lại | `noi_dung`, `anh[]?` — trong 24 giờ | 09 §8 |
 
-(Xác nhận cọc thủ công thực hiện trong Filament, không qua API.)
+(Xác nhận tiền vào thủ công, duyệt rút tiền, hoàn về ngân hàng và quyết định khiếu nại thực hiện trong Filament — 06.)
 
 ### 2.8. Nhật ký ca làm
 
@@ -249,11 +317,12 @@ Response `GET /bookings/{id}/family-profile`:
 | GET | `/caregiver/services` | `data[bang_gia_dich_vu]` (đang hoạt động trước) | §6 |
 | POST | `/caregiver/services` | `ten_goi_dich_vu, loai_dich_vu, don_vi_tinh, don_gia, mo_ta?, danh_muc_ky_nang_id?` → 201 | §6 |
 | PUT | `/caregiver/services/{id}` | như POST + `dang_hoat_dong` (bắt buộc) | §6 |
-| GET | `/caregiver/availability` | `{data:{slots:[{id, day, start, end}], booked:[{day, start, end}]}}` | §7.1 |
-| PUT | `/caregiver/availability` | `{slots:[{day:1..7, start:"HH:mm", end:"HH:mm"}]}` → *"Đã cập nhật lịch rảnh thành công."* | §7.1 |
-| GET | `/caregiver/blocked-times` | khoảng nghỉ chưa kết thúc | §7.2 |
-| POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do?, ca_ngay?` → 201 (`warning?` nếu trùng đơn PENDING) | §7.2 |
-| DELETE | `/caregiver/blocked-times/{id}` | *"Đã xóa khoảng nghỉ."* | §7.2 |
+| GET | `/caregiver/work-schedule` | `{data: work_schedule}` (như trên, kèm `nghi_giua_ca_phut`) | §7.1 |
+| PUT | `/caregiver/work-schedule` | `{khung_gio:[{thu:1..7, bat_dau:"HH:mm", ket_thuc:"HH:mm"}], ghi_chu_lich?, trang_thai_nhan_viec?, tam_ngung_den?, dat_truoc_toi_thieu_gio?, dat_truoc_toi_da_tuan?, nghi_giua_ca_phut?}` → *"Đã cập nhật thời gian làm việc."* + `{warning?, affected_bookings[]}` | §7.1 |
+| GET | `/caregiver/calendar?from=&to=` | lịch thực tế của mình theo ngày: `khung_gio`, `con_trong`, `don_da_nhan[]` (`{id, ten_tre, ten_phuong_xa, gio, trang_thai}`), `yeu_cau_cho[]`, `nghi[]` | §7.3 |
+| GET | `/caregiver/blocked-times` | khoảng nghỉ chưa kết thúc | §7.5 |
+| POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do?, ca_ngay?` → 201, kèm `auto_rejected_bookings[]` nếu có đơn PENDING bị từ chối | §7.5 |
+| DELETE | `/caregiver/blocked-times/{id}` | *"Đã xóa khoảng nghỉ."* | §7.5 |
 | GET | `/caregiver/kyc` | `{data:{status, documents:[{id, loai_giay_to, ten_giay_to, trang_thai_duyet, ly_do_tu_choi, thoi_diem_duyet}]}}` | §5 |
 | POST | `/caregiver/kyc` | multipart `cccd_front, cccd_back, certificates[]?` (≤5), `certificate_types[]?` (`BANG_CAP\|CHUNG_CHI`), `certificate_skill_ids[]?` → 201 `{status:"PENDING"}` | §5.2 |
 
@@ -261,11 +330,9 @@ Response `GET /bookings/{id}/family-profile`:
 
 | Method | Path | Body / Response | Ref |
 |---|---|---|---|
-| GET | `/caregiver/earnings` | `{data:{summary:{completed_jobs, gross_amount, net_amount, month_amount, available_balance, pending_payout, paid_out}, weekly:[{week_start, amount}], bank:{ten_ngan_hang, chu_tai_khoan, so_tai_khoan_masked, has_account_number}, transactions:[{id, date, service_name, ten_tre, ten_phu_huynh, amount, fee, net_amount, reserved_amount, settlement_status: "SETTLED"\|"PROCESSING"}], payouts:[{id, so_tien, trang_thai, created_at}]}}` | §9.3 |
-| POST | `/caregiver/earnings/withdraw` | `amount` → 202 `{message, data:{transaction_ids}}` | §9.3 |
-| PATCH | `/caregiver/bank-account` | `ten_ngan_hang, chu_tai_khoan, so_tai_khoan` (đều bắt buộc) → *"Đã lưu tài khoản ngân hàng."* | §9.3 |
+| GET | `/caregiver/earnings?month=YYYY-MM` | `{data:{summary:{so_du_kha_dung, dang_tam_giu, cho_rut, thang:{so_ca, thu_lao_gop, phi_nen_tang, boi_thuong_huy, thuc_nhan}}, weekly:[{week_start, thuc_nhan}], transactions:[{booking_id, date, ten_tre, ten_goi, thu_lao, phi_nen_tang, thuc_nhan, trang_thai_tam_giu}]}}` | 09 §3, §6 |
 
-> Bản cũ có 2 endpoint trùng chức năng `/caregiver/income` và `/caregiver/earnings`, 2 trang tương ứng. Bản mới **gộp thành một** endpoint và một trang `/caregiver/earnings`.
+Rút tiền và tài khoản ngân hàng dùng chung `/wallet/*` (2.7). [SỬA] Bản cũ có `/caregiver/income`, `/caregiver/earnings`, `/caregiver/earnings/withdraw`, `/caregiver/bank-account` — bản mới gộp như trên.
 
 ### 2.11. Đánh giá [MỚI]
 

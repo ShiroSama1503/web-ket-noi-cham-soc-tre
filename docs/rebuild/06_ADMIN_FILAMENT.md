@@ -11,7 +11,7 @@
 |---|:-:|:-:|:-:|:-:|
 | Vào panel (`is_active = true`) | ✅ | ✅ | ✅ | ✅ |
 | Dashboard vận hành (người dùng, KYC, đơn) | ✅ | ✅ | ✅ (không có số tiền) | — |
-| Dashboard tài chính (GMV, doanh thu, cọc) | ✅ | ✅ | — | ✅ |
+| Dashboard tài chính (GMV, tiền đang tạm giữ, doanh thu phí, phí hủy) | ✅ | ✅ | — | ✅ |
 | Quản lý tài khoản admin (`users`) | ✅ (mọi vai trò) | ✅ (không tạo/sửa SUPER_ADMIN, không tự nâng quyền) | — | — |
 | Xem tài khoản ứng dụng | ✅ | ✅ | ✅ | ✅ (chỉ đọc) |
 | Khóa / mở khóa tài khoản ứng dụng | ✅ | ✅ | — | — |
@@ -19,8 +19,11 @@
 | Hủy xác minh người giữ trẻ | ✅ | ✅ | — | — |
 | Danh mục kỹ năng (thêm/sửa/bật tắt) | ✅ | ✅ | ✅ | — |
 | Tra cứu đơn + lịch sử trạng thái | ✅ | ✅ | ✅ | ✅ |
-| Hủy đơn CONFIRMED (có hoàn tiền) | ✅ | ✅ | — | — |
-| Xác nhận cọc, duyệt rút tiền, xử lý hoàn tiền | ✅ | — | — | ✅ |
+| Hủy đơn ACCEPTED/CONFIRMED (hoàn 100%) | ✅ | ✅ | — | — |
+| Xác nhận tiền vào, xử lý tiền không xác định, duyệt rút tiền, chuyển hoàn tiền về ngân hàng | ✅ | — | — | ✅ |
+| Xem & quyết định khiếu nại | ✅ | ✅ | ✅ | ✅ (chỉ xem) |
+| Điều chỉnh số dư ví (bắt buộc ghi chú) | ✅ | — | — | ✅ |
+| Cài đặt phí nền tảng (10–15%) & biểu phí hủy | ✅ | — | — | — |
 | Ẩn đánh giá vi phạm | ✅ | ✅ | ✅ | — |
 | Địa giới hành chính | ✅ | ✅ | — | — |
 
@@ -39,17 +42,24 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 | Ca đặt lịch trong tháng | tạo từ đầu tháng, trạng thái `ACCEPTED, CONFIRMED, IN_PROGRESS, COMPLETED` | vận hành |
 | Đơn hoàn thành | `COMPLETED` | vận hành |
 | Đơn đang xử lý | `ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION` | vận hành |
-| Tổng giá trị dịch vụ (GMV) | Σ `so_tien` giao dịch `DAT_COC, THANH_TOAN_CON_LAI` SUCCEEDED | tài chính |
-| Doanh thu tiền cọc / phí nền tảng | Σ `PHI_NEN_TANG` SUCCEEDED | tài chính |
-| Cọc chờ đối soát | đếm + tổng `DAT_COC` PENDING | tài chính |
-| Lệnh rút chờ duyệt | đếm + tổng `GIAI_NGAN` PENDING | tài chính |
+| Tổng giá trị dịch vụ (GMV) | Σ `tong_tien` các đơn đã giải ngân trong kỳ | tài chính |
+| **Tiền đang tạm giữ (escrow)** | Σ `so_tien_da_tra` các đơn có escrow `DA_COC, DA_THANH_TOAN_DU, CHO_GIAI_NGAN, TRANH_CHAP` (09 §9.2) | tài chính |
+| Doanh thu phí nền tảng | Σ `PHI_NEN_TANG` SUCCEEDED trong kỳ | tài chính |
+| Phí hủy đã chi bồi thường | Σ `BOI_THUONG_HUY` trong kỳ | tài chính |
+| Tổng số dư ví người dùng (nợ phải trả) | Σ `nguoi_dung.so_du_vi`, tách phụ huynh / người giữ trẻ | tài chính |
+| Hoàn tiền về ngân hàng chờ chuyển | đếm + tổng `HOAN_TIEN` PENDING | tài chính |
+| Lệnh rút chờ duyệt | đếm + tổng `RUT_TIEN` PENDING | tài chính |
+| Tiền vào chưa xác định | đếm + tổng `CHUA_XAC_DINH` | tài chính |
+| Khiếu nại đang mở | `khieu_nai.trang_thai <> DA_GIAI_QUYET` (đỏ nếu > 72 giờ) | vận hành |
 
 Định dạng tiền `1.250.000 ₫`.
 
 ### 2.2. Widget khác
 - **Biểu đồ đường:** số đơn tạo theo từng ngày trong tháng (lọc tháng).
 - **Bảng "Ca cần chú ý":** đánh giá `diem_tong < 3` trong 30 ngày, kèm link tới đơn.
-- **Bảng "Đơn quá hạn cọc sắp tự hủy":** PENDING/ACCEPTED còn < 2 giờ đến `han_thanh_toan_coc`.
+- **Bảng "Đơn sắp tự hủy":** PENDING sắp hết hạn phản hồi, ACCEPTED sắp hết hạn thanh toán, CONFIRMED (`COC`) chưa trả phần còn lại khi còn < 6 giờ đến hạn.
+- **Bảng "Người giữ trẻ hủy sát giờ nhiều"**: ≥ 3 lần hủy < 24 giờ trong 30 ngày (09 §5.2).
+- **Kết quả đối soát** gần nhất của `payments:reconcile` (09 §9.2): "Khớp" hoặc danh sách lệch.
 
 ---
 
@@ -86,19 +96,39 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 - Tắt danh mục đang được dùng → modal cảnh báo "Có N người giữ trẻ đang dùng kỹ năng này. Kỹ năng sẽ ẩn khỏi bộ lọc và hồ sơ công khai." Không cho xóa nếu đã có tham chiếu.
 
 ### 3.5. Đơn đặt lịch — `BookingResource` (chỉ đọc + hành động có kiểm soát)
-- Bảng: Mã đơn, Phụ huynh, Người giữ trẻ, Bé, Thời gian ca, Gói, Tổng tiền, Tiền cọc, Trạng thái (nhãn + màu như 03 §8.6), Trạng thái cọc, Ngày tạo. Lọc trạng thái, khoảng ngày, người giữ trẻ.
+- Bảng: Mã đơn, Phụ huynh, Người giữ trẻ, Bé, Thời gian ca, Gói, Tổng tiền, Phương thức (Cọc / Toàn bộ), Đã trả, Trạng thái (nhãn + màu như 03 §8.6), Trạng thái tiền (escrow), Ngày tạo. Lọc trạng thái, khoảng ngày, người giữ trẻ.
 - Trang xem: toàn bộ thông tin đơn, **timeline lịch sử trạng thái** (tác nhân USER/ADMIN/SYSTEM, người thực hiện, lý do, thời điểm), giao dịch liên quan, nhật ký ca (chỉ nội dung chữ), đánh giá.
-- Hành động: **"Hủy đơn & hoàn cọc"** (chỉ CONFIRMED, SUPER_ADMIN/ADMIN, lý do bắt buộc) → ghi lịch sử với `loai_tac_nhan = ADMIN`, tạo `HOAN_TIEN`.
+- Hành động: **"Hủy đơn & hoàn 100%"** (ACCEPTED/CONFIRMED, SUPER_ADMIN/ADMIN, lý do bắt buộc) → ghi lịch sử với `loai_tac_nhan = ADMIN`, hoàn tiền theo nơi nhận của phụ huynh (09 §5.2). Trang xem có thêm khối **tiền của đơn**: phương thức, đã trả, trạng thái escrow, phí nền tảng, thực nhận, phí hủy, tiền hoàn, các giao dịch.
 - **Không** có form sửa trạng thái tự do.
+
+### 3.5b. Lịch định kỳ — `RecurringBookingResource` (chỉ đọc) [MỚI]
+- Lịch định kỳ: Mã `DK id`, Phụ huynh, Người giữ trẻ, Bé, Ca, Thứ + giờ, Số buổi (hoàn thành / tổng), Trạng thái chuỗi, Đợt thanh toán hiện tại + trạng thái. Trang xem: danh sách buổi (link sang BookingResource), các đợt thanh toán.
+- Thời gian làm việc của người giữ trẻ hiển thị (chỉ đọc) trong trang xem chi tiết `ApplicationUserResource` để hỗ trợ khi có khiếu nại.
 
 ### 3.6. Giao dịch — `PaymentTransactionResource` (`giao_dich_thanh_toan`)
 - Banner cố định: **"Thanh toán đang ở chế độ mô phỏng / chuyển khoản thủ công."**
-- Bảng: Mã nội bộ, Đơn, Loại (Đặt cọc / Thanh toán còn lại / Hoàn tiền / Giải ngân / Phí nền tảng), Số tiền, Trạng thái, Mã đối soát ngân hàng, Thời điểm thanh toán. Lọc loại, trạng thái, ngày.
-- Hành động (FINANCE, SUPER_ADMIN):
-  - DAT_COC PENDING: **"Xác nhận đã nhận cọc"** — nhập mã đối soát (unique), số tiền thực nhận → `DepositService::markSucceeded()` (03 §9.2).
-  - GIAI_NGAN PENDING: **"Đã chuyển khoản"** (SUCCEEDED, nhập mã đối soát) / **"Thất bại"** (FAILED, lý do — số dư được trả lại).
-  - HOAN_TIEN PENDING: **"Đã hoàn tiền"** (SUCCEEDED; giao dịch cọc gốc → REFUNDED).
+- Bảng: Mã nội bộ, Đơn / Chuỗi (DK id — Đợt n), Loại (Đặt cọc / Thanh toán còn lại / Thanh toán toàn bộ / Hoàn tiền / Giải ngân / Phí nền tảng / Bồi thường hủy / Rút tiền / Nạp ví), Nguồn (Chuyển khoản / Ví / Nội bộ), Số tiền, Trạng thái, Mã đối soát ngân hàng, Thời điểm. Lọc loại, trạng thái, ngày, cần xử lý.
+- Hành động (FINANCE, SUPER_ADMIN) — đều gọi Service ở 09:
+  - Khoản chờ thanh toán: **"Xác nhận đã nhận tiền"** — nhập mã đối soát (unique), số tiền thực nhận → `PaymentService::receiveTransfer()` (09 §2.3; thiếu/dư tự vào ví).
+  - `CHUA_XAC_DINH`: **"Gán cho đơn / người dùng"** (chọn đơn hoặc ví phụ huynh) hoặc **"Hoàn lại người chuyển"**.
+  - `RUT_TIEN` PENDING: **"Đã chuyển khoản"** (SUCCEEDED, nhập mã đối soát) / **"Thất bại"** (FAILED, lý do → tự cộng lại ví).
+  - `HOAN_TIEN` PENDING (về ngân hàng): **"Đã hoàn tiền"** (SUCCEEDED, nhập mã đối soát).
+- Giao dịch nội bộ (`GIAI_NGAN`, `PHI_NEN_TANG`, `BOI_THUONG_HUY`) chỉ xem, không có hành động.
 - Mọi hành động có xác nhận; ghi `du_lieu_webhook.admin_action = {admin_id, at, note}`.
+
+### 3.6b. Ví người dùng — `WalletResource` (chỉ đọc + điều chỉnh) [MỚI]
+- Tra cứu theo người dùng: số dư, lịch sử `bien_dong_vi`.
+- Hành động **"Điều chỉnh số dư"** (SUPER_ADMIN/FINANCE): số tiền ±, ghi chú bắt buộc, ConfirmDialog → `bien_dong_vi` loại `DIEU_CHINH_ADMIN`. Không cho làm số dư âm.
+
+### 3.6c. Khiếu nại — `DisputeResource` (`khieu_nai`) [MỚI]
+- Danh sách mặc định lọc "Đang mở", cũ nhất trước; cột: Mã, Đơn, Loại, Người tạo, Bên kia, Số tiền đang giữ, Thời gian chờ (đỏ > 72 giờ), Trạng thái.
+- Trang xử lý (Split View): trái — mô tả, ảnh minh chứng (URL ký 60 giây), phản hồi bên kia, **nhật ký ca**, lịch sử trạng thái, tin nhắn liên quan (chỉ trong khung thời gian ca); phải — thông tin tiền của đơn (tổng, đã trả, phí nền tảng) và form quyết định:
+  - **"Giải ngân toàn bộ"** · **"Giải ngân một phần"** (nhập số tiền hoàn cho phụ huynh, xem trước số người giữ trẻ nhận sau phí) · **"Hoàn toàn bộ cho phụ huynh"**.
+  - Lý do quyết định bắt buộc; ConfirmDialog → `DisputeService::resolve()` (09 §8). FINANCE chỉ xem.
+- Hành động phụ: "Nhận xử lý" (`DANG_XU_LY`, gán admin), "Yêu cầu bổ sung thông tin" (gửi thông báo cho một bên).
+
+### 3.6d. Cài đặt thanh toán — trang `PaymentSettings` (SUPER_ADMIN) [MỚI]
+Phí nền tảng (10–15%), tỷ lệ cọc (20–30%), biểu phí hủy (giờ & %), thời gian khiếu nại. Lưu vào bảng cấu hình (hoặc `settings`), **chỉ áp dụng cho đơn tạo sau đó**; hiển thị lịch sử thay đổi.
 
 ### 3.7. Đánh giá — `ReviewResource`
 - Bảng: Đơn, Người đánh giá → Người được đánh giá, Điểm tổng (sao), 3 điểm tiêu chí, Nhận xét (rút gọn), Ngày. Lọc "Dưới 3 sao".
@@ -127,5 +157,7 @@ CRUD đơn giản, bật/tắt `dang_hoat_dong`. Import CSV tùy chọn.
 6. ADMIN không tạo/sửa được SUPER_ADMIN, không tự nâng quyền.
 7. URL file KYC hết hạn sau 60 giây; sửa chữ ký → 403.
 8. Duyệt KYC đồng thời bởi 2 admin → chỉ 1 thành công, người kia nhận "Hồ sơ này đã được xử lý trước đó."
-9. Xác nhận cọc 2 lần cùng mã đối soát → lần 2 bị chặn.
+9. Xác nhận tiền vào 2 lần cùng mã đối soát → lần 2 bị chặn.
+9b. MODERATOR quyết định khiếu nại được nhưng không thấy trang giao dịch; FINANCE thấy khiếu nại nhưng không quyết định được.
+9c. Điều chỉnh ví thiếu ghi chú hoặc làm số dư âm → bị chặn.
 10. Thống kê dashboard khớp với truy vấn SQL kiểm tra thủ công.

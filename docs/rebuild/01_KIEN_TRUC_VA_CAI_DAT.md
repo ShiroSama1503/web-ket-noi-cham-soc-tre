@@ -6,9 +6,9 @@
 
 | Phân hệ | Người dùng | Việc chính |
 |---|---|---|
-| Phụ huynh (`/parent`) | `PHU_HUYNH` | Quản lý hồ sơ bé → tìm người giữ trẻ → đặt lịch + cọc 30% → theo dõi nhật ký ca → xác nhận hoàn tất → đánh giá; nhắn tin |
-| Người giữ trẻ / gia sư (`/caregiver`) | `NGUOI_GIU_TRE` | Hồ sơ + kỹ năng → KYC → bảng giá → lịch rảnh/nghỉ → nhận/từ chối đơn → bắt đầu/kết thúc ca, ghi nhật ký → thu nhập, rút tiền |
-| Quản trị (`/admin`, Filament) | `users` (SUPER_ADMIN, ADMIN, MODERATOR, FINANCE) | Dashboard, tài khoản, duyệt KYC, danh mục kỹ năng, tra cứu đơn, đối soát cọc/rút tiền, đánh giá |
+| Phụ huynh (`/parent`) | `PHU_HUYNH` | Quản lý hồ sơ bé → tìm người giữ trẻ → chọn ca, đặt một lần hoặc lặp hàng tuần + thanh toán (cọc 30% hoặc toàn bộ, CareNest giữ tiền đến khi ca hoàn thành) → theo dõi nhật ký ca → xác nhận hoàn tất → đánh giá; nhắn tin |
+| Người giữ trẻ / gia sư (`/caregiver`) | `NGUOI_GIU_TRE` | Hồ sơ + kỹ năng → KYC → bảng giá → khai báo thời gian làm việc / báo nghỉ → nhận/từ chối đơn → bắt đầu/kết thúc ca, ghi nhật ký → thu nhập, rút tiền |
+| Quản trị (`/admin`, Filament) | `users` (SUPER_ADMIN, ADMIN, MODERATOR, FINANCE) | Dashboard, tài khoản, duyệt KYC, danh mục kỹ năng, tra cứu đơn, đối soát tiền vào / hoàn tiền / rút tiền, xử lý khiếu nại, đánh giá |
 
 Phạm vi MVP và trạng thái từng chức năng: xem **07_PHAN_CONG.md §4**.
 
@@ -49,12 +49,12 @@ Phạm vi MVP và trạng thái từng chức năng: xem **07_PHAN_CONG.md §4**
           ┌──────────────┼──────────────────┐
           ▼              ▼                  ▼
    PostgreSQL :5432   storage/app/private   Mailpit :1025
-   (22 bảng + hạ tầng) storage/app/public
+   (25 bảng + hạ tầng) storage/app/public
 ```
 
 Nguyên tắc:
 1. **Trình duyệt không bao giờ truy cập DB hay file private trực tiếp.** Mọi thứ qua Laravel.
-2. **Backend quyết định:** quyền, ownership, giá, tiền cọc, lịch trùng, chuyển trạng thái.
+2. **Backend quyết định:** quyền, ownership, giá, mọi khoản tiền (cọc, phí hủy, phí nền tảng, giải ngân), lịch trùng, chuyển trạng thái.
 3. Admin và người dùng ứng dụng là 2 hệ tài khoản, 2 guard, 2 bảng.
 4. Mọi thao tác nhiều bước ghi DB nằm trong transaction; thao tác đổi trạng thái khóa dòng (`lockForUpdate`).
 
@@ -96,9 +96,10 @@ carenest/
 │   │   │   ├── Resources/          # JsonResource: định dạng response, ẩn trường nhạy cảm
 │   │   │   └── Middleware/EnsureAppRole.php
 │   │   ├── Policies/               # BookingPolicy, ChildPolicy, ConversationPolicy, ...
-│   │   ├── Services/               # BusinessTime, PhoneNumber, BookingAddress, AvailabilityService,
-│   │   │                           # BookingService, BookingStatusService, PricingService, DepositService,
-│   │   │                           # BookingExpiryService, KycService, EarningsService,
+│   │   ├── Services/               # BusinessTime, PhoneNumber, BookingAddress, WorkScheduleService,
+│   │   │                           # BookingService, RecurringBookingService, BookingStatusService, PricingService,
+│   │   │                           # PaymentService, EscrowService, CancellationService, WalletService, DisputeService,
+│   │   │                           # BookingExpiryService, KycService,
 │   │   │                           # CaregiverRatingService, NotificationService, PrivateFileService
 │   │   ├── Console/Commands/       # bookings:expire-unpaid, bookings:auto-complete, ratings:recalculate, ...
 │   │   └── Filament/               # Resources, Widgets (xem 06_ADMIN)
@@ -158,13 +159,23 @@ MAIL_FROM_NAME="CareNest"
 SANCTUM_TOKEN_EXPIRATION_MINUTES=10080
 
 # Nghiệp vụ
+BOOKING_SERIES_MAX_WEEKS=12
+BOOKING_MIN_MINUTES=60
+# Tiền — ý nghĩa từng biến: 09_THANH_TOAN_ESCROW §9.3
 BOOKING_DEPOSIT_PERCENT=30
 BOOKING_DEPOSIT_DEADLINE_HOURS=24
-BOOKING_AUTO_COMPLETE_HOURS=24
-PLATFORM_FEE_PERCENT=0
+BOOKING_BALANCE_DUE_HOURS=2
+BOOKING_SERIES_PAYMENT_WEEKS=4
+ESCROW_COMPLAINT_HOURS=24
+CANCEL_FREE_HOURS=24
+CANCEL_LATE_HOURS=4
+CANCEL_FEE_LATE_PERCENT=15
+CANCEL_FEE_VERY_LATE_PERCENT=30
+PLATFORM_FEE_PERCENT=10
 WITHDRAW_MIN_AMOUNT=10000
+NO_SHOW_REPORT_AFTER_MINUTES=30
 
-# Tài khoản nhận cọc của nền tảng (dữ liệu giả khi demo)
+# Tài khoản trung gian nhận tiền của nền tảng (dữ liệu giả khi demo)
 BOOKING_PAYMENT_BANK_NAME=Vietcombank
 BOOKING_PAYMENT_BANK_BIN=970436
 BOOKING_PAYMENT_ACCOUNT_NUMBER=0000000000
@@ -196,7 +207,7 @@ docker compose up -d                       # PostgreSQL :5432, Mailpit :8025
 cd backend
 composer install
 cp .env.example .env && php artisan key:generate
-php artisan migrate:fresh --seed           # tạo 22 bảng + dữ liệu demo
+php artisan migrate:fresh --seed           # tạo 25 bảng + dữ liệu demo
 php artisan storage:link
 php artisan serve --host=127.0.0.1 --port=8000
 
