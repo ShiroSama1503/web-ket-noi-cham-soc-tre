@@ -10,9 +10,37 @@ Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so s
 | Tài liệu (nguồn sự thật) | | [`docs/rebuild/`](docs/rebuild/README.md) |
 | Bộ request API (Bruno) | | [`docs/api/`](docs/api/README.md) |
 
-## Chạy dự án
+## Cài đặt phần mềm (làm 1 lần)
 
-Cần: **Docker Desktop** (đang chạy), **PHP ≥ 8.3** với extension `pdo_pgsql, pgsql, intl, mbstring, fileinfo, zip, gd`, **Composer 2**, Node.js 22 (cho frontend).
+| Phần mềm | Phiên bản | Cài trên Windows | Kiểm tra |
+|---|---|---|---|
+| Git | bất kỳ | <https://git-scm.com/download/win> (kèm Git Bash) | `git --version` |
+| Docker Desktop | mới nhất, bật WSL 2 | <https://www.docker.com/products/docker-desktop/> — cài xong mở app, chờ "Engine running" | `docker version` (phải có cả phần **Server**) |
+| PHP | ≥ 8.3 | <https://windows.php.net/download/> bản **VS17 x64 Thread Safe** (zip) → giải nén `C:\php` → thêm `C:\php` vào biến môi trường `Path` | `php -v` |
+| Composer | 2.x | <https://getcomposer.org/Composer-Setup.exe> (tự tìm `C:\php\php.exe`) | `composer -V` |
+| Node.js | ≥ 20 (khuyên 22 LTS) | <https://nodejs.org/> bản LTS | `node -v` |
+| Bruno (tùy chọn) | | <https://www.usebruno.com/downloads> — chạy bộ request API | |
+
+PostgreSQL và Mailpit **không cần cài** — chạy bằng Docker (`docker compose up -d`).
+
+**Bật extension PHP:** trong `C:\php`, đổi tên `php.ini-development` thành `php.ini`, mở ra và bỏ dấu `;` đầu các dòng:
+
+```ini
+extension_dir = "ext"
+extension=curl
+extension=fileinfo
+extension=gd
+extension=intl
+extension=mbstring
+extension=openssl
+extension=pdo_pgsql
+extension=pgsql
+extension=zip
+```
+
+Mở terminal mới rồi kiểm tra: `php -m` phải liệt kê đủ các extension trên.
+
+## Chạy dự án
 
 ```bash
 # 1. Hạ tầng — PostgreSQL :5432 (tự tạo DB carenest + carenest_test, bật btree_gist), Mailpit :8025
