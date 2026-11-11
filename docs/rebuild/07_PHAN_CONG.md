@@ -29,33 +29,33 @@
 ### 2.1. Thành viên 1 — Trưởng nhóm
 
 **A. Nền tảng (tuần 1)**
-- [ ] Tạo repo mới / nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml`.
-- [ ] Laravel 13 + Sanctum + Filament v5 cài sẵn; cấu hình pgsql, CORS, rate limit, `lang/vi`.
-- [ ] Toàn bộ migration 25 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
-- [ ] Seeder dữ liệu demo (02 §7).
-- [ ] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
-- [ ] `/health`, danh mục, địa giới.
-- [ ] Xác thực: register, verify email, login, logout, me, forgot/reset, đổi mật khẩu; middleware `app.role`.
-- [ ] Bàn giao cho FE: Postman/Bruno collection + tài khoản demo.
+- [x] Tạo repo mới / nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml`.
+- [x] Laravel 13 + Sanctum + Filament v5 cài sẵn; cấu hình pgsql, CORS, rate limit, `lang/vi`.
+- [x] Toàn bộ migration 25 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
+- [x] Seeder dữ liệu demo (02 §7).
+- [x] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
+- [x] `/health`, danh mục, địa giới.
+- [x] Xác thực: register, verify email, login, logout, me, forgot/reset, đổi mật khẩu; middleware `app.role`.
+- [x] Bàn giao cho FE: Postman/Bruno collection + tài khoản demo.
 
 **B. Hồ sơ & tìm kiếm (tuần 2)**
-- [ ] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).
-- [ ] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `work_schedule`), `GET /caregivers/{id}/free-time`, `GET /caregivers/compare`.
-- [ ] Bảng giá, **thời gian làm việc** (`WorkScheduleService`: lưu + gộp khung giờ, tóm tắt/chip/buổi, tình trạng nhận việc, cài đặt đặt trước & nghỉ giữa ca), lịch nghỉ (kèm tự từ chối đơn PENDING).
-- [ ] `WorkScheduleService::freeRanges()` (giờ còn trống thực tế) + bộ lọc **"Tôi cần người vào…"** và `schedule_match` trong tìm kiếm (03 §7.4); `GET /caregiver/calendar`.
-- [ ] KYC nộp hồ sơ + `KycService` (duyệt/từ chối/tính lại trạng thái) + `PrivateFileService` (URL ký).
+- [x] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).
+- [x] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `work_schedule`), `GET /caregivers/{id}/free-time`, `GET /caregivers/compare`.
+- [x] Bảng giá, **thời gian làm việc** (`WorkScheduleService`: lưu + gộp khung giờ, tóm tắt/chip/buổi, tình trạng nhận việc, cài đặt đặt trước & nghỉ giữa ca), lịch nghỉ (kèm tự từ chối đơn PENDING).
+- [x] `WorkScheduleService::freeRanges()` (giờ còn trống thực tế) + bộ lọc **"Tôi cần người vào…"** và `schedule_match` trong tìm kiếm (03 §7.4); `GET /caregiver/calendar`.
+- [x] KYC nộp hồ sơ + `KycService` (duyệt/từ chối/tính lại trạng thái) + `PrivateFileService` (URL ký).
 
 **C. Đặt lịch — trọng tâm (tuần 3)**
-- [ ] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
-- [ ] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
-- [ ] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
-- [ ] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
-- [ ] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close`, `payments:remind`, `payments:reconcile`.
+- [x] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
+- [x] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
+- [x] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
+- [x] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
+- [x] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close` (thay bằng đóng chuỗi ngay khi buổi cuối kết thúc — `BookingStatusService`), `payments:remind`, `payments:reconcile`.
 
 **D. Vận hành (tuần 4)**
-- [ ] Nhật ký ca + ảnh đính kèm; API thu nhập & ví (`/caregiver/earnings`, `/wallet/*`), tài khoản ngân hàng mã hóa; khiếu nại (`/bookings/{id}/disputes`, `/disputes/*`).
-- [ ] Đánh giá + `CaregiverRatingService` + `ratings:recalculate`.
-- [ ] Hội thoại/tin nhắn, thông báo (`NotificationService`) gắn vào mọi sự kiện 03 §13.
+- [x] Nhật ký ca + ảnh đính kèm; API thu nhập & ví (`/caregiver/earnings`, `/wallet/*`), tài khoản ngân hàng mã hóa; khiếu nại (`/bookings/{id}/disputes`, `/disputes/*`).
+- [x] Đánh giá + `CaregiverRatingService` + `ratings:recalculate`.
+- [x] Hội thoại/tin nhắn, thông báo (`NotificationService`) gắn vào mọi sự kiện 03 §13.
 
 **E. Tích hợp & phát hành (tuần 5–6)**
 - [ ] Review mọi PR; kiểm tra bảo mật (truy cập chéo, file private, lộ dữ liệu), N+1, lỗi 500.
