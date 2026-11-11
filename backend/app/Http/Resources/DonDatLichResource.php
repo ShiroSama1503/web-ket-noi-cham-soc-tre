@@ -79,6 +79,8 @@ class DonDatLichResource extends JsonResource
             'phi_huy' => $don->phi_huy,
             'so_tien_hoan' => $don->so_tien_hoan,
             'ben_huy' => $don->ben_huy?->value,
+            // Khiếu nại gần nhất của đơn — để 2 bên mở GET /disputes/{id} và phản hồi.
+            'khieu_nai_id' => $don->khieuNai->max('id'),
             'phu_huynh' => [
                 'ten' => $don->phuHuynh->nguoiDung->ho_ten,
                 'so_dien_thoai' => ! $laGt || $gtXemNhayCam ? $don->phuHuynh->nguoiDung->so_dien_thoai : null,
@@ -121,8 +123,10 @@ class DonDatLichResource extends JsonResource
                 'ly_do' => $l->ly_do,
                 'created_at' => BusinessTime::toIso($l->created_at),
             ])->values();
-            $duLieu['can'] = app(BookingStatusService::class)->hanhDongDuocPhep($don, $this->nguoiXem);
         }
+
+        // Có cả trong danh sách để giao diện không phải gọi chi tiết từng đơn chỉ để biết nút nào được bấm.
+        $duLieu['can'] = app(BookingStatusService::class)->hanhDongDuocPhep($don, $this->nguoiXem);
 
         return $duLieu;
     }

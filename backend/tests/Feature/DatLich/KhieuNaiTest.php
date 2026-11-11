@@ -97,6 +97,9 @@ class KhieuNaiTest extends TestCase
         $this->artisan('bookings:auto-complete')->expectsOutput('Đã tự hoàn tất: 0');
         $this->travelTo($this->vn('2026-11-18 13:00'));
 
+        // Đơn trả khieu_nai_id để 2 bên mở khiếu nại từ danh sách đơn.
+        $this->getJson("/api/bookings/{$don->id}")->assertJsonPath('data.khieu_nai_id', $id);
+
         // Người tạo không tự phản hồi; bên kia phản hồi 1 lần, ảnh tổng ≤ 4.
         $this->post("/api/disputes/{$id}/response", ['noi_dung' => 'x'], ['Accept' => 'application/json'])->assertStatus(409);
         $this->dangNhap($this->gtNd);

@@ -187,6 +187,7 @@ class DemoAccountSeeder extends Seeder
         imagefill($anh, 0, 0, imagecolorallocate($anh, 210, 210, 210));
         $mau = imagecolorallocate($anh, 90, 90, 90);
         imagestring($anh, 5, 250, 170, 'MAU - DU LIEU GIA', $mau);
+        // Str::ascii bỏ dấu tiếng Việt giống nhau trên mọi HĐH (iconv TRANSLIT trên Windows ném lỗi "illegal character").
         imagestring($anh, 4, 250, 200, Str::ascii($nhan) ?: 'KYC', $mau);
 
         ob_start();

@@ -1,7 +1,7 @@
 import { Button } from "./Button";
 
 export function Pagination({ page, lastPage, onChange }: { page: number; lastPage: number; onChange: (p: number) => void }) {
-  if (lastPage <= 1) return null;
+  if (!lastPage || lastPage <= 1) return null;
   return (
     <nav aria-label="Phân trang" className="flex items-center justify-center gap-3">
       <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>← Trang trước</Button>

@@ -135,3 +135,57 @@ export const MAU_PILL: Record<string, string> = {
   rose: "bg-rose-50 text-rose-700 ring-rose-200",
   slate: "bg-slate-100 text-slate-700 ring-slate-200",
 };
+
+export const LOAI_GIAY_TO: Record<string, string> = {
+  CCCD_MAT_TRUOC: "CCCD mặt trước",
+  CCCD_MAT_SAU: "CCCD mặt sau",
+  BANG_CAP: "Bằng cấp",
+  CHUNG_CHI: "Chứng chỉ",
+  LY_LICH: "Lý lịch",
+  KHAC: "Khác",
+};
+
+export const TRANG_THAI_DUYET: Record<string, { nhan: string; mau: string }> = {
+  PENDING: { nhan: "Chờ duyệt", mau: "orange" },
+  APPROVED: { nhan: "Đã duyệt", mau: "emerald" },
+  REJECTED: { nhan: "Bị từ chối", mau: "rose" },
+};
+
+/** 05 §7.2 — màu pill mức độ kỹ năng */
+export const MAU_MUC_DO: Record<string, string> = {
+  CHUYEN_NGHIEP: "teal",
+  NANG_CAO: "indigo",
+  TRUNG_CAP: "blue",
+  CO_BAN: "slate",
+};
+
+/** 05 §7.4 — nhãn thanh toán của phụ huynh, phía người giữ trẻ nhìn thấy */
+export const THANH_TOAN_PHIA_GT: Record<string, { nhan: string; mau: string }> = {
+  CHUA_THANH_TOAN: { nhan: "Chờ phụ huynh thanh toán", mau: "orange" },
+  DA_COC: { nhan: "Đã cọc", mau: "teal" },
+  DA_THANH_TOAN_DU: { nhan: "Đã thanh toán đủ — sẵn sàng", mau: "emerald" },
+  CHO_GIAI_NGAN: { nhan: "CareNest đang giữ", mau: "blue" },
+  TRANH_CHAP: { nhan: "Đang tạm giữ do khiếu nại", mau: "amber" },
+  DA_GIAI_NGAN: { nhan: "Đã nhận tiền", mau: "emerald" },
+  GIAI_NGAN_MOT_PHAN: { nhan: "Đã giải quyết khiếu nại", mau: "slate" },
+  DA_HOAN_TIEN: { nhan: "Đã hoàn tiền cho phụ huynh", mau: "slate" },
+  DA_XU_LY_HUY: { nhan: "Đã xử lý hủy", mau: "slate" },
+};
+
+/** 03 §8.6 — lý do từ chối gợi sẵn */
+export const LY_DO_TU_CHOI = [
+  "Bận việc đột xuất",
+  "Khoảng cách quá xa",
+  "Không phù hợp kỹ năng yêu cầu",
+  "Đã nhận ca khác cùng thời điểm",
+  "Lý do cá nhân khác",
+];
+
+export const TRANG_THAI_CHUOI: Record<string, { nhan: string; mau: string }> = {
+  CHO_XAC_NHAN: { nhan: "Chờ xác nhận", mau: "orange" },
+  DANG_HIEU_LUC: { nhan: "Đang hiệu lực", mau: "emerald" },
+  DA_TU_CHOI: { nhan: "Đã từ chối", mau: "rose" },
+  DA_HUY: { nhan: "Đã hủy", mau: "slate" },
+  DA_DUNG: { nhan: "Đã dừng", mau: "slate" },
+  HOAN_THANH: { nhan: "Hoàn thành", mau: "slate" },
+};

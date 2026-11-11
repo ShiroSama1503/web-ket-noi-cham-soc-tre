@@ -41,7 +41,7 @@ Bộ tài liệu này đủ để **xây lại toàn bộ ứng dụng từ đ�
 
 ## Bắt đầu nhanh
 
-Xem [README.md ở gốc repo](../../README.md) (cài đặt, tài khoản demo, lỗi hay gặp trên Windows) và bộ request [docs/api](../api/README.md).
+Xem [README.md ở gốc repo](../../README.md) (cài đặt, tài khoản demo, lỗi hay gặp trên Windows).
 
 ## Quy tắc giữ tài liệu sống
 

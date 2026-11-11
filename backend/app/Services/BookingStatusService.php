@@ -456,7 +456,7 @@ class BookingStatusService
 
         return $don->lich_dinh_ky_id === null
             && $ketThuc->copy()->addDays(ReviewService::NGAY_HAN_DANH_GIA)->isFuture()
-            && ! $don->danhGia()->exists();
+            && ! ($don->relationLoaded('danhGia') ? $don->danhGia->isNotEmpty() : $don->danhGia()->exists());
     }
 
     // =========================================================================

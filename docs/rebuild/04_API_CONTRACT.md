@@ -239,6 +239,8 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
 - Danh sách của phụ huynh có thêm ở cấp gốc: `payment_account: {bank_name, bank_bin, account_number, account_name}`, `so_du_vi`.
 - Mỗi booking có thêm: `lich_dinh_ky: null | {id, so_thu_tu_buoi, tong_so_buoi, trang_thai, dot_thanh_toan}`; người giữ trẻ nhận thêm `ty_le_phi_nen_tang`.
 - `khoan_can_tra` chỉ có với đơn lẻ (buổi của chuỗi trả theo đợt ở `/recurring-bookings/{id}`): ACCEPTED+COC → `COC`, ACCEPTED+TOAN_BO → `TOAN_BO`, CONFIRMED+COC chưa đủ → `CON_LAI`.
+- Mỗi đơn có `khieu_nai_id` (khiếu nại gần nhất, null nếu chưa có) để mở `GET /disputes/{id}` và phản hồi.
+- `can[]` có ở cả danh sách và chi tiết (danh sách không cần gọi chi tiết từng đơn).
 - Chi tiết có `history[]: {trang_thai_cu, trang_thai_moi, loai_tac_nhan, ly_do, created_at}` (không lộ danh tính người thao tác) và `can[]` ∈ `cancel, pay, report-no-show, confirm-completion, dispute, review` (PH) · `accept, reject, caregiver-cancel, start, finish, report-no-show, review` (GT).
 - `dot_thanh_toan[]` của chuỗi: `{dot, so_buoi, so_tien, da_tra, han, trang_thai (CHUA_TAO|CHO_THANH_TOAN|DA_THANH_TOAN|DA_HUY), noi_dung_chuyen_khoan}`.
 
@@ -398,4 +400,4 @@ curl -s -X POST http://127.0.0.1:8000/api/auth/login \
 curl -s http://127.0.0.1:8000/api/children -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
 ```
 
-Nhóm nên dùng chung 1 collection Postman/Bruno lưu trong `docs/api/` (không lưu token thật).
+Kiểm thử API bằng feature test backend (`php artisan test`) và E2E Playwright (`frontend/e2e/`); không còn duy trì collection Postman/Bruno.

@@ -127,6 +127,22 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 
 ## 4. E2E (Playwright, tùy chọn nhưng khuyến khích)
 
+**Đã có** trong `frontend/e2e/` (`parent`, `recurring`, `caregiver`, `cancel`, `responsive` 375px). Cách chạy:
+
+```bash
+# backend: DB seed sạch + nâng giới hạn request (E2E thao tác nhanh hơn người thật nhiều lần)
+php artisan migrate:fresh --seed
+API_RATE_LIMIT_PER_MINUTE=1000 php artisan serve
+# frontend (terminal khác)
+npm run build && npm start
+npx playwright install chromium        # lần đầu
+E2E_WEBHOOK_SECRET=<PAYMENT_WEBHOOK_SECRET> npm run test:e2e
+```
+Biến: `E2E_BASE_URL` (mặc định `http://localhost:3000`), `E2E_API_URL` (`http://127.0.0.1:8000/api`), `E2E_WEBHOOK_SECRET`. Seed lại DB trước mỗi lần chạy.
+`cancel.spec` chỉ kiểm bậc A, B qua giao diện — bậc C/D phụ thuộc giờ chạy nên do test backend `CancellationService` bao phủ.
+
+Kế hoạch ban đầu:
+
 - `parent.spec.ts`: đăng nhập → thêm bé → tìm → đặt lịch 3 bước → thấy đơn PENDING → hủy.
 - `recurring.spec.ts`: phụ huynh đặt lịch hàng tuần → người giữ trẻ chấp nhận cả lịch → webhook đợt 1 → 4 buổi đầu "Đã giữ chỗ".
 - `caregiver.spec.ts`: đăng nhập → khai báo thời gian làm việc → chấp nhận đơn → bắt đầu ca → ghi nhật ký → kết thúc ca.
@@ -135,6 +151,9 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 Chạy với DB seed sạch (`php artisan migrate:fresh --seed` trước mỗi lần).
 
 ## 5. Frontend unit/component (Vitest)
+
+**Đã có** trong `frontend/tests/unit/` — chạy `npm test` (không cần backend). `lib/booking.ts` dùng chung bộ số liệu với `tests/Unit/PricingAddressTest.php`.
+
 - `lib/booking.ts`: tính tiền hiển thị khớp backend (cùng bộ số liệu với test `PricingService`); sinh danh sách lựa chọn giờ 30 phút trong khoảng trống của ca; hiển thị nhãn trạng thái ca.
 - `lib/format.ts`: tiền, ngày, tuổi (sinh nhật chưa tới trong năm, < 1 tuổi → tháng).
 - Wizard đặt lịch: không qua được bước 1 khi thiếu dữ liệu; hiện đúng danh sách lỗi.

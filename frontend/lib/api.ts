@@ -87,3 +87,35 @@ export async function apiFetch<T>(path: string, opts: ApiOptions = {}): Promise<
 
   return body as T;
 }
+
+/**
+ * Upload multipart có tiến trình (XHR — fetch chưa báo tiến trình upload). Cùng quy ước lỗi với apiFetch.
+ * `onProgress` nhận 0–100.
+ */
+export function apiUpload<T>(path: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/backend/${path.replace(/^\//, "")}`);
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.timeout = 120_000;
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* không phải JSON */
+      }
+      if (xhr.status === 401) {
+        void fetch("/api/session", { method: "DELETE" }).finally(() =>
+          window.location.replace(`/auth/login?redirect=${encodeURIComponent(window.location.pathname)}`),
+        );
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
+      else reject(new ApiError(xhr.status, body as ApiErrorBody | null, xhr.status >= 500 ? THONG_BAO_LOI_HE_THONG : "Yêu cầu không thành công."));
+    };
+    xhr.onerror = () => reject(new ApiError(0, null, THONG_BAO_LOI_MANG));
+    xhr.ontimeout = () => reject(new ApiError(0, null, THONG_BAO_LOI_MANG));
+    xhr.send(form);
+  });
+}

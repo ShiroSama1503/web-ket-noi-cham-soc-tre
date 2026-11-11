@@ -29,33 +29,33 @@
 ### 2.1. Thành viên 1 — Trưởng nhóm
 
 **A. Nền tảng (tuần 1)**
-- [ ] Tạo repo mới / nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml`.
-- [ ] Laravel 13 + Sanctum + Filament v5 cài sẵn; cấu hình pgsql, CORS, rate limit, `lang/vi`.
-- [ ] Toàn bộ migration 25 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
-- [ ] Seeder dữ liệu demo (02 §7).
-- [ ] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
-- [ ] `/health`, danh mục, địa giới.
-- [ ] Xác thực: register, verify email, login, logout, me, forgot/reset, đổi mật khẩu; middleware `app.role`.
-- [ ] Bàn giao cho FE: Postman/Bruno collection + tài khoản demo.
+- [x] Tạo repo mới / nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml`.
+- [x] Laravel 13 + Sanctum + Filament v5 cài sẵn; cấu hình pgsql, CORS, rate limit, `lang/vi`.
+- [x] Toàn bộ migration 25 bảng + hạ tầng theo **02_DATABASE** (gồm EXCLUDE, CHECK, FK kép); `migrate:fresh` chạy sạch.
+- [x] Seeder dữ liệu demo (02 §7).
+- [x] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
+- [x] `/health`, danh mục, địa giới.
+- [x] Xác thực: register, verify email, login, logout, me, forgot/reset, đổi mật khẩu; middleware `app.role`.
+- [x] Bàn giao cho FE: tài khoản demo (README gốc). Bộ request Bruno đã bỏ (11/11/2026) — kiểm thử API bằng feature test backend và E2E Playwright.
 
 **B. Hồ sơ & tìm kiếm (tuần 2)**
-- [ ] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).
-- [ ] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `work_schedule`), `GET /caregivers/{id}/free-time`, `GET /caregivers/compare`.
-- [ ] Bảng giá, **thời gian làm việc** (`WorkScheduleService`: lưu + gộp khung giờ, tóm tắt/chip/buổi, tình trạng nhận việc, cài đặt đặt trước & nghỉ giữa ca), lịch nghỉ (kèm tự từ chối đơn PENDING).
-- [ ] `WorkScheduleService::freeRanges()` (giờ còn trống thực tế) + bộ lọc **"Tôi cần người vào…"** và `schedule_match` trong tìm kiếm (03 §7.4); `GET /caregiver/calendar`.
-- [ ] KYC nộp hồ sơ + `KycService` (duyệt/từ chối/tính lại trạng thái) + `PrivateFileService` (URL ký).
+- [x] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).
+- [x] Tìm kiếm server-side đủ bộ lọc + phân trang; chi tiết công khai (kèm `work_schedule`), `GET /caregivers/{id}/free-time`, `GET /caregivers/compare`.
+- [x] Bảng giá, **thời gian làm việc** (`WorkScheduleService`: lưu + gộp khung giờ, tóm tắt/chip/buổi, tình trạng nhận việc, cài đặt đặt trước & nghỉ giữa ca), lịch nghỉ (kèm tự từ chối đơn PENDING).
+- [x] `WorkScheduleService::freeRanges()` (giờ còn trống thực tế) + bộ lọc **"Tôi cần người vào…"** và `schedule_match` trong tìm kiếm (03 §7.4); `GET /caregiver/calendar`.
+- [x] KYC nộp hồ sơ + `KycService` (duyệt/từ chối/tính lại trạng thái) + `PrivateFileService` (URL ký).
 
 **C. Đặt lịch — trọng tâm (tuần 3)**
-- [ ] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
-- [ ] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
-- [ ] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
-- [ ] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
-- [ ] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close`, `payments:remind`, `payments:reconcile`.
+- [x] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
+- [x] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
+- [x] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
+- [x] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
+- [x] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close` (thay bằng đóng chuỗi ngay khi buổi cuối kết thúc — `BookingStatusService`), `payments:remind`, `payments:reconcile`.
 
 **D. Vận hành (tuần 4)**
-- [ ] Nhật ký ca + ảnh đính kèm; API thu nhập & ví (`/caregiver/earnings`, `/wallet/*`), tài khoản ngân hàng mã hóa; khiếu nại (`/bookings/{id}/disputes`, `/disputes/*`).
-- [ ] Đánh giá + `CaregiverRatingService` + `ratings:recalculate`.
-- [ ] Hội thoại/tin nhắn, thông báo (`NotificationService`) gắn vào mọi sự kiện 03 §13.
+- [x] Nhật ký ca + ảnh đính kèm; API thu nhập & ví (`/caregiver/earnings`, `/wallet/*`), tài khoản ngân hàng mã hóa; khiếu nại (`/bookings/{id}/disputes`, `/disputes/*`).
+- [x] Đánh giá + `CaregiverRatingService` + `ratings:recalculate`.
+- [x] Hội thoại/tin nhắn, thông báo (`NotificationService`) gắn vào mọi sự kiện 03 §13.
 
 **E. Tích hợp & phát hành (tuần 5–6)**
 - [ ] Review mọi PR; kiểm tra bảo mật (truy cập chéo, file private, lộ dữ liệu), N+1, lỗi 500.
@@ -82,45 +82,46 @@
 - [x] `/parent/search` bộ lọc server-side đồng bộ URL (có khối **"Tôi cần người vào…"**, nhãn phù hợp lịch, chọn so sánh), phân trang; `/parent/caregiver/[id]` với **"Thời gian có thể làm việc"** (component `WorkScheduleBars` dùng chung với trang so sánh và trang hồ sơ người giữ trẻ) + "Lịch 2 tuần tới"; `/parent/compare`.
 
 **D. Đặt lịch (tuần 3)**
-- [ ] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).
-- [ ] Bước 3 chọn **Đặt cọc 30% / Thanh toán toàn bộ**, bảng chính sách hủy, câu giải thích escrow; component `PaymentBox`, `EscrowProgress`, `CancelPolicyTable`, `RefundDestinationPicker`.
-- [ ] `/parent/bookings` 2 tab, **thẻ lịch định kỳ**, hành động theo `can[]`, thanh toán từng khoản (QR + ví), hủy có xem trước phí & chọn nơi hoàn, "Người giữ trẻ không đến", xác nhận hoàn tất / **báo cáo sự cố**, "Đặt lại".
-- [ ] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
+- [x] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).
+- [x] Bước 3 chọn **Đặt cọc 30% / Thanh toán toàn bộ**, bảng chính sách hủy, câu giải thích escrow; component `PaymentBox`, `EscrowProgress`, `CancelPolicyTable`, `RefundDestinationPicker`.
+- [x] `/parent/bookings` 2 tab, **thẻ lịch định kỳ**, hành động theo `can[]`, thanh toán từng khoản (QR + ví), hủy có xem trước phí & chọn nơi hoàn, "Người giữ trẻ không đến", xác nhận hoàn tất / **báo cáo sự cố**, "Đặt lại".
+- [x] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
 
 **E. Sau đặt lịch (tuần 4)**
-- [ ] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
-- [ ] `/parent/reviews` 3 tiêu chí.
-- [ ] `/parent/chat` (dùng component chat chung của Hồng Phúc).
+- [x] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
+- [x] `/parent/reviews` 3 tiêu chí.
+- [x] `/parent/chat` (dùng component chat chung của Hồng Phúc).
 
 **F. Kiểm thử & bàn giao (tuần 5–6)**
-- [ ] Test component quan trọng (wizard đặt lịch, tính tiền hiển thị, bộ lọc).
-- [ ] E2E luồng phụ huynh (08 §4). Responsive 375/768/1280.
-- [ ] Ảnh chụp màn hình + mô tả chức năng cho báo cáo.
+- [x] Test component quan trọng (wizard đặt lịch, tính tiền hiển thị, bộ lọc) — Vitest `frontend/tests/unit/`.
+- [x] E2E luồng phụ huynh (08 §4). Responsive 375/768/1280.
+- [x] Ảnh chụp màn hình + mô tả chức năng cho báo cáo — `docs/bao-cao/`.
 
 ### 2.3. Dương Hồng Phúc — Frontend Người giữ trẻ & cập nhật trực tiếp
 
 **A. Nền tảng (tuần 1)**
-- [ ] Cùng review `lib/*` và component chung; layout phân hệ caregiver.
-- [ ] Hook `usePolling(fn, intervalMs)` (tạm dừng khi tab ẩn, dừng khi unmount) — dùng cho thông báo, chat, nhật ký.
-- [ ] Nối chuông thông báo: số chưa đọc, danh sách, đánh dấu đã đọc.
+- [x] Cùng review `lib/*` và component chung; layout phân hệ caregiver.
+- [x] Hook `usePolling(fn, intervalMs)` (tạm dừng khi tab ẩn, dừng khi unmount) — dùng cho thông báo, chat, nhật ký.
+- [x] Nối chuông thông báo: số chưa đọc, danh sách, đánh dấu đã đọc.
 
 **B. Hồ sơ chuyên môn (tuần 2)**
-- [ ] `/caregiver` tổng quan + checklist; `/caregiver/profile` (sửa hồ sơ, tỉnh/phường, kỹ năng CRUD, số liệu thật).
-- [ ] `/caregiver/kyc` (kiểm tra file client, tiến trình upload, trạng thái từng giấy tờ).
-- [ ] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần, **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
+- [x] `/caregiver` tổng quan + checklist; `/caregiver/profile` (sửa hồ sơ, tỉnh/phường, kỹ năng CRUD, số liệu thật).
+- [x] `/caregiver/kyc` (kiểm tra file client, tiến trình upload, trạng thái từng giấy tờ).
+- [x] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần (bấm "Nghỉ cả ngày" trên từng ngày; chưa có kéo-chọn vùng giờ), **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
 
 **C. Xử lý đơn (tuần 3)**
-- [ ] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.
-- [ ] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
+- [x] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.
+- [x] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
 
 **D. Ca làm & thu nhập (tuần 4)**
-- [ ] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.
-- [ ] `/caregiver/earnings` (số dư khả dụng / đang tạm giữ / chờ rút, thù lao – phí – thực nhận, biểu đồ, lịch sử ví, rút tiền); trên thẻ yêu cầu: thực nhận sau phí, trạng thái thanh toán của phụ huynh, khóa "Bắt đầu ca" khi chưa đủ tiền, "Hủy ca này", "Phụ huynh không có mặt", phản hồi khiếu nại.
-- [ ] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
+- [x] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.
+- [x] `/caregiver/earnings` (số dư khả dụng / đang tạm giữ / chờ rút, thù lao – phí – thực nhận, biểu đồ, lịch sử ví, rút tiền); trên thẻ yêu cầu: thực nhận sau phí, trạng thái thanh toán của phụ huynh, khóa "Bắt đầu ca" khi chưa đủ tiền, "Hủy ca này", "Phụ huynh không có mặt", phản hồi khiếu nại.
+- [x] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
 
 **E. Kiểm thử & bàn giao (tuần 5–6)**
-- [ ] E2E luồng người giữ trẻ (08 §4). Kiểm thử KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng.
-- [ ] Ghi rõ phần nào là polling (không gọi là realtime).
+- [x] Smoke E2E caregiver: đăng nhập, điều hướng các màn hình chính, đăng xuất và chặn truy cập sau khi hết phiên (`frontend/e2e/caregiver-smoke.spec.ts`).
+- [ ] E2E nghiệp vụ người giữ trẻ (08 §4): **đã có** vòng đời ca — khai báo thời gian làm việc → nhận đơn → ghi nhật ký → kết thúc ca → phụ huynh xác nhận (`frontend/e2e/caregiver.spec.ts`); **còn thiếu** KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng.
+- [x] Ghi rõ phần nào là polling (không gọi là realtime): chuông thông báo 60 giây, danh sách chat 15 giây, tin nhắn 5 giây, nhật ký ca 60 giây (`hooks/usePolling.ts`, dừng khi tab ẩn).
 
 ### 2.4. Hoàng Việt Trung — Filament Admin & QA
 

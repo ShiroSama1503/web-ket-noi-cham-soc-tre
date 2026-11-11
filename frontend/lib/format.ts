@@ -62,3 +62,36 @@ export function initials(hoTen: string): string {
   const tu = hoTen.trim().split(/\s+/);
   return ((tu[0]?.[0] ?? "") + (tu.length > 1 ? tu[tu.length - 1][0] : "")).toUpperCase();
 }
+
+/** Hôm nay theo giờ Việt Nam, dạng "YYYY-MM-DD". */
+export function todayVN(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+}
+
+/** "YYYY-MM-DD" ± n ngày (không phụ thuộc múi giờ máy). */
+export function addDays(ngay: string, n: number): string {
+  const d = new Date(`${ngay}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Thứ ISO (1 = Thứ Hai … 7 = Chủ Nhật) của "YYYY-MM-DD". */
+export function isoWeekday(ngay: string): number {
+  const w = new Date(`${ngay}T00:00:00Z`).getUTCDay();
+  return w === 0 ? 7 : w;
+}
+
+/**
+ * Tuổi hiển thị — khớp TreNhoService::tuoiHienThi: so theo ngày lịch; chưa tới sinh nhật năm nay
+ * thì chưa tính thêm tuổi; dưới 1 tuổi → "N tháng tuổi".
+ */
+export function tuoiHienThi(ngaySinh: string | null | undefined, homNay: string): string | null {
+  if (!ngaySinh) return null;
+  const [y1, m1, d1] = ngaySinh.slice(0, 10).split("-").map(Number);
+  const [y2, m2, d2] = homNay.slice(0, 10).split("-").map(Number);
+  let thang = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  if (thang < 0) thang = 0;
+  const nam = Math.floor(thang / 12);
+  if (nam >= 1) return `${nam} tuổi`;
+  return thang < 1 ? "Dưới 1 tháng tuổi" : `${thang} tháng tuổi`;
+}

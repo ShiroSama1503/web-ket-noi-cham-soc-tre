@@ -154,12 +154,14 @@ class XuLyDonTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('payment_account.bank_bin', '970436')
-            ->assertJsonPath('so_du_vi', 0);
+            ->assertJsonPath('so_du_vi', 0)
+            ->assertJsonPath('data.0.can', ['cancel']); // can[] có ngay trong danh sách
         $this->getJson('/api/bookings?from=2026-11-19&to=2026-11-20')->assertJsonPath('meta.total', 1);
         $this->getJson('/api/bookings?status=ACCEPTED,CONFIRMED')->assertJsonPath('meta.total', 0);
         $this->getJson('/api/bookings?status=XYZ')->assertUnprocessable();
 
-        $this->dangNhap($this->gtNd)->getJson('/api/bookings')->assertJsonPath('meta.total', 2)->assertJsonMissingPath('payment_account');
+        $this->dangNhap($this->gtNd)->getJson('/api/bookings')->assertJsonPath('meta.total', 2)->assertJsonMissingPath('payment_account')
+            ->assertJsonPath('data.0.can', ['accept', 'reject']);
     }
 
     public function test_chuoi_chap_nhan_kiem_tra_lai_va_han_tung_dot(): void

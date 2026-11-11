@@ -39,13 +39,15 @@ export function AppTaskbar({ user }: { user: User | null }) {
         <Link href="/" aria-label="CareNest — Trang chủ" className="mb-4">
           <LogoMark />
         </Link>
-        <nav aria-label="Điều hướng chính" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2">
-          {items.map((item) => (
-            <SidebarLink key={item.href} item={item} active={laActive(item, pathname)} />
-          ))}
+        <nav aria-label="Điều hướng chính" className="min-h-0 w-full flex-1 overflow-y-auto px-2">
+          <div className="flex flex-col items-center gap-1">
+            {items.map((item) => (
+              <SidebarLink key={item.href} item={item} active={laActive(item, pathname)} />
+            ))}
+          </div>
         </nav>
         {user && (
-          <div className="mt-3 flex flex-col items-center gap-2 border-t border-slate-200 pt-3">
+          <div className="mt-3 flex shrink-0 flex-col items-center gap-2 border-t border-slate-200 pt-3">
             <NotificationBell vaiTro={user.vai_tro} soChuaDoc={user.so_thong_bao_chua_doc} />
             <Link href={hoSo} aria-label={`Hồ sơ của ${user.ho_ten}`} title={user.ho_ten} className="grid size-11 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white ring-2 ring-teal-100">
               {initials(user.ho_ten)}
