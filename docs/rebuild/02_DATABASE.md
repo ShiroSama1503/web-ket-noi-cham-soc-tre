@@ -143,6 +143,7 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 15 | **Ví**: `nguoi_dung.so_du_vi` + bảng `bien_dong_vi`; `phu_huynh` thêm nơi nhận tiền hoàn + tài khoản ngân hàng | Hoàn tiền vào ví, bảo lưu số dư, thu nhập người giữ trẻ (thay thuật toán phân bổ rút tiền cũ) |
 | 16 | Bảng `khieu_nai`; `giao_dich_thanh_toan` thêm loại `THANH_TOAN_TOAN_BO, BOI_THUONG_HUY, RUT_TIEN, NAP_VI`, `GIAI_NGAN` đổi nghĩa thành giải ngân escrow | Khiếu nại, chính sách hủy, đối soát (09 §9) |
 | 17 | `nguoi_giu_tre` thêm `ly_do_huy_xac_minh`, `admin_huy_xac_minh_id`, `thoi_diem_huy_xac_minh` (migration `2026_11_11_000001`) | Admin hủy xác minh KYC kèm lý do, không gắn với giấy tờ nào (03 §5.3) |
+| 18 | CHECK `giao_dich_thanh_toan_doi_tuong_check` cho phép `RUT_TIEN`, `NAP_VI` không gắn đơn/chuỗi (migration `2026_11_11_000002`) | Rút ví về ngân hàng và tiền vào không nhận diện được (`CHUA_XAC_DINH`) không thuộc đơn nào (09 §2.3, §6.2) |
 
 ---
 
@@ -437,7 +438,7 @@ id, `nhat_ky_ca_lam_id` FK NN, `ten_tep_goc` varchar(255) NN, `duong_dan_storage
 | timestamps | | |
 
 Index `(don_dat_lich_id, trang_thai)`, `(lich_dinh_ky_id, dot_thanh_toan, trang_thai)`, `(created_at DESC)`.
-CHECK: `don_dat_lich_id IS NOT NULL OR (lich_dinh_ky_id IS NOT NULL AND dot_thanh_toan IS NOT NULL)`.
+CHECK: `don_dat_lich_id IS NOT NULL OR (lich_dinh_ky_id IS NOT NULL AND dot_thanh_toan IS NOT NULL) OR loai_giao_dich IN ('RUT_TIEN','NAP_VI')` (thay đổi #18).
 Thanh toán của chuỗi: 1 giao dịch `THANH_TOAN_TOAN_BO` / đợt, `so_tien` = Σ `tong_tien` các buổi chưa hủy của đợt; khi SUCCEEDED, tiền được chia vào `so_tien_da_tra` của từng buổi (09 §7).
 
 ### 5.19. `cuoc_tro_chuyen` — hội thoại 1-1
@@ -546,6 +547,7 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 0020_create_bien_dong_vi
 0021_create_khieu_nai
 2026_11_11_000001_add_huy_xac_minh_to_nguoi_giu_tre   (thay đổi #17)
+2026_11_11_000002_relax_giao_dich_doi_tuong_check     (thay đổi #18)
 ```
 
 Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.

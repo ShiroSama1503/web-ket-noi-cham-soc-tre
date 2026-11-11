@@ -31,7 +31,7 @@ class BookingService
         private readonly BookingAvailability $kiemTra,
         private readonly WorkScheduleService $lich,
         private readonly PricingService $gia,
-        private readonly BookingStatusService $trangThai,
+        private readonly BookingHistory $lichSu,
         private readonly NotificationService $thongBao,
     ) {}
 
@@ -310,7 +310,7 @@ class BookingService
                     'trang_thai' => TrangThaiDon::PENDING,
                     ...$b['gia'],
                 ]);
-                $this->trangThai->ghiTaoMoi($don, $nguoiDung->id);
+                $this->lichSu->taoMoi($don, $nguoiDung->id);
                 $ids[] = $don->id;
             }
 

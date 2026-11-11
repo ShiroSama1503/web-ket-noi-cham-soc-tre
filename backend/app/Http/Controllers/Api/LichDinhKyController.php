@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Enums\TrangThaiLichDinhKy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DatLich\LyDoRequest;
+use App\Http\Requests\ThanhToan\HuyDonRequest;
+use App\Http\Requests\ThanhToan\ThanhToanDotRequest;
 use App\Http\Resources\LichDinhKyResource;
 use App\Models\LichDinhKy;
 use App\Models\NguoiDung;
 use App\Services\BookingStatusService;
+use App\Services\CancellationService;
+use App\Services\PaymentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +23,38 @@ class LichDinhKyController extends Controller
 {
     private const QUAN_HE = ['buoi', 'bangGiaDichVu', 'treNho', 'phuHuynh.nguoiDung', 'nguoiGiuTre.nguoiDung'];
 
-    public function __construct(private readonly BookingStatusService $trangThai) {}
+    public function __construct(
+        private readonly BookingStatusService $trangThai,
+        private readonly PaymentService $thanhToan,
+        private readonly CancellationService $huy,
+    ) {}
+
+    /** POST /recurring-bookings/{id}/pay (PH) — thanh toán toàn bộ một đợt (09 §7). */
+    public function pay(ThanhToanDotRequest $request, int $id): JsonResponse
+    {
+        $kq = $this->thanhToan->thanhToanDot($this->cuaToi($request->user())->findOrFail($id), (int) $request->input('dot'), $request->boolean('dung_vi'));
+
+        return response()->json([
+            'message' => $kq['con_phai_chuyen'] === 0
+                ? 'Đã thanh toán đợt bằng ví CareNest.'
+                : 'Vui lòng chuyển khoản '.PaymentService::tien($kq['con_phai_chuyen']).' với nội dung "'.$kq['noi_dung_chuyen_khoan'].'".',
+            'data' => $kq + ['series' => new LichDinhKyResource($this->taiLai($id), $request->user(), chiTiet: true)],
+        ]);
+    }
+
+    /** GET /recurring-bookings/{id}/cancel-preview (PH) — phí & hoàn từng buổi còn lại (09 §5.5). */
+    public function cancelPreview(Request $request, int $id): JsonResponse
+    {
+        return response()->json(['data' => $this->huy->huyChuoi($this->cuaToi($request->user())->findOrFail($id), null, null, chiXemTruoc: true)]);
+    }
+
+    /** PATCH /recurring-bookings/{id}/cancel (PH) — hủy các buổi còn lại. */
+    public function cancel(HuyDonRequest $request, int $id): JsonResponse
+    {
+        $kq = $this->huy->huyChuoi($this->cuaToi($request->user())->findOrFail($id), $request->user(), $request->input('reason'), $request->noiNhan());
+
+        return response()->json(['message' => 'Đã hủy các buổi còn lại của lịch định kỳ.', 'data' => $kq]);
+    }
 
     public function index(Request $request): JsonResponse
     {

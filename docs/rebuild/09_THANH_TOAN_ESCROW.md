@@ -242,6 +242,20 @@ NO_SHOW_REPORT_AFTER_MINUTES=30
 
 ---
 
+## 9.4. Quy ước triển khai (PaymentService, EscrowService, CancellationService, WalletService)
+
+- **Yêu cầu thanh toán** = 1 giao dịch `PENDING` cho khoản đang cần trả (mã `DEP-…`, nội dung lưu trong `du_lieu_webhook.noi_dung_chuyen_khoan`): tạo khi người giữ trẻ chấp nhận (khoản đầu), khi đủ cọc (`CL`), khi chấp nhận chuỗi (đợt đầu) và bởi `bookings:series-next-payment` (đợt sau). Đơn vào CANCELLED/REJECTED → yêu cầu → `CANCELLED`.
+- **Trả một phần bằng ví**: giao dịch `SUCCEEDED` riêng (`VI_CARENEST`) + giảm `so_tien` của yêu cầu; tiền áp ngay vào `so_tien_da_tra`. Ví đủ → yêu cầu được thay bằng giao dịch ví (yêu cầu → `CANCELLED`).
+- **Trạng thái escrow theo ngưỡng**: `so_tien_da_tra ≥ tien_coc` (COC) → `DA_COC` + CONFIRMED; `≥ tong_tien` → `DA_THANH_TOAN_DU`.
+- **Đợt của chuỗi**: tiền đến ở cấp đợt (`lich_dinh_ky_id` + `dot_thanh_toan`, không gắn đơn); khi đủ, mỗi buổi nhận 1 giao dịch **phân bổ** `THANH_TOAN_TOAN_BO` / `NOI_BO` (`ESC-…`) gắn `don_dat_lich_id` — bất biến §9.2 kiểm theo từng đơn. Đợt bị hủy khi chưa đủ (quá hạn) → phần đã trả ở cấp đợt được hoàn về ví.
+- **Quá hạn khoản đầu** mà đã trả một phần bằng ví → hủy không phí, hoàn hết số đã trả về ví.
+- **Hoàn về ngân hàng** đang `PENDING` vẫn tính là tiền ra khi đối soát (đã cam kết).
+- **Vi phạm hủy < 24 giờ** của người giữ trẻ: chưa có cột riêng — ghi dấu `[VI_PHAM_HUY_DUOI_24H]` trong `lich_su_trang_thai_don.ly_do` để admin lọc (cần migration nếu muốn thống kê "≥ 3 lần/30 ngày").
+- Khóa theo thứ tự cố định: chuỗi → đơn → yêu cầu → ví (`nguoi_dung`).
+- `payments:reconcile` trả mã thoát ≠ 0 khi lệch và ghi log `[payments]`; `thong_bao` chỉ dành cho người dùng app nên cảnh báo cho SUPER_ADMIN/FINANCE hiển thị ở dashboard admin (06).
+
+---
+
 ## 10. Màn hình liên quan (chi tiết giao diện ở 05)
 
 | Nơi | Nội dung tiền phải hiển thị |

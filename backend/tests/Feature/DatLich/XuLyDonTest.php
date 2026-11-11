@@ -89,11 +89,9 @@ class XuLyDonTest extends TestCase
         $this->assertSame('PHU_HUYNH', $don->ben_huy->value);
         $this->patchJson("/api/bookings/{$id2}/cancel")->assertStatus(409);
 
-        // Đã có tiền → chờ biểu phí hủy (đợt 3b); đang diễn ra → không tự hủy.
-        $daTra = $this->donDatLich($this->tre, $this->gt, 'CONFIRMED', ['thoi_gian_bat_dau' => $this->vn('2026-11-20 09:00'), 'thoi_gian_ket_thuc' => $this->vn('2026-11-20 10:00'), 'so_tien_da_tra' => 72000]);
-        $this->patchJson("/api/bookings/{$daTra->id}/cancel")->assertStatus(409)->assertJsonPath('code', 'CAN_TINH_PHI_HUY');
-        $daTra->forceFill(['trang_thai' => 'IN_PROGRESS'])->save();
-        $this->patchJson("/api/bookings/{$daTra->id}/cancel")->assertStatus(409)->assertJsonPath('code', 'KHONG_THE_HUY');
+        // Đang diễn ra → không tự hủy (dùng "Báo cáo sự cố"). Hủy có tiền: ThanhToanTest.
+        $dangLam = $this->donDatLich($this->tre, $this->gt, 'IN_PROGRESS', ['thoi_gian_bat_dau' => $this->vn('2026-11-20 09:00'), 'thoi_gian_ket_thuc' => $this->vn('2026-11-20 10:00')]);
+        $this->patchJson("/api/bookings/{$dangLam->id}/cancel")->assertStatus(409)->assertJsonPath('code', 'KHONG_THE_HUY');
     }
 
     public function test_an_du_lieu_nhay_cam_theo_trang_thai_va_nguoi_xem(): void
@@ -225,7 +223,7 @@ class XuLyDonTest extends TestCase
         $this->assertSame('SYSTEM', $a->ben_huy->value);
 
         // Chạy lại không đổi gì (idempotent).
-        $this->artisan('bookings:expire-unpaid')->expectsOutput('Hết hạn phản hồi: 0 · Quá hạn thanh toán: 0');
+        $this->artisan('bookings:expire-unpaid')->expectsOutput('Hết hạn phản hồi: 0 · Quá hạn thanh toán: 0 · Quá hạn phần còn lại: 0');
     }
 
     public function test_chuoi_qua_han_dot_2_huy_tu_dot_2_va_dung_chuoi(): void

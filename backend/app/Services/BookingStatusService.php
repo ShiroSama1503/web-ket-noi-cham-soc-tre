@@ -7,10 +7,10 @@ use App\Enums\LoaiTacNhan;
 use App\Enums\PhuongThucThanhToan;
 use App\Enums\TrangThaiDon;
 use App\Enums\TrangThaiLichDinhKy;
+use App\Enums\TrangThaiTamGiu;
 use App\Exceptions\LoiNghiepVu;
 use App\Models\DonDatLich;
 use App\Models\LichDinhKy;
-use App\Models\LichSuTrangThaiDon;
 use App\Models\NguoiDung;
 use App\Models\NguoiGiuTre;
 use Carbon\CarbonImmutable;
@@ -37,56 +37,25 @@ class BookingStatusService
     public function __construct(
         private readonly BookingAvailability $kiemTra,
         private readonly NotificationService $thongBao,
+        private readonly BookingHistory $lichSu,
+        private readonly PaymentService $thanhToan,
+        private readonly EscrowService $escrow,
     ) {}
 
     // =========================================================================
     // Ghi chuyển trạng thái (dùng chung)
     // =========================================================================
 
-    /** Gọi bên trong DB::transaction, với đơn đã lockForUpdate. */
-    public function ghiChuyenTrangThai(
-        DonDatLich $don,
-        TrangThaiDon $moi,
-        LoaiTacNhan $tacNhan,
-        ?int $nguoiDungId = null,
-        ?int $adminId = null,
-        ?string $lyDo = null,
-        array $capNhatThem = [],
-    ): DonDatLich {
-        $cu = $don->trang_thai;
-
-        $don->forceFill(['trang_thai' => $moi] + $capNhatThem)->save();
-
-        LichSuTrangThaiDon::create([
-            'don_dat_lich_id' => $don->id,
-            'trang_thai_cu' => $cu,
-            'trang_thai_moi' => $moi,
-            'loai_tac_nhan' => $tacNhan,
-            'nguoi_dung_id' => $tacNhan === LoaiTacNhan::USER ? $nguoiDungId : null,
-            'admin_id' => $tacNhan === LoaiTacNhan::ADMIN ? $adminId : null,
-            'ly_do' => $lyDo,
-        ]);
-
-        return $don;
-    }
-
-    /** null → PENDING (03 §8.5 bước 2). */
-    public function ghiTaoMoi(DonDatLich $don, int $nguoiDungId): void
+    /** Giữ cho nơi gọi cũ; dùng BookingHistory::chuyen. */
+    public function ghiChuyenTrangThai(DonDatLich $don, TrangThaiDon $moi, LoaiTacNhan $tacNhan, ?int $nguoiDungId = null, ?int $adminId = null, ?string $lyDo = null, array $capNhatThem = []): DonDatLich
     {
-        LichSuTrangThaiDon::create([
-            'don_dat_lich_id' => $don->id,
-            'trang_thai_cu' => null,
-            'trang_thai_moi' => TrangThaiDon::PENDING,
-            'loai_tac_nhan' => LoaiTacNhan::USER,
-            'nguoi_dung_id' => $nguoiDungId,
-            'ly_do' => 'Phụ huynh tạo yêu cầu đặt lịch.',
-        ]);
+        return $this->lichSu->chuyen($don, $moi, $tacNhan, $nguoiDungId, $adminId, $lyDo, $capNhatThem);
     }
 
     /** Hệ thống từ chối đơn PENDING (người giữ trẻ báo nghỉ / khung giờ đã nhận cho người khác). */
     public function tuChoiTuDong(DonDatLich $don, string $lyDo): DonDatLich
     {
-        $this->ghiChuyenTrangThai($don, TrangThaiDon::REJECTED, LoaiTacNhan::SYSTEM, lyDo: $lyDo, capNhatThem: [
+        $this->lichSu->chuyen($don, TrangThaiDon::REJECTED, LoaiTacNhan::SYSTEM, lyDo: $lyDo, capNhatThem: [
             'ly_do_tu_choi' => $lyDo,
         ]);
 
@@ -111,10 +80,11 @@ class BookingStatusService
                 throw $loi;
             }
 
-            $this->ghiChuyenTrangThai($don, TrangThaiDon::ACCEPTED, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
+            $this->lichSu->chuyen($don, TrangThaiDon::ACCEPTED, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
                 'thoi_diem_chap_nhan' => now(),
                 ...$this->hanThanhToanDonLe($don),
             ]);
+            $this->thanhToan->taoYeuCauKhoanDau($don);
             $this->tuChoiCacYeuCauTrungGio($don);
 
             $this->thongBao->gui($don->phuHuynh->nguoi_dung_id, 'DON_DA_NHAN', 'Người giữ trẻ đã nhận yêu cầu của bạn',
@@ -137,7 +107,7 @@ class BookingStatusService
             }
 
             $lyDo = trim((string) $lyDo) ?: 'Người giữ trẻ từ chối yêu cầu.';
-            $this->ghiChuyenTrangThai($don, TrangThaiDon::REJECTED, LoaiTacNhan::USER, $nguoiGiuTre->id, lyDo: $lyDo, capNhatThem: [
+            $this->lichSu->chuyen($don, TrangThaiDon::REJECTED, LoaiTacNhan::USER, $nguoiGiuTre->id, lyDo: $lyDo, capNhatThem: [
                 'ly_do_tu_choi' => $lyDo,
             ]);
 
@@ -149,38 +119,8 @@ class BookingStatusService
     }
 
     // =========================================================================
-    // Phụ huynh hủy — đợt 3a chỉ xử lý khi CHƯA có tiền (không phí). Có tiền → 09 §5 (đợt 3b).
-    // =========================================================================
-
-    public function huyBoiPhuHuynh(DonDatLich $don, NguoiDung $phuHuynh, ?string $lyDo): DonDatLich
-    {
-        return DB::transaction(function () use ($don, $phuHuynh, $lyDo) {
-            $don = $this->khoa($don);
-
-            if (in_array($don->trang_thai, [TrangThaiDon::IN_PROGRESS, TrangThaiDon::WAITING_PARENT_CONFIRMATION, TrangThaiDon::DISPUTED], true)) {
-                throw LoiNghiepVu::xungDot('Ca làm đã bắt đầu, không thể hủy. Vui lòng dùng "Báo cáo sự cố".', 'KHONG_THE_HUY');
-            }
-            if (! in_array($don->trang_thai, [TrangThaiDon::PENDING, TrangThaiDon::ACCEPTED, TrangThaiDon::CONFIRMED], true)) {
-                throw LoiNghiepVu::xungDot('Không thể hủy đơn ở trạng thái hiện tại.', 'KHONG_THE_HUY');
-            }
-            if ($don->so_tien_da_tra > 0) {
-                throw LoiNghiepVu::xungDot('Đơn đã có thanh toán — hủy đơn sẽ áp dụng biểu phí hủy. Chức năng này đang được hoàn thiện.', 'CAN_TINH_PHI_HUY');
-            }
-
-            $lyDo = trim((string) $lyDo) ?: 'Phụ huynh hủy yêu cầu.';
-            $this->ghiChuyenTrangThai($don, TrangThaiDon::CANCELLED, LoaiTacNhan::USER, $phuHuynh->id, lyDo: $lyDo, capNhatThem: [
-                'ly_do_huy' => $lyDo, 'ben_huy' => BenHuy::PHU_HUYNH, 'phi_huy' => 0, 'so_tien_hoan' => 0,
-            ]);
-
-            $this->thongBao->gui($don->nguoiGiuTre->nguoi_dung_id, 'DON_DA_HUY', 'Phụ huynh đã hủy lịch',
-                "Đơn #{$don->id} lúc ".$this->batDau($don)->format('H:i d/m/Y').' đã được phụ huynh hủy.', $don->id);
-
-            return $don;
-        });
-    }
-
-    // =========================================================================
-    // Hệ thống: hết hạn phản hồi / quá hạn thanh toán (bookings:expire-unpaid)
+    // Hệ thống: hết hạn phản hồi / quá hạn đợt của chuỗi (bookings:expire-unpaid)
+    // Hủy có tiền (phụ huynh / người giữ trẻ / quá hạn đơn lẻ): CancellationService.
     // =========================================================================
 
     /** PENDING quá hạn phản hồi → CANCELLED. Trả false nếu đơn đã được xử lý trước đó. */
@@ -192,7 +132,7 @@ class BookingStatusService
                 return false;
             }
 
-            $this->ghiChuyenTrangThai($don, TrangThaiDon::CANCELLED, LoaiTacNhan::SYSTEM, lyDo: self::LY_DO_HET_HAN_PHAN_HOI, capNhatThem: [
+            $this->lichSu->chuyen($don, TrangThaiDon::CANCELLED, LoaiTacNhan::SYSTEM, lyDo: self::LY_DO_HET_HAN_PHAN_HOI, capNhatThem: [
                 'ly_do_huy' => self::LY_DO_HET_HAN_PHAN_HOI, 'ben_huy' => BenHuy::SYSTEM,
             ]);
             $this->dongChuoiNeuHetBuoiCho($don);
@@ -206,47 +146,154 @@ class BookingStatusService
     }
 
     /**
-     * ACCEPTED quá hạn khoản đầu, CHƯA có tiền → CANCELLED (không phí — 09 §2.1).
-     * Buổi của chuỗi: quá hạn đợt k → hủy mọi buổi chưa trả của đợt k và các đợt sau, chuỗi → DA_DUNG (09 §7).
+     * Buổi của chuỗi quá hạn đợt k → hủy mọi buổi chưa trả của đợt k và các đợt sau (không phí),
+     * hoàn phần đã trả một phần cho đợt (chưa phân bổ) về ví, chuỗi → DA_DUNG (09 §7).
      *
-     * @return int số đơn đã hủy
+     * @return int số buổi đã hủy
      */
-    public function huyQuaHanThanhToan(DonDatLich $don): int
+    public function huyQuaHanDotChuoi(DonDatLich $don): int
     {
         return DB::transaction(function () use ($don) {
+            $chuoi = LichDinhKy::whereKey($don->lich_dinh_ky_id)->lockForUpdate()->firstOrFail();
             $don = $this->khoa($don);
             if ($don->trang_thai !== TrangThaiDon::ACCEPTED || $don->so_tien_da_tra > 0 || $don->han_thanh_toan_coc?->isFuture()) {
                 return 0;
             }
 
-            $cacDon = collect([$don]);
-            if ($don->lich_dinh_ky_id) {
-                $chuoi = LichDinhKy::whereKey($don->lich_dinh_ky_id)->lockForUpdate()->firstOrFail();
-                $cacDon = $chuoi->buoi()
-                    ->where('dot_thanh_toan', '>=', $don->dot_thanh_toan)
-                    ->whereIn('trang_thai', [TrangThaiDon::PENDING, TrangThaiDon::ACCEPTED])
-                    ->where('so_tien_da_tra', 0)
-                    ->lockForUpdate()
-                    ->get();
-                $chuoi->forceFill(['trang_thai' => TrangThaiLichDinhKy::DA_DUNG, 'ly_do' => self::LY_DO_QUA_HAN_THANH_TOAN])->save();
-            }
+            $cacBuoi = $chuoi->buoi()
+                ->where('dot_thanh_toan', '>=', $don->dot_thanh_toan)
+                ->whereIn('trang_thai', [TrangThaiDon::PENDING, TrangThaiDon::ACCEPTED])
+                ->where('so_tien_da_tra', 0)
+                ->lockForUpdate()
+                ->get();
 
-            foreach ($cacDon as $d) {
-                $this->ghiChuyenTrangThai($d, TrangThaiDon::CANCELLED, LoaiTacNhan::SYSTEM, lyDo: self::LY_DO_QUA_HAN_THANH_TOAN, capNhatThem: [
+            foreach ($cacBuoi->pluck('dot_thanh_toan')->unique() as $dot) {
+                $this->thanhToan->huyDot($chuoi, (int) $dot);
+            }
+            foreach ($cacBuoi as $d) {
+                $this->lichSu->chuyen($d, TrangThaiDon::CANCELLED, LoaiTacNhan::SYSTEM, lyDo: self::LY_DO_QUA_HAN_THANH_TOAN, capNhatThem: [
                     'ly_do_huy' => self::LY_DO_QUA_HAN_THANH_TOAN, 'ben_huy' => BenHuy::SYSTEM, 'phi_huy' => 0, 'so_tien_hoan' => 0,
                 ]);
-                $this->thongBao->gui($d->nguoiGiuTre->nguoi_dung_id, 'DON_DA_HUY', 'Lịch đã bị hủy do quá hạn thanh toán',
-                    "Đơn #{$d->id} đã tự hủy vì phụ huynh chưa thanh toán đúng hạn.", $d->id);
+            }
+            $chuoi->forceFill(['trang_thai' => TrangThaiLichDinhKy::DA_DUNG, 'ly_do' => self::LY_DO_QUA_HAN_THANH_TOAN])->save();
+
+            foreach ([$don->phuHuynh->nguoi_dung_id, $don->nguoiGiuTre->nguoi_dung_id] as $nguoiNhan) {
+                $this->thongBao->gui($nguoiNhan, 'DON_DA_HUY', 'Lịch định kỳ đã dừng do quá hạn thanh toán',
+                    "Lịch định kỳ #DK{$chuoi->id}: đợt {$don->dot_thanh_toan} quá hạn thanh toán nên {$cacBuoi->count()} buổi còn lại đã bị hủy.",
+                    $don->id, ['lich_dinh_ky_id' => $chuoi->id]);
             }
 
-            $this->thongBao->gui($don->phuHuynh->nguoi_dung_id, 'DON_DA_HUY', 'Lịch đã bị hủy do quá hạn thanh toán',
-                $don->lich_dinh_ky_id
-                    ? "Lịch định kỳ #DK{$don->lich_dinh_ky_id}: đợt {$don->dot_thanh_toan} quá hạn thanh toán nên {$cacDon->count()} buổi còn lại đã bị hủy."
-                    : "Đơn #{$don->id} đã tự hủy vì quá hạn thanh toán.",
+            return $cacBuoi->count();
+        });
+    }
+
+    // =========================================================================
+    // Ca làm: bắt đầu → kết thúc → hoàn tất (03 §8.6, 09 §3)
+    // =========================================================================
+
+    /** CONFIRMED → IN_PROGRESS: bắt buộc escrow đủ 100%, từ 30 phút trước giờ bắt đầu đến giờ kết thúc. */
+    public function batDauCa(DonDatLich $don, NguoiDung $nguoiGiuTre): DonDatLich
+    {
+        return DB::transaction(function () use ($don, $nguoiGiuTre) {
+            $don = $this->khoa($don);
+            if ($don->trang_thai !== TrangThaiDon::CONFIRMED) {
+                throw LoiNghiepVu::xungDot('Chỉ bắt đầu được ca đã giữ chỗ.', 'TRANG_THAI_KHONG_HOP_LE');
+            }
+            if ($don->trang_thai_tam_giu !== TrangThaiTamGiu::DA_THANH_TOAN_DU) {
+                throw LoiNghiepVu::xungDot('Phụ huynh chưa hoàn tất thanh toán.', 'CHUA_THANH_TOAN_DU');
+            }
+            if (now()->lt($don->thoi_gian_bat_dau->copy()->subMinutes(30))) {
+                throw LoiNghiepVu::xungDot('Chỉ có thể bắt đầu ca từ 30 phút trước giờ bắt đầu.', 'CHUA_DEN_GIO');
+            }
+            if (now()->gte($don->thoi_gian_ket_thuc)) {
+                throw LoiNghiepVu::xungDot('Ca làm đã qua giờ kết thúc.', 'DA_QUA_GIO');
+            }
+
+            $this->lichSu->chuyen($don, TrangThaiDon::IN_PROGRESS, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
+                'thoi_diem_bat_dau_thuc_te' => now(),
+            ]);
+            $this->ghiNhatKy($don, $nguoiGiuTre, 'BAT_DAU_CA', 'Bắt đầu ca làm.');
+
+            $this->thongBao->gui($don->phuHuynh->nguoi_dung_id, 'CA_BAT_DAU', 'Ca làm đã bắt đầu',
+                "Người giữ trẻ đã bắt đầu ca #{$don->id} lúc ".BusinessTime::now()->format('H:i').'.', $don->id);
+
+            return $don;
+        });
+    }
+
+    /** IN_PROGRESS → WAITING_PARENT_CONFIRMATION; escrow → CHO_GIAI_NGAN; mở thời gian khiếu nại 24 giờ. */
+    public function ketThucCa(DonDatLich $don, NguoiDung $nguoiGiuTre, ?string $tomTat): DonDatLich
+    {
+        return DB::transaction(function () use ($don, $nguoiGiuTre, $tomTat) {
+            $don = $this->khoa($don);
+            if ($don->trang_thai !== TrangThaiDon::IN_PROGRESS) {
+                throw LoiNghiepVu::xungDot('Ca làm chưa bắt đầu hoặc đã kết thúc.', 'TRANG_THAI_KHONG_HOP_LE');
+            }
+
+            $this->lichSu->chuyen($don, TrangThaiDon::WAITING_PARENT_CONFIRMATION, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
+                'thoi_diem_ket_thuc_thuc_te' => now(),
+                'trang_thai_tam_giu' => TrangThaiTamGiu::CHO_GIAI_NGAN,
+            ]);
+            $this->ghiNhatKy($don, $nguoiGiuTre, 'KET_THUC_CA', trim((string) $tomTat) ?: 'Kết thúc ca làm.');
+
+            $gio = (int) config('carenest.escrow.complaint_hours', 24);
+            $this->thongBao->gui($don->phuHuynh->nguoi_dung_id, 'CA_KET_THUC', 'Ca làm đã kết thúc',
+                "Ca #{$don->id} đã kết thúc. Vui lòng xác nhận hoàn tất hoặc báo cáo sự cố trong {$gio} giờ; sau thời gian này CareNest sẽ tự chuyển tiền cho người giữ trẻ.",
                 $don->id);
 
-            return $cacDon->count();
+            return $don;
         });
+    }
+
+    /** Phụ huynh "Xác nhận hoàn tất" → COMPLETED + giải ngân ngay (09 §3.1). */
+    public function xacNhanHoanTat(DonDatLich $don, NguoiDung $phuHuynh): DonDatLich
+    {
+        return DB::transaction(function () use ($don, $phuHuynh) {
+            $don = $this->khoa($don);
+            if ($don->trang_thai !== TrangThaiDon::WAITING_PARENT_CONFIRMATION) {
+                throw LoiNghiepVu::xungDot('Ca làm chưa ở bước chờ xác nhận hoàn tất.', 'TRANG_THAI_KHONG_HOP_LE');
+            }
+
+            $this->hoanTat($don, LoaiTacNhan::USER, $phuHuynh->id, 'Phụ huynh xác nhận hoàn tất.');
+
+            return $don;
+        });
+    }
+
+    /** Hết thời gian khiếu nại mà phụ huynh không phản hồi → COMPLETED (SYSTEM) + giải ngân. */
+    public function tuHoanTat(DonDatLich $don): bool
+    {
+        return DB::transaction(function () use ($don) {
+            $don = $this->khoa($don);
+            $gio = (int) config('carenest.escrow.complaint_hours', 24);
+            if ($don->trang_thai !== TrangThaiDon::WAITING_PARENT_CONFIRMATION
+                || ! $don->thoi_diem_ket_thuc_thuc_te
+                || $don->thoi_diem_ket_thuc_thuc_te->copy()->addHours($gio)->isFuture()) {
+                return false;
+            }
+
+            $this->hoanTat($don, LoaiTacNhan::SYSTEM, null, "Hết {$gio} giờ khiếu nại, hệ thống tự xác nhận hoàn tất.");
+
+            return true;
+        });
+    }
+
+    /** nguoi_dung_id (người ghi) không mass-assign được — luôn lấy từ người đang thao tác. */
+    private function ghiNhatKy(DonDatLich $don, NguoiDung $nguoiGhi, string $loai, string $noiDung): void
+    {
+        $don->nhatKy()->make(['loai_nhat_ky' => $loai, 'noi_dung' => $noiDung, 'thoi_diem' => now()])
+            ->forceFill(['nguoi_dung_id' => $nguoiGhi->id])
+            ->save();
+    }
+
+    private function hoanTat(DonDatLich $don, LoaiTacNhan $tacNhan, ?int $nguoiDungId, string $lyDo): void
+    {
+        $this->lichSu->chuyen($don, TrangThaiDon::COMPLETED, $tacNhan, $nguoiDungId, lyDo: $lyDo, capNhatThem: [
+            'phu_huynh_xac_nhan_hoan_tat' => $tacNhan === LoaiTacNhan::USER,
+            'thoi_diem_xac_nhan_hoan_tat' => now(),
+        ]);
+        $this->escrow->giaiNgan($don);
+        $this->dongChuoiNeuHoanThanh($don);
     }
 
     // =========================================================================
@@ -293,7 +340,7 @@ class BookingStatusService
                     ? $this->hanKhoanDau($dauDot)
                     : $dauDot->subHours(48);
 
-                $this->ghiChuyenTrangThai($buoi, TrangThaiDon::ACCEPTED, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
+                $this->lichSu->chuyen($buoi, TrangThaiDon::ACCEPTED, LoaiTacNhan::USER, $nguoiGiuTre->id, capNhatThem: [
                     'thoi_diem_chap_nhan' => now(),
                     'han_thanh_toan_coc' => BusinessTime::toDb($han),
                     'han_thanh_toan_con_lai' => null,
@@ -304,6 +351,9 @@ class BookingStatusService
             $chuoi->forceFill($daNhan->isEmpty()
                 ? ['trang_thai' => TrangThaiLichDinhKy::DA_TU_CHOI, 'ly_do' => self::LY_DO_TRUNG_KHI_CHAP_NHAN]
                 : ['trang_thai' => TrangThaiLichDinhKy::DANG_HIEU_LUC])->save();
+            if ($daNhan->isNotEmpty()) {
+                $this->thanhToan->taoYeuCauDot($chuoi, (int) $daNhan->min('dot_thanh_toan'));
+            }
 
             $this->thongBao->gui($chuoi->phuHuynh->nguoi_dung_id, $daNhan->isEmpty() ? 'DINH_KY_BI_TU_CHOI' : 'DINH_KY_DA_NHAN',
                 $daNhan->isEmpty() ? 'Lịch định kỳ không thể nhận' : 'Lịch định kỳ đã được chấp nhận',
@@ -327,7 +377,7 @@ class BookingStatusService
 
             $lyDo = trim((string) $lyDo) ?: 'Người giữ trẻ từ chối yêu cầu.';
             $chuoi->buoi()->where('trang_thai', TrangThaiDon::PENDING)->lockForUpdate()->get()
-                ->each(fn (DonDatLich $buoi) => $this->ghiChuyenTrangThai($buoi, TrangThaiDon::REJECTED, LoaiTacNhan::USER, $nguoiGiuTre->id, lyDo: $lyDo, capNhatThem: [
+                ->each(fn (DonDatLich $buoi) => $this->lichSu->chuyen($buoi, TrangThaiDon::REJECTED, LoaiTacNhan::USER, $nguoiGiuTre->id, lyDo: $lyDo, capNhatThem: [
                     'ly_do_tu_choi' => $lyDo,
                 ]));
             $chuoi->forceFill(['trang_thai' => TrangThaiLichDinhKy::DA_TU_CHOI, 'ly_do' => $lyDo])->save();
@@ -395,7 +445,7 @@ class BookingStatusService
 
     private function khoa(DonDatLich $don): DonDatLich
     {
-        return DonDatLich::whereKey($don->id)->lockForUpdate()->with(['phuHuynh', 'nguoiGiuTre'])->firstOrFail();
+        return BookingHistory::khoa($don);
     }
 
     private function kiemTraLaDonLe(DonDatLich $don): void
@@ -478,6 +528,21 @@ class BookingStatusService
         if ($chuoi?->trang_thai === TrangThaiLichDinhKy::CHO_XAC_NHAN
             && ! $chuoi->buoi()->where('trang_thai', TrangThaiDon::PENDING)->exists()) {
             $chuoi->forceFill(['trang_thai' => TrangThaiLichDinhKy::DA_HUY, 'ly_do' => self::LY_DO_HET_HAN_PHAN_HOI])->save();
+        }
+    }
+
+    /** Chuỗi → HOAN_THANH khi mọi buổi đã kết thúc và có ≥ 1 COMPLETED (03 §8.3). */
+    private function dongChuoiNeuHoanThanh(DonDatLich $don): void
+    {
+        if (! $don->lich_dinh_ky_id) {
+            return;
+        }
+
+        $chuoi = LichDinhKy::whereKey($don->lich_dinh_ky_id)->lockForUpdate()->first();
+        $conDangChay = $chuoi?->buoi()->whereNotIn('trang_thai', [TrangThaiDon::COMPLETED, TrangThaiDon::CANCELLED, TrangThaiDon::REJECTED])->exists();
+
+        if ($chuoi?->trang_thai === TrangThaiLichDinhKy::DANG_HIEU_LUC && ! $conDangChay) {
+            $chuoi->forceFill(['trang_thai' => TrangThaiLichDinhKy::HOAN_THANH])->save();
         }
     }
 

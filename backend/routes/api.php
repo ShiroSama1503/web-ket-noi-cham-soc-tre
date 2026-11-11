@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\NguoiGiuTre\LichLamViecController;
 use App\Http\Controllers\Api\NguoiGiuTre\LichNghiController;
 use App\Http\Controllers\Api\NguoiGiuTreCongKhaiController;
 use App\Http\Controllers\Api\PhuHuynh\TreNhoController;
+use App\Http\Controllers\Api\ViController;
+use App\Http\Controllers\Api\WebhookThanhToanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -70,19 +72,38 @@ Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH'])->group(function () {
     Route::post('/bookings/quote', [DonDatLichController::class, 'quote']);
     Route::post('/bookings', [DonDatLichController::class, 'store']);
     Route::patch('/bookings/{id}/cancel', [DonDatLichController::class, 'cancel'])->whereNumber('id');
+    Route::post('/bookings/{id}/pay', [DonDatLichController::class, 'pay'])->whereNumber('id');
+    Route::patch('/bookings/{id}/confirm-completion', [DonDatLichController::class, 'confirmCompletion'])->whereNumber('id');
+    Route::post('/recurring-bookings/{id}/pay', [LichDinhKyController::class, 'pay'])->whereNumber('id');
+    Route::get('/recurring-bookings/{id}/cancel-preview', [LichDinhKyController::class, 'cancelPreview'])->whereNumber('id');
+    Route::patch('/recurring-bookings/{id}/cancel', [LichDinhKyController::class, 'cancel'])->whereNumber('id');
+    Route::patch('/wallet/refund-preference', [ViController::class, 'refundPreference']);
 });
 Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(function () {
     Route::get('/bookings', [DonDatLichController::class, 'index']);
     Route::get('/bookings/{id}', [DonDatLichController::class, 'show'])->whereNumber('id');
     Route::get('/recurring-bookings', [LichDinhKyController::class, 'index']);
     Route::get('/recurring-bookings/{id}', [LichDinhKyController::class, 'show'])->whereNumber('id');
+    Route::get('/bookings/{id}/cancel-preview', [DonDatLichController::class, 'cancelPreview'])->whereNumber('id');
+
+    // ---- 2.7 Ví --------------------------------------------------------------
+    Route::get('/wallet', [ViController::class, 'show']);
+    Route::get('/wallet/transactions', [ViController::class, 'transactions']);
+    Route::post('/wallet/withdraw', [ViController::class, 'withdraw']);
+    Route::patch('/wallet/bank-account', [ViController::class, 'bankAccount']);
 });
 Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->group(function () {
     Route::patch('/bookings/{id}/status', [DonDatLichController::class, 'updateStatus'])->whereNumber('id');
     Route::get('/bookings/{id}/family-profile', [DonDatLichController::class, 'familyProfile'])->whereNumber('id');
     Route::patch('/recurring-bookings/{id}/accept', [LichDinhKyController::class, 'accept'])->whereNumber('id');
     Route::patch('/recurring-bookings/{id}/reject', [LichDinhKyController::class, 'reject'])->whereNumber('id');
+    Route::patch('/bookings/{id}/caregiver-cancel', [DonDatLichController::class, 'caregiverCancel'])->whereNumber('id');
+    Route::patch('/bookings/{id}/start', [DonDatLichController::class, 'start'])->whereNumber('id');
+    Route::patch('/bookings/{id}/finish', [DonDatLichController::class, 'finish'])->whereNumber('id');
 });
+
+// ---- 2.7 Webhook thanh toán (mô phỏng) — xác thực bằng X-Webhook-Secret -----
+Route::post('/payments/webhook', WebhookThanhToanController::class);
 
 // ---- 2.9 Người giữ trẻ -----------------------------------------------------
 Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->prefix('caregiver')->group(function () {

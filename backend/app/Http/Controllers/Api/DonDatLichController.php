@@ -8,6 +8,8 @@ use App\Http\Requests\DatLich\DanhSachDonRequest;
 use App\Http\Requests\DatLich\DatLichRequest;
 use App\Http\Requests\DatLich\LyDoRequest;
 use App\Http\Requests\DatLich\XuLyDonRequest;
+use App\Http\Requests\ThanhToan\HuyDonRequest;
+use App\Http\Requests\ThanhToan\ThanhToanDonRequest;
 use App\Http\Resources\DonDatLichResource;
 use App\Models\DonDatLich;
 use App\Models\NguoiDung;
@@ -15,6 +17,8 @@ use App\Services\BookingAddress;
 use App\Services\BookingService;
 use App\Services\BookingStatusService;
 use App\Services\BusinessTime;
+use App\Services\CancellationService;
+use App\Services\PaymentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +32,8 @@ class DonDatLichController extends Controller
     public function __construct(
         private readonly BookingService $datLich,
         private readonly BookingStatusService $trangThai,
+        private readonly CancellationService $huy,
+        private readonly PaymentService $thanhToan,
     ) {}
 
     public function index(DanhSachDonRequest $request): JsonResponse
@@ -105,15 +111,80 @@ class DonDatLichController extends Controller
         ]);
     }
 
-    public function cancel(LyDoRequest $request, int $id): JsonResponse
+    /** GET /bookings/{id}/cancel-preview — PH xem phí; GT xem "phụ huynh được hoàn 100%" (09 §5.4). */
+    public function cancelPreview(Request $request, int $id): JsonResponse
+    {
+        $don = $this->cuaToi($request->user())->with(['phuHuynh', 'nguoiGiuTre'])->findOrFail($id);
+
+        return response()->json(['data' => $this->huy->xemTruoc($don, $request->user())]);
+    }
+
+    /** PATCH /bookings/{id}/cancel (PH) — phí theo biểu 09 §5.1. */
+    public function cancel(HuyDonRequest $request, int $id): JsonResponse
     {
         $nguoiDung = $request->user();
-        $don = $this->trangThai->huyBoiPhuHuynh($this->cuaToi($nguoiDung)->findOrFail($id), $nguoiDung, $request->input('reason'));
+        $don = $this->huy->huyBoiPhuHuynh($this->cuaToi($nguoiDung)->findOrFail($id), $nguoiDung, $request->input('reason'), $request->noiNhan());
 
         return response()->json([
             'message' => 'Đã hủy lịch.',
-            'data' => ['phi_huy' => $don->phi_huy, 'so_tien_hoan' => $don->so_tien_hoan, 'noi_nhan_hoan_tien' => null],
+            'data' => [
+                'phi_huy' => $don->phi_huy,
+                'so_tien_hoan' => $don->so_tien_hoan,
+                'noi_nhan_hoan_tien' => $don->so_tien_hoan > 0 ? ($request->noiNhan() ?? $don->phuHuynh->noi_nhan_hoan_tien)->value : null,
+            ],
         ]);
+    }
+
+    /** PATCH /bookings/{id}/caregiver-cancel (GT) — lý do bắt buộc, hoàn 100% (09 §5.2). */
+    public function caregiverCancel(LyDoRequest $request, int $id): JsonResponse
+    {
+        $nguoiDung = $request->user();
+        $this->huy->huyBoiNguoiGiuTre($this->cuaToi($nguoiDung)->findOrFail($id), $nguoiDung, $request->input('reason'));
+
+        return response()->json([
+            'message' => 'Đã hủy ca. Phụ huynh được hoàn 100% số tiền đã thanh toán.',
+            'data' => new DonDatLichResource($this->taiLai($id), $nguoiDung, chiTiet: true),
+        ]);
+    }
+
+    /** POST /bookings/{id}/pay (PH) — 09 §2.2. */
+    public function pay(ThanhToanDonRequest $request, int $id): JsonResponse
+    {
+        $kq = $this->thanhToan->thanhToanDon($this->cuaToi($request->user())->findOrFail($id), $request->input('khoan'), $request->boolean('dung_vi'));
+
+        return response()->json([
+            'message' => $kq['con_phai_chuyen'] === 0
+                ? 'Đã thanh toán bằng ví CareNest.'
+                : 'Vui lòng chuyển khoản '.PaymentService::tien($kq['con_phai_chuyen']).' với nội dung "'.$kq['noi_dung_chuyen_khoan'].'".',
+            'data' => $kq + ['booking' => new DonDatLichResource($this->taiLai($id), $request->user(), chiTiet: true)],
+        ]);
+    }
+
+    public function start(Request $request, int $id): JsonResponse
+    {
+        $this->trangThai->batDauCa($this->cuaToi($request->user())->findOrFail($id), $request->user());
+
+        return $this->traVe($request, $id, 'Đã bắt đầu ca làm.');
+    }
+
+    public function finish(Request $request, int $id): JsonResponse
+    {
+        $request->validate(['tom_tat' => ['nullable', 'string', 'max:2000']]);
+        $this->trangThai->ketThucCa($this->cuaToi($request->user())->findOrFail($id), $request->user(), $request->input('tom_tat'));
+
+        return $this->traVe($request, $id, 'Đã kết thúc ca. Phụ huynh có 24 giờ để xác nhận hoặc báo cáo sự cố.');
+    }
+
+    public function confirmCompletion(Request $request, int $id): JsonResponse
+    {
+        $this->trangThai->xacNhanHoanTat($this->cuaToi($request->user())->findOrFail($id), $request->user());
+
+        return $this->traVe($request, $id, 'Cảm ơn bạn đã xác nhận. Tiền đã được chuyển cho người giữ trẻ.');
+    }
+
+    private function traVe(Request $request, int $id, string $thongBao): JsonResponse
+    {
+        return response()->json(['message' => $thongBao, 'data' => new DonDatLichResource($this->taiLai($id), $request->user(), chiTiet: true)]);
     }
 
     /** Hồ sơ gia đình của ca — chỉ người giữ trẻ của đơn; dữ liệu nhạy cảm theo 03 §3.5. */
