@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DonDatLichController;
 use App\Http\Controllers\Api\FileRiengTuController;
 use App\Http\Controllers\Api\HeThongController;
 use App\Http\Controllers\Api\HoSoController;
+use App\Http\Controllers\Api\LichDinhKyController;
 use App\Http\Controllers\Api\NguoiGiuTre\BangGiaController;
 use App\Http\Controllers\Api\NguoiGiuTre\KycController;
 use App\Http\Controllers\Api\NguoiGiuTre\KyNangController;
@@ -61,6 +63,25 @@ Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH'])->group(function () {
     Route::post('/children', [TreNhoController::class, 'store']);
     Route::put('/children/{id}', [TreNhoController::class, 'update'])->whereNumber('id');
     Route::delete('/children/{id}', [TreNhoController::class, 'destroy'])->whereNumber('id');
+});
+
+// ---- 2.6 Đơn đặt lịch -------------------------------------------------------
+Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH'])->group(function () {
+    Route::post('/bookings/quote', [DonDatLichController::class, 'quote']);
+    Route::post('/bookings', [DonDatLichController::class, 'store']);
+    Route::patch('/bookings/{id}/cancel', [DonDatLichController::class, 'cancel'])->whereNumber('id');
+});
+Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(function () {
+    Route::get('/bookings', [DonDatLichController::class, 'index']);
+    Route::get('/bookings/{id}', [DonDatLichController::class, 'show'])->whereNumber('id');
+    Route::get('/recurring-bookings', [LichDinhKyController::class, 'index']);
+    Route::get('/recurring-bookings/{id}', [LichDinhKyController::class, 'show'])->whereNumber('id');
+});
+Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->group(function () {
+    Route::patch('/bookings/{id}/status', [DonDatLichController::class, 'updateStatus'])->whereNumber('id');
+    Route::get('/bookings/{id}/family-profile', [DonDatLichController::class, 'familyProfile'])->whereNumber('id');
+    Route::patch('/recurring-bookings/{id}/accept', [LichDinhKyController::class, 'accept'])->whereNumber('id');
+    Route::patch('/recurring-bookings/{id}/reject', [LichDinhKyController::class, 'reject'])->whereNumber('id');
 });
 
 // ---- 2.9 Người giữ trẻ -----------------------------------------------------

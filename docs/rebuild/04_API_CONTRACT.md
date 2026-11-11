@@ -237,7 +237,10 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
 - `phi_nen_tang`, `tien_nguoi_giu_tre_nhan` chỉ trả cho người giữ trẻ và admin.
 - `han_khieu_nai` có giá trị khi WAITING_PARENT_CONFIRMATION (= kết thúc ca + 24 giờ).
 - Danh sách của phụ huynh có thêm ở cấp gốc: `payment_account: {bank_name, bank_bin, account_number, account_name}`, `so_du_vi`.
-- Mỗi booking có thêm: `lich_dinh_ky: null | {id, so_thu_tu_buoi, tong_so_buoi, trang_thai}`.
+- Mỗi booking có thêm: `lich_dinh_ky: null | {id, so_thu_tu_buoi, tong_so_buoi, trang_thai, dot_thanh_toan}`; người giữ trẻ nhận thêm `ty_le_phi_nen_tang`.
+- `khoan_can_tra` chỉ có với đơn lẻ (buổi của chuỗi trả theo đợt ở `/recurring-bookings/{id}`): ACCEPTED+COC → `COC`, ACCEPTED+TOAN_BO → `TOAN_BO`, CONFIRMED+COC chưa đủ → `CON_LAI`.
+- Chi tiết có `history[]: {trang_thai_cu, trang_thai_moi, loai_tac_nhan, ly_do, created_at}` (không lộ danh tính người thao tác) và `can[]` ∈ `cancel, pay, report-no-show, confirm-completion, dispute, review` (PH) · `accept, reject, caregiver-cancel, start, finish, report-no-show, review` (GT).
+- `dot_thanh_toan[]` của chuỗi: `{dot, so_buoi, so_tien, da_tra, han, trang_thai (CHUA_TAO|CHO_THANH_TOAN|DA_THANH_TOAN|DA_HUY), noi_dung_chuyen_khoan}`.
 
 Response `POST /bookings/quote`:
 
@@ -259,7 +262,7 @@ Response `POST /bookings/quote`:
   }
 }
 ```
-Đơn lẻ: `buoi` có 1 phần tử, `skipped` rỗng, không có `dot_thanh_toan`; trả thêm `tien_coc`, `con_lai` theo `phuong_thuc_thanh_toan`.
+Đơn lẻ: `buoi` có 1 phần tử, `skipped` rỗng, không có `dot_thanh_toan`; trả thêm `tong_tien`, `tien_coc`, `con_lai` theo `phuong_thuc_thanh_toan`. Cả hai trả thêm `dia_chi_cham_soc` (đã chuẩn hóa / lấy mặc định) và `han_phan_hoi`.
 
 Response `POST /bookings` (201):
 

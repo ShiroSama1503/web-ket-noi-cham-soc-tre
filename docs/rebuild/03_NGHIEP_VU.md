@@ -284,6 +284,13 @@ Input: `nguoi_giu_tre_id`, `tre_nho_id`, `bang_gia_dich_vu_id`, `thoi_gian_bat_d
 
 Vì các khung giờ của một thứ đã được gộp (§7.1), kiểm tra #9 chỉ cần tìm **một** khung chứa trọn `[bat_dau, ket_thuc]` — không cần thuật toán phủ nhiều ô như bản cũ.
 
+Quy ước triển khai (`BookingService`, `BookingAvailability`):
+- #2: giờ không theo bước 30 phút → 422 *"Giờ đặt lịch phải theo bước 30 phút (VD 08:00, 08:30)."*; ca được phép kết thúc đúng 24:00 (00:00 ngày hôm sau).
+- #5: nếu `dat_truoc_toi_thieu_gio = 0` thông báo là *"Không thể đặt lịch cho thời điểm đã qua."*. Thêm: hạn phản hồi `min(now + 24h, bắt đầu − 2h)` phải còn ở tương lai, nếu không → 422 *"Cần đặt trước ít nhất 2 giờ để người giữ trẻ kịp phản hồi."*
+- #13 được kiểm tra **trước** #12 (đơn PENDING trùng của chính phụ huynh cũng là "đơn hoạt động" của bé) để báo đúng lý do.
+- Tạo đơn khóa dòng `phu_huynh` rồi `nguoi_giu_tre` (thứ tự cố định) và chạy lại toàn bộ kiểm tra bên trong transaction.
+- Chuỗi: buổi bị bỏ qua mang đúng thông báo lỗi của bước không đạt (`skipped[].ly_do`); `so_thu_tu_buoi` đánh số liên tục trên các buổi hợp lệ; 422 `CHUOI_KHONG_DU_BUOI` kèm `skipped[]`.
+
 ### 8.3. Đặt lặp lại hàng tuần (`lich_dinh_ky`) [MỚI]
 Dành cho gia sư, lớp kỹ năng, trông trẻ cố định (VD "Kèm Toán mỗi Thứ Ba 18:00–19:30 trong 8 tuần").
 
@@ -292,7 +299,7 @@ Dành cho gia sư, lớp kỹ năng, trông trẻ cố định (VD "Kèm Toán m
 - `POST /bookings/quote` trả trước danh sách buổi hợp lệ / bị bỏ qua để phụ huynh xem **trước khi gửi**.
 - Trong 1 transaction: tạo `lich_dinh_ky` (`CHO_XAC_NHAN`) + N đơn `don_dat_lich` PENDING (`so_thu_tu_buoi`, `dot_thanh_toan = ceil(k/4)`) + lịch sử từng đơn. Yêu cầu thanh toán đợt 1 tạo khi người giữ trẻ chấp nhận chuỗi (09 §7).
 - **Người giữ trẻ chấp nhận / từ chối cả chuỗi** bằng 1 thao tác:
-  - Chấp nhận → kiểm tra lại #9–#11 từng buổi; buổi không còn hợp lệ → REJECTED (SYSTEM, *"Trùng lịch tại thời điểm chấp nhận."*); các buổi còn lại → ACCEPTED; chuỗi → `DANG_HIEU_LUC`.
+  - Chấp nhận → kiểm tra lại #9–#11 từng buổi; buổi không còn hợp lệ (hoặc đã qua giờ bắt đầu) → REJECTED (SYSTEM, *"Trùng lịch tại thời điểm chấp nhận."*); các buổi còn lại → ACCEPTED; chuỗi → `DANG_HIEU_LUC` (không còn buổi nào → `DA_TU_CHOI`). Hạn đợt đầu tiên còn buổi = `min(chấp nhận + 24h, buổi đầu của đợt − 2h)`, các đợt sau = buổi đầu của đợt − 48h (ghi vào `han_thanh_toan_coc` của từng buổi).
   - Từ chối → mọi buổi REJECTED, chuỗi `DA_TU_CHOI`.
 - **Thanh toán toàn bộ theo đợt 4 buổi**, chia escrow về từng buổi, hạn đợt và quá hạn: **09 §7**.
 - Người giữ trẻ đổi thời gian làm việc sau đó **không** ảnh hưởng các buổi đã tạo.
