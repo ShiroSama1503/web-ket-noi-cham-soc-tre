@@ -7,7 +7,7 @@ import { cn } from "./cn";
 /** Pill trạng thái; `mau` là tên màu trong MAU_PILL (orange, teal, emerald, blue, indigo, amber, rose, slate). */
 export function Badge({ mau = "slate", icon, children, className }: { mau?: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset", MAU_PILL[mau] ?? MAU_PILL.slate, className)}>
+    <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ring-1 ring-inset", MAU_PILL[mau] ?? MAU_PILL.slate, className)}>
       {icon}
       {children}
     </span>

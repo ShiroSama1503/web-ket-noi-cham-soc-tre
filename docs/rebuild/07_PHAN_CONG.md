@@ -78,8 +78,8 @@
 - [x] Đăng nhập, đăng ký 2 bước, quên/đặt lại mật khẩu, xử lý mọi mã lỗi.
 
 **C. Hồ sơ & tìm kiếm (tuần 2)**
-- [ ] `/parent/profile`, `/parent/children` (modal, soft delete, cảnh báo dị ứng).
-- [ ] `/parent/search` bộ lọc server-side đồng bộ URL (có khối **"Tôi cần người vào…"**, nhãn phù hợp lịch, chọn so sánh), phân trang; `/parent/caregiver/[id]` với **"Thời gian có thể làm việc"** (component `WorkScheduleBars` dùng chung với trang so sánh và trang hồ sơ người giữ trẻ) + "Lịch 2 tuần tới"; `/parent/compare`.
+- [x] `/parent/profile`, `/parent/children` (modal, soft delete, cảnh báo dị ứng).
+- [x] `/parent/search` bộ lọc server-side đồng bộ URL (có khối **"Tôi cần người vào…"**, nhãn phù hợp lịch, chọn so sánh), phân trang; `/parent/caregiver/[id]` với **"Thời gian có thể làm việc"** (component `WorkScheduleBars` dùng chung với trang so sánh và trang hồ sơ người giữ trẻ) + "Lịch 2 tuần tới"; `/parent/compare`.
 
 **D. Đặt lịch (tuần 3)**
 - [ ] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).

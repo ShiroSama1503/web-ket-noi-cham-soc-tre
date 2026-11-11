@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageContainer } from "@/components/layout/AppFrame";
-import { EmptyState } from "@/components/ui/States";
+import { LoadingState } from "@/components/ui/States";
+import { SearchView } from "./SearchView";
 
 export const metadata: Metadata = { title: "Tìm người giữ trẻ" };
 
-/** Tạm — trang tìm kiếm đầy đủ (05 §6.1) làm ở tuần sau. */
+/** 05 §6.1 — công khai. */
 export default function ParentSearchPage() {
   return (
     <PageContainer>
-      <h1 className="mb-6 text-3xl">Tìm người giữ trẻ</h1>
-      <EmptyState title="Trang tìm kiếm đang được hoàn thiện" description="Bộ lọc theo khu vực, kỹ năng, giá và thời gian rảnh sẽ có ở bản tiếp theo." />
+      <div className="mb-6">
+        <span className="rounded-full bg-teal-50 px-4 py-1.5 text-sm font-semibold text-teal-700 ring-1 ring-teal-200">Bộ lọc tìm kiếm thông minh</span>
+        <h1 className="mt-4 text-3xl sm:text-4xl">Tìm Người Giữ Trẻ & Gia Sư Kỹ Năng</h1>
+      </div>
+      <Suspense fallback={<LoadingState />}>
+        <SearchView />
+      </Suspense>
     </PageContainer>
   );
 }

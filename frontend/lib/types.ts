@@ -145,3 +145,90 @@ export interface AppNotification {
 export interface NotificationPage extends Paginated<AppNotification> {
   meta: PageMeta & { unread_count: number };
 }
+
+export interface Ward {
+  id: number;
+  ten: string;
+}
+
+/** 04 §2.4 */
+export interface Child {
+  id: number;
+  ho_ten: string;
+  ngay_sinh: string | null;
+  tuoi_hien_thi: string | null;
+  gioi_tinh: GioiTinh | null;
+  nhom_mau: NhomMau | null;
+  di_ung: string | null;
+  tinh_cach: string | null;
+  so_thich: string | null;
+  luu_y_dac_biet: string | null;
+  created_at: string;
+}
+
+/** 04 §2.3 — profile phụ huynh */
+export interface ParentProfile {
+  id: number;
+  dia_chi_chi_tiet: string | null;
+  tinh_thanh_id: number | null;
+  phuong_xa_id: number | null;
+  ten_tinh_thanh: string | null;
+  ten_phuong_xa: string | null;
+}
+
+export interface ProfileResponse<P = ParentProfile> {
+  data: { user: User; profile: P };
+}
+
+/** 04 §2.5 — work_schedule đầy đủ */
+export interface WorkSchedule {
+  trang_thai_nhan_viec: "DANG_NHAN" | "TAM_NGUNG";
+  tam_ngung_den: string | null;
+  ghi_chu_lich: string | null;
+  dat_truoc_toi_thieu_gio: number;
+  dat_truoc_toi_da_tuan: number;
+  nghi_giua_ca_phut?: number;
+  khung_gio: { thu: number; bat_dau: string; ket_thuc: string }[];
+  buoi_theo_thu: Record<string, Buoi[]>;
+  tom_tat: string;
+  chips: string[];
+  tong_gio_tuan: number;
+}
+
+export interface PublicReview {
+  id: number;
+  so_sao: number;
+  diem_an_toan: number;
+  diem_chuyen_mon: number;
+  diem_thai_do: number;
+  nhan_xet: string | null;
+  created_at: string;
+  ten_phu_huynh: string;
+}
+
+export interface CaregiverSkillDetail {
+  id: number;
+  ten: string;
+  nhom_ky_nang: NhomKyNang;
+  bieu_tuong: string | null;
+  muc_do: MucDoKyNang | null;
+  kinh_nghiem_nam: number | null;
+  mo_ta_kinh_nghiem: string | null;
+}
+
+export interface CaregiverDetail {
+  caregiver: CaregiverCard;
+  skills: CaregiverSkillDetail[];
+  pricing_packages: PricingPackage[];
+  reviews: PublicReview[];
+  work_schedule: WorkSchedule;
+}
+
+export interface FreeDay {
+  ngay: string;
+  thu: number;
+  con_trong: { start: string; end: string }[];
+  nghi: boolean;
+}
+
+export type CompareItem = CaregiverCard & { work_schedule: WorkSchedule };

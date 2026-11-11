@@ -59,7 +59,7 @@ export function AppTaskbar({ user }: { user: User | null }) {
 
       {/* ---- Chưa đăng nhập: 2 nút góc trên phải ---- */}
       {!user && (
-        <div className="fixed right-4 top-4 z-40 flex gap-2">
+        <div className="absolute right-4 top-4 z-40 flex gap-2">
           <Link href="/auth/login" className={buttonClass("secondary", "sm")}>Đăng nhập</Link>
           <Link href="/auth/register" className={buttonClass("primary", "sm")}>Đăng ký</Link>
         </div>
@@ -158,7 +158,7 @@ function TabLink({ item, active }: { item: MenuItem; active: boolean }) {
       className={cn("flex min-h-16 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-semibold leading-tight", active ? "text-teal-700" : "text-slate-600")}
     >
       <Icon aria-hidden className={cn("size-6", active && "fill-teal-50")} />
-      <span className="line-clamp-1">{item.nhan}</span>
+      <span className="line-clamp-2">{item.nhan}</span>
     </Link>
   );
 }

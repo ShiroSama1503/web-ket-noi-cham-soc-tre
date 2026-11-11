@@ -41,7 +41,9 @@ export async function POST(request: NextRequest) {
 
   const { token, user } = body.data;
   const jar = await cookies();
-  const secure = process.env.NODE_ENV === "production";
+  // `secure` theo giao thức thật của request (sau proxy: x-forwarded-proto) — đặt cứng theo NODE_ENV
+  // làm trình duyệt bỏ cookie khi chạy bản build qua http (demo local).
+  const secure = (request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "")) === "https";
   jar.set(COOKIE_TOKEN, token, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: SESSION_MAX_AGE });
   jar.set(COOKIE_ROLE, user.vai_tro, { httpOnly: false, sameSite: "lax", secure, path: "/", maxAge: SESSION_MAX_AGE });
 
