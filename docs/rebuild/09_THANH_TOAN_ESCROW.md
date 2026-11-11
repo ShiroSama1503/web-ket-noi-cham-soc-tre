@@ -55,7 +55,7 @@ Yêu cầu chưa được chấp nhận cũng hết hạn: PENDING quá `min(t�
 - **Số dư ví CareNest** (§4): checkbox "Dùng số dư ví (đang có X đ)". Ví đủ → thanh toán ngay, không cần chuyển khoản. Ví thiếu → trừ hết ví, chuyển khoản phần thiếu (QR hiện đúng số còn thiếu).
 
 ### 2.3. Ghi nhận tiền vào (webhook mô phỏng / FINANCE xác nhận tay) [GIỮ + SỬA]
-`PaymentService::receiveTransfer(noi_dung, so_tien, ma_doi_soat)`:
+`PaymentService::nhanChuyenKhoan(noi_dung, so_tien, ma_doi_soat)`:
 1. `ma_doi_soat_ngan_hang` UNIQUE ⇒ webhook gửi trùng bị bỏ qua (idempotent). [GIỮ]
 2. Tìm khoản đang chờ theo nội dung. Không tìm thấy / đơn đã hủy → toàn bộ tiền **vào ví phụ huynh** (nhận diện qua nội dung; không nhận diện được → giao dịch `CHUA_XAC_DINH` để FINANCE xử lý tay).
 3. Số tiền ≥ khoản cần → áp vào đơn, **phần dư vào ví** phụ huynh. Số tiền < khoản cần → **toàn bộ vào ví**, thông báo *"Bạn đã chuyển X đ, còn thiếu Y đ. Bấm 'Thanh toán bằng ví' để hoàn tất."*
@@ -136,7 +136,7 @@ phí hủy 54.000 đ → người giữ trẻ nhận 48.600 đ, nền tảng 5.4
 ### 5.2. Người giữ trẻ hủy, hệ thống hủy, sự cố
 | Trường hợp | Phụ huynh nhận lại | Ghi chú |
 |---|---|---|
-| Người giữ trẻ hủy đơn đã nhận (ACCEPTED/CONFIRMED) — bắt buộc lý do | **100%** | Ghi `vi_pham_huy` cho người giữ trẻ nếu hủy < 24 giờ; ≥ 3 lần/30 ngày → admin được cảnh báo xem xét khóa |
+| Người giữ trẻ hủy đơn đã nhận (ACCEPTED/CONFIRMED) — bắt buộc lý do | **100%** | Hủy < 24 giờ ghi dấu vi phạm trong lịch sử trạng thái (§9.4); admin tự xem xét, không cảnh báo tự động |
 | **Người giữ trẻ không đến** (phụ huynh báo sau giờ bắt đầu 30 phút) | **100%** | Mở khiếu nại tự động loại `KHONG_DEN`, ghi vi phạm |
 | Admin hủy / sự cố hệ thống | **100%** | Lý do bắt buộc, tác nhân ADMIN/SYSTEM |
 | Người giữ trẻ từ chối / yêu cầu hết hạn | 100% (nếu đã trả) | |
@@ -250,9 +250,9 @@ NO_SHOW_REPORT_AFTER_MINUTES=30
 - **Đợt của chuỗi**: tiền đến ở cấp đợt (`lich_dinh_ky_id` + `dot_thanh_toan`, không gắn đơn); khi đủ, mỗi buổi nhận 1 giao dịch **phân bổ** `THANH_TOAN_TOAN_BO` / `NOI_BO` (`ESC-…`) gắn `don_dat_lich_id` — bất biến §9.2 kiểm theo từng đơn. Đợt bị hủy khi chưa đủ (quá hạn) → phần đã trả ở cấp đợt được hoàn về ví.
 - **Quá hạn khoản đầu** mà đã trả một phần bằng ví → hủy không phí, hoàn hết số đã trả về ví.
 - **Hoàn về ngân hàng** đang `PENDING` vẫn tính là tiền ra khi đối soát (đã cam kết).
-- **Vi phạm hủy < 24 giờ** của người giữ trẻ: chưa có cột riêng — ghi dấu `[VI_PHAM_HUY_DUOI_24H]` trong `lich_su_trang_thai_don.ly_do` để admin lọc (cần migration nếu muốn thống kê "≥ 3 lần/30 ngày").
+- **Vi phạm hủy < 24 giờ** của người giữ trẻ [Chốt 11/11/2026 — giữ cách này, không thêm bảng]: ghi dấu `[VI_PHAM_HUY_DUOI_24H]` vào `lich_su_trang_thai_don.ly_do` (lý do hiển thị cho phụ huynh không có dấu). Admin tra cứu bằng bộ lọc lịch sử trạng thái; **không** có cảnh báo tự động "≥ 3 lần/30 ngày" và không tự khóa tài khoản — admin tự xem xét.
 - Khóa theo thứ tự cố định: chuỗi → đơn → yêu cầu → ví (`nguoi_dung`).
-- `payments:reconcile` trả mã thoát ≠ 0 khi lệch và ghi log `[payments]`; `thong_bao` chỉ dành cho người dùng app nên cảnh báo cho SUPER_ADMIN/FINANCE hiển thị ở dashboard admin (06).
+- `payments:reconcile` [Chốt 11/11/2026]: mỗi lần chạy lưu 1 dòng `ket_qua_doi_soat` (`khop`, `so_lech`, `chi_tiet[]`, `tien_dang_tam_giu`); lệch → **thông báo Filament** (bảng `notifications`, chuông trong panel, polling 60 giây) cho mọi SUPER_ADMIN/FINANCE đang hoạt động, ghi log `[payments]`, mã thoát ≠ 0.
 
 ---
 

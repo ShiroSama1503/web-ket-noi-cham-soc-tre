@@ -59,7 +59,7 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 - **Bảng "Ca cần chú ý":** đánh giá `diem_tong < 3` trong 30 ngày, kèm link tới đơn.
 - **Bảng "Đơn sắp tự hủy":** PENDING sắp hết hạn phản hồi, ACCEPTED sắp hết hạn thanh toán, CONFIRMED (`COC`) chưa trả phần còn lại khi còn < 6 giờ đến hạn.
 - **Bảng "Người giữ trẻ hủy sát giờ nhiều"**: ≥ 3 lần hủy < 24 giờ trong 30 ngày (09 §5.2).
-- **Kết quả đối soát** gần nhất của `payments:reconcile` (09 §9.2): "Khớp" hoặc danh sách lệch.
+- **Kết quả đối soát** gần nhất của `payments:reconcile` (09 §9.2): đọc `KetQuaDoiSoat::ganNhat()` — badge xanh "Khớp" kèm thời điểm, hoặc đỏ "Lệch N điểm" + danh sách `chi_tiet`; link xem lịch sử các lần đối soát. Khi lệch, SUPER_ADMIN/FINANCE còn nhận thông báo ở **chuông** của panel (`->databaseNotifications()` đã bật trong `AdminPanelProvider`).
 
 ---
 
@@ -111,7 +111,7 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 - Banner cố định: **"Thanh toán đang ở chế độ mô phỏng / chuyển khoản thủ công."**
 - Bảng: Mã nội bộ, Đơn / Chuỗi (DK id — Đợt n), Loại (Đặt cọc / Thanh toán còn lại / Thanh toán toàn bộ / Hoàn tiền / Giải ngân / Phí nền tảng / Bồi thường hủy / Rút tiền / Nạp ví), Nguồn (Chuyển khoản / Ví / Nội bộ), Số tiền, Trạng thái, Mã đối soát ngân hàng, Thời điểm. Lọc loại, trạng thái, ngày, cần xử lý.
 - Hành động (FINANCE, SUPER_ADMIN) — đều gọi Service ở 09:
-  - Khoản chờ thanh toán: **"Xác nhận đã nhận tiền"** — nhập mã đối soát (unique), số tiền thực nhận → `PaymentService::receiveTransfer()` (09 §2.3; thiếu/dư tự vào ví).
+  - Khoản chờ thanh toán: **"Xác nhận đã nhận tiền"** — nhập mã đối soát (unique), số tiền thực nhận → `PaymentService::nhanChuyenKhoan(noiDung, soTien, maDoiSoat)` (09 §2.3; thiếu/dư tự vào ví).
   - `CHUA_XAC_DINH`: **"Gán cho đơn / người dùng"** (chọn đơn hoặc ví phụ huynh) hoặc **"Hoàn lại người chuyển"**.
   - `RUT_TIEN` PENDING: **"Đã chuyển khoản"** (SUCCEEDED, nhập mã đối soát) / **"Thất bại"** (FAILED, lý do → tự cộng lại ví).
   - `HOAN_TIEN` PENDING (về ngân hàng): **"Đã hoàn tiền"** (SUCCEEDED, nhập mã đối soát).

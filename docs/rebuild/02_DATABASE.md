@@ -144,6 +144,7 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 16 | Bảng `khieu_nai`; `giao_dich_thanh_toan` thêm loại `THANH_TOAN_TOAN_BO, BOI_THUONG_HUY, RUT_TIEN, NAP_VI`, `GIAI_NGAN` đổi nghĩa thành giải ngân escrow | Khiếu nại, chính sách hủy, đối soát (09 §9) |
 | 17 | `nguoi_giu_tre` thêm `ly_do_huy_xac_minh`, `admin_huy_xac_minh_id`, `thoi_diem_huy_xac_minh` (migration `2026_11_11_000001`) | Admin hủy xác minh KYC kèm lý do, không gắn với giấy tờ nào (03 §5.3) |
 | 18 | CHECK `giao_dich_thanh_toan_doi_tuong_check` cho phép `RUT_TIEN`, `NAP_VI` không gắn đơn/chuỗi (migration `2026_11_11_000002`) | Rút ví về ngân hàng và tiền vào không nhận diện được (`CHUA_XAC_DINH`) không thuộc đơn nào (09 §2.3, §6.2) |
+| 19 | Bảng `ket_qua_doi_soat` (`thoi_diem, khop, so_lech, chi_tiet jsonb, tien_dang_tam_giu`) + bảng chuẩn Laravel `notifications` (migration `2026_11_11_000003`, chốt 11/11/2026) | Lưu kết quả `payments:reconcile` cho dashboard admin; chuông thông báo Filament cho tài khoản `users` (`thong_bao` chỉ dành cho `nguoi_dung`) |
 
 ---
 
@@ -548,6 +549,7 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 0021_create_khieu_nai
 2026_11_11_000001_add_huy_xac_minh_to_nguoi_giu_tre   (thay đổi #17)
 2026_11_11_000002_relax_giao_dich_doi_tuong_check     (thay đổi #18)
+2026_11_11_000003_create_ket_qua_doi_soat_and_notifications_tables (thay đổi #19)
 ```
 
 Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.

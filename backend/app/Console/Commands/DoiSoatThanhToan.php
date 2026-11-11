@@ -5,16 +5,22 @@ namespace App\Console\Commands;
 use App\Enums\LoaiGiaoDich;
 use App\Enums\TrangThaiGiaoDich;
 use App\Enums\TrangThaiTamGiu;
+use App\Enums\VaiTroAdmin;
 use App\Models\BienDongVi;
 use App\Models\DonDatLich;
 use App\Models\GiaoDichThanhToan;
+use App\Models\KetQuaDoiSoat;
 use App\Models\NguoiDung;
+use App\Models\User;
+use Filament\Notifications\Notification;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
  * payments:reconcile — hằng ngày 01:00: kiểm tra bất biến tiền 09 §9.2.
- * Lệch → log kênh mặc định (mức error, tiền tố "payments") và mã thoát FAILURE để giám sát bắt được.
+ * Mỗi lần chạy lưu 1 dòng ket_qua_doi_soat (dashboard admin đọc dòng mới nhất — 06 §2.1).
+ * Lệch → thông báo vào chuông Filament của SUPER_ADMIN/FINANCE đang hoạt động, log "[payments]",
+ * mã thoát FAILURE.
  */
 class DoiSoatThanhToan extends Command
 {
@@ -39,9 +45,36 @@ class DoiSoatThanhToan extends Command
             TrangThaiTamGiu::DA_COC, TrangThaiTamGiu::DA_THANH_TOAN_DU, TrangThaiTamGiu::CHO_GIAI_NGAN, TrangThaiTamGiu::TRANH_CHAP,
         ])->sum('so_tien_da_tra');
 
+        KetQuaDoiSoat::create([
+            'thoi_diem' => now(),
+            'khop' => $loi === [],
+            'so_lech' => count($loi),
+            'chi_tiet' => $loi === [] ? null : $loi,
+            'tien_dang_tam_giu' => $dangGiu,
+        ]);
+
+        if ($loi !== []) {
+            $this->baoAdmin($loi);
+        }
+
         $this->info('Tiền đang tạm giữ: '.number_format($dangGiu, 0, ',', '.').' đ · Lệch: '.count($loi));
 
         return $loi === [] ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** @param list<string> $loi */
+    private function baoAdmin(array $loi): void
+    {
+        $nguoiNhan = User::query()
+            ->where('is_active', true)
+            ->whereIn('role', [VaiTroAdmin::SUPER_ADMIN, VaiTroAdmin::FINANCE])
+            ->get();
+
+        Notification::make()
+            ->title('Đối soát tiền phát hiện '.count($loi).' điểm lệch')
+            ->body(implode("\n", array_slice($loi, 0, 5)).(count($loi) > 5 ? "\n… và ".(count($loi) - 5).' điểm khác.' : ''))
+            ->danger()
+            ->sendToDatabase($nguoiNhan);
     }
 
     /** @return list<string> */
