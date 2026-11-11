@@ -100,14 +100,14 @@
 ### 2.3. Dương Hồng Phúc — Frontend Người giữ trẻ & cập nhật trực tiếp
 
 **A. Nền tảng (tuần 1)**
-- [ ] Cùng review `lib/*` và component chung; layout phân hệ caregiver.
-- [ ] Hook `usePolling(fn, intervalMs)` (tạm dừng khi tab ẩn, dừng khi unmount) — dùng cho thông báo, chat, nhật ký.
-- [ ] Nối chuông thông báo: số chưa đọc, danh sách, đánh dấu đã đọc.
+- [x] Cùng review `lib/*` và component chung; layout phân hệ caregiver.
+- [x] Hook `usePolling(fn, intervalMs)` (tạm dừng khi tab ẩn, dừng khi unmount) — dùng cho thông báo, chat, nhật ký.
+- [x] Nối chuông thông báo: số chưa đọc, danh sách, đánh dấu đã đọc.
 
 **B. Hồ sơ chuyên môn (tuần 2)**
-- [ ] `/caregiver` tổng quan + checklist; `/caregiver/profile` (sửa hồ sơ, tỉnh/phường, kỹ năng CRUD, số liệu thật).
-- [ ] `/caregiver/kyc` (kiểm tra file client, tiến trình upload, trạng thái từng giấy tờ).
-- [ ] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần, **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
+- [x] `/caregiver` tổng quan + checklist; `/caregiver/profile` (sửa hồ sơ, tỉnh/phường, kỹ năng CRUD, số liệu thật).
+- [x] `/caregiver/kyc` (kiểm tra file client, tiến trình upload, trạng thái từng giấy tờ).
+- [x] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần (bấm "Nghỉ cả ngày" trên từng ngày; chưa có kéo-chọn vùng giờ), **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
 
 **C. Xử lý đơn (tuần 3)**
 - [ ] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.

@@ -232,3 +232,115 @@ export interface FreeDay {
 }
 
 export type CompareItem = CaregiverCard & { work_schedule: WorkSchedule };
+
+/** 04 §2.3 — profile người giữ trẻ */
+export interface CaregiverProfile {
+  id: number;
+  tinh_thanh_id: number | null;
+  phuong_xa_id: number | null;
+  ten_tinh_thanh: string | null;
+  ten_phuong_xa: string | null;
+  gioi_thieu: string | null;
+  kinh_nghiem_nam: number | null;
+  dia_chi_lam_viec: string | null;
+  trang_thai_kyc: TrangThaiKyc;
+  diem_danh_gia_tb: number;
+  so_luot_danh_gia: number;
+  so_ca_hoan_thanh: number;
+  gia_thap_nhat: number | null;
+  trang_thai_nhan_viec: "DANG_NHAN" | "TAM_NGUNG";
+  tam_ngung_den: string | null;
+}
+
+/** Kỹ năng trong hồ sơ của mình — `id` là id dòng ky_nang_nguoi_giu_tre */
+export interface OwnSkill {
+  id: number;
+  danh_muc_ky_nang_id: number;
+  ten: string;
+  nhom_ky_nang: NhomKyNang;
+  bieu_tuong: string | null;
+  muc_do: MucDoKyNang | null;
+  kinh_nghiem_nam: number | null;
+  mo_ta_kinh_nghiem: string | null;
+}
+
+export interface CaregiverProfileResponse {
+  data: { user: User; profile: CaregiverProfile; skills: OwnSkill[] };
+}
+
+/** 04 §2.9 — gói dịch vụ của mình */
+export interface ServicePackage extends PricingPackage {
+  danh_muc_ky_nang_id: number | null;
+  ten_ky_nang: string | null;
+  dang_hoat_dong: boolean;
+  created_at: string;
+}
+
+export interface CalendarBooking {
+  id: number;
+  ten_tre: string;
+  ten_phuong_xa: string | null;
+  gio: string;
+  trang_thai: TrangThaiDon;
+  lich_dinh_ky_id: number | null;
+}
+
+export interface BlockedTime {
+  id: number;
+  ca_ngay: boolean;
+  ly_do: string | null;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+}
+
+/** 04 §2.9 — GET /caregiver/calendar */
+export interface CalendarDay {
+  ngay: string;
+  thu: number;
+  khung_gio: { start: string; end: string }[];
+  con_trong: { start: string; end: string }[];
+  don_da_nhan: CalendarBooking[];
+  yeu_cau_cho: CalendarBooking[];
+  nghi: BlockedTime[];
+}
+
+export type LoaiGiayTo = "CCCD_MAT_TRUOC" | "CCCD_MAT_SAU" | "BANG_CAP" | "CHUNG_CHI" | "LY_LICH" | "KHAC";
+export type TrangThaiDuyet = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface KycDocument {
+  id: number;
+  loai_giay_to: LoaiGiayTo;
+  ten_giay_to: string;
+  ky_nang_nguoi_giu_tre_id: number | null;
+  trang_thai_duyet: TrangThaiDuyet;
+  ly_do_tu_choi: string | null;
+  thoi_diem_duyet: string | null;
+  created_at: string;
+}
+
+export interface KycInfo {
+  status: TrangThaiKyc;
+  ly_do_huy_xac_minh: string | null;
+  documents: KycDocument[];
+}
+
+/** 04 §2.10 */
+export interface Earnings {
+  summary: {
+    so_du_kha_dung: number;
+    dang_tam_giu: number;
+    cho_rut: number;
+    thang: { so_ca: number; thu_lao_gop: number; phi_nen_tang: number; boi_thuong_huy: number; thuc_nhan: number };
+  };
+  weekly: { week_start: string; thuc_nhan: number }[];
+  transactions: {
+    booking_id: number;
+    date: string;
+    ten_tre: string;
+    ten_goi: string;
+    thu_lao: number;
+    phi_nen_tang: number;
+    thuc_nhan: number;
+    trang_thai_tam_giu: TrangThaiTamGiu;
+  }[];
+}

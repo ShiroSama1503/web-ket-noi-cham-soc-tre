@@ -135,3 +135,26 @@ export const MAU_PILL: Record<string, string> = {
   rose: "bg-rose-50 text-rose-700 ring-rose-200",
   slate: "bg-slate-100 text-slate-700 ring-slate-200",
 };
+
+export const LOAI_GIAY_TO: Record<string, string> = {
+  CCCD_MAT_TRUOC: "CCCD mặt trước",
+  CCCD_MAT_SAU: "CCCD mặt sau",
+  BANG_CAP: "Bằng cấp",
+  CHUNG_CHI: "Chứng chỉ",
+  LY_LICH: "Lý lịch",
+  KHAC: "Khác",
+};
+
+export const TRANG_THAI_DUYET: Record<string, { nhan: string; mau: string }> = {
+  PENDING: { nhan: "Chờ duyệt", mau: "orange" },
+  APPROVED: { nhan: "Đã duyệt", mau: "emerald" },
+  REJECTED: { nhan: "Bị từ chối", mau: "rose" },
+};
+
+/** 05 §7.2 — màu pill mức độ kỹ năng */
+export const MAU_MUC_DO: Record<string, string> = {
+  CHUYEN_NGHIEP: "teal",
+  NANG_CAO: "indigo",
+  TRUNG_CAP: "blue",
+  CO_BAN: "slate",
+};

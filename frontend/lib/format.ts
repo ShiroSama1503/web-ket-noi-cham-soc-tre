@@ -62,3 +62,21 @@ export function initials(hoTen: string): string {
   const tu = hoTen.trim().split(/\s+/);
   return ((tu[0]?.[0] ?? "") + (tu.length > 1 ? tu[tu.length - 1][0] : "")).toUpperCase();
 }
+
+/** Hôm nay theo giờ Việt Nam, dạng "YYYY-MM-DD". */
+export function todayVN(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+}
+
+/** "YYYY-MM-DD" ± n ngày (không phụ thuộc múi giờ máy). */
+export function addDays(ngay: string, n: number): string {
+  const d = new Date(`${ngay}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Thứ ISO (1 = Thứ Hai … 7 = Chủ Nhật) của "YYYY-MM-DD". */
+export function isoWeekday(ngay: string): number {
+  const w = new Date(`${ngay}T00:00:00Z`).getUTCDay();
+  return w === 0 ? 7 : w;
+}

@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from "@/components/ui/States";
 import { cn } from "@/components/ui/cn";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { usePolling } from "@/hooks/usePolling";
 import type { AppNotification, NotificationPage, VaiTro } from "@/lib/types";
 
 /** Chuông thông báo (05 §4.1, 04 §2.13): số chưa đọc + bảng 20 thông báo gần nhất. */
@@ -28,6 +29,13 @@ export function NotificationBell({ vaiTro, soChuaDoc }: { vaiTro: VaiTro; soChua
       setLoi(e instanceof ApiError ? e.message : "Không tải được thông báo.");
     }
   }, []);
+
+  // Polling 60 giây: cập nhật số chưa đọc (07 §2.3 A); khi bảng đang mở thì tải lại cả danh sách.
+  usePolling(async () => {
+    if (mo) return tai();
+    const r = await apiFetch<NotificationPage>("notifications", { query: { per_page: 1 } }).catch(() => null);
+    if (r) setChuaDoc(r.meta.unread_count);
+  }, 60_000);
 
   useEffect(() => {
     if (!mo) return;
