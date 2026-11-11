@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FileRiengTuController;
 use App\Http\Controllers\Api\HeThongController;
+use App\Http\Controllers\Api\NguoiGiuTre\KycController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,3 +34,16 @@ Route::prefix('auth')->group(function () {
         Route::patch('/password', [AuthController::class, 'changePassword']);
     });
 });
+
+// ---- 2.9 Người giữ trẻ -----------------------------------------------------
+Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->prefix('caregiver')->group(function () {
+    Route::get('/kyc', [KycController::class, 'show']);
+    Route::post('/kyc', [KycController::class, 'store']);
+});
+
+// ---- 2.14 File riêng tư ----------------------------------------------------
+// URL chỉ do PrivateFileService::signedUrl() sinh ra sau khi đã kiểm tra quyền.
+Route::get('/files/private/{path}', [FileRiengTuController::class, 'show'])
+    ->where('path', '.*')
+    ->middleware('signed')
+    ->name('files.private');

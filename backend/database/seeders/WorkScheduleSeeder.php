@@ -9,9 +9,8 @@ use Illuminate\Database\Seeder;
 /**
  * Thời gian có thể làm việc mẫu (02 §7). Thứ: 1 = Thứ Hai … 7 = Chủ Nhật.
  *
- * Lưu ý: tài liệu muốn "người giữ trẻ 3" (chỉ cuối tuần, tạm ngưng) dùng để demo bộ lọc,
- * nhưng DemoAccountSeeder đặt người này ở KYC PENDING nên chưa hiện trong tìm kiếm (03 §4.1).
- * Nhóm cần chốt: đổi caregiver3 sang VERIFIED, hoặc thêm 1 người VERIFIED thứ 3.
+ * caregiver3 giữ KYC PENDING (chốt 11/11/2026): chưa hiện trong tìm kiếm (03 §4.1); dùng để demo
+ * luồng admin duyệt KYC. Sau khi admin duyệt, người này hiện ra với nhãn "Tạm ngưng nhận việc".
  */
 class WorkScheduleSeeder extends Seeder
 {

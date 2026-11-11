@@ -323,8 +323,8 @@ Response `GET /bookings/{id}/family-profile`:
 | GET | `/caregiver/blocked-times` | khoảng nghỉ chưa kết thúc | §7.5 |
 | POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do?, ca_ngay?` → 201, kèm `auto_rejected_bookings[]` nếu có đơn PENDING bị từ chối | §7.5 |
 | DELETE | `/caregiver/blocked-times/{id}` | *"Đã xóa khoảng nghỉ."* | §7.5 |
-| GET | `/caregiver/kyc` | `{data:{status, documents:[{id, loai_giay_to, ten_giay_to, trang_thai_duyet, ly_do_tu_choi, thoi_diem_duyet}]}}` | §5 |
-| POST | `/caregiver/kyc` | multipart `cccd_front, cccd_back, certificates[]?` (≤5), `certificate_types[]?` (`BANG_CAP\|CHUNG_CHI`), `certificate_skill_ids[]?` → 201 `{status:"PENDING"}` | §5.2 |
+| GET | `/caregiver/kyc` | `{data:{status, ly_do_huy_xac_minh, documents:[{id, loai_giay_to, ten_giay_to, ky_nang_nguoi_giu_tre_id, trang_thai_duyet, ly_do_tu_choi, thoi_diem_duyet, created_at}]}}` — không trả đường dẫn file | §5 |
+| POST | `/caregiver/kyc` | multipart `cccd_front, cccd_back, certificates[]?` (≤5), `certificate_types[]?` (`BANG_CAP\|CHUNG_CHI`), `certificate_skill_ids[]?` → 201 `{message, data:{status:"PENDING"}}`; 409 `KYC_KHONG_THE_NOP` khi đang PENDING/VERIFIED; nộp lại sau REJECTED thay **toàn bộ** giấy tờ cũ | §5.2 |
 
 ### 2.10. Người giữ trẻ — thu nhập
 
@@ -365,7 +365,7 @@ Rút tiền và tài khoản ngân hàng dùng chung `/wallet/*` (2.7). [SỬA] 
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/files/private/{path}?expires&signature` | Phục vụ file từ disk private; middleware `signed`. URL chỉ được sinh bởi backend sau khi đã kiểm tra quyền. Không có endpoint nào nhận `path` tự do từ người dùng |
+| GET | `/files/private/{path}?expires&signature` | Phục vụ file từ disk private; middleware `signed` (route name `files.private`). URL chỉ được sinh bởi `PrivateFileService::signedUrl()` sau khi đã kiểm tra quyền (KYC: 60 giây). Sai/hết hạn chữ ký → 403 `INVALID_SIGNATURE` *"Liên kết đã hết hạn hoặc không hợp lệ."*; không tồn tại → 404. Không có endpoint nào nhận `path` tự do từ người dùng |
 
 ---
 

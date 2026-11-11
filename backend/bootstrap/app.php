@@ -10,6 +10,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -55,6 +56,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (ThrottleRequestsException|TooManyRequestsHttpException $e, Request $request) use ($laApi) {
             if ($laApi($request)) {
                 return response()->json(['message' => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.', 'code' => 'TOO_MANY_REQUESTS'], 429, $e->getHeaders());
+            }
+        });
+
+        $exceptions->render(function (InvalidSignatureException $e, Request $request) use ($laApi) {
+            if ($laApi($request)) {
+                return response()->json(['message' => 'Liên kết đã hết hạn hoặc không hợp lệ.', 'code' => 'INVALID_SIGNATURE'], 403);
             }
         });
 

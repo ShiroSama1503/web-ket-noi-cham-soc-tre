@@ -142,6 +142,7 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 14 | **Escrow**: `don_dat_lich` thêm `phuong_thuc_thanh_toan`, `trang_thai_tam_giu`, `so_tien_da_tra`, hạn thanh toán, phí nền tảng & thực nhận (snapshot), phí hủy / tiền hoàn; trạng thái đơn thêm `DISPUTED` | Tạm giữ tiền trung gian, giải ngân sau khi hoàn thành (09) |
 | 15 | **Ví**: `nguoi_dung.so_du_vi` + bảng `bien_dong_vi`; `phu_huynh` thêm nơi nhận tiền hoàn + tài khoản ngân hàng | Hoàn tiền vào ví, bảo lưu số dư, thu nhập người giữ trẻ (thay thuật toán phân bổ rút tiền cũ) |
 | 16 | Bảng `khieu_nai`; `giao_dich_thanh_toan` thêm loại `THANH_TOAN_TOAN_BO, BOI_THUONG_HUY, RUT_TIEN, NAP_VI`, `GIAI_NGAN` đổi nghĩa thành giải ngân escrow | Khiếu nại, chính sách hủy, đối soát (09 §9) |
+| 17 | `nguoi_giu_tre` thêm `ly_do_huy_xac_minh`, `admin_huy_xac_minh_id`, `thoi_diem_huy_xac_minh` (migration `2026_11_11_000001`) | Admin hủy xác minh KYC kèm lý do, không gắn với giấy tờ nào (03 §5.3) |
 
 ---
 
@@ -231,6 +232,9 @@ CHECK: `phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL`.
 | dat_truoc_toi_thieu_gio | smallint | NN default 3, CHECK 0..72 — phải đặt trước giờ bắt đầu ít nhất N giờ |
 | dat_truoc_toi_da_tuan | smallint | NN default 8, CHECK 1..12 — chỉ nhận đặt trong N tuần tới |
 | nghi_giua_ca_phut | smallint | NN default 30, CHECK 0..120, bội số 15 — thời gian di chuyển/nghỉ bắt buộc giữa 2 ca đã nhận |
+| ly_do_huy_xac_minh | text | null — lý do admin hủy xác minh (VERIFIED → REJECTED); xóa khi nộp lại hồ sơ |
+| admin_huy_xac_minh_id | bigint | FK→users SET NULL, null |
+| thoi_diem_huy_xac_minh | timestamptz | null |
 | timestamps | | |
 
 Index tìm kiếm: `(trang_thai_kyc, tinh_thanh_id, phuong_xa_id, diem_danh_gia_tb DESC)`.
@@ -541,7 +545,10 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 0019_create_thong_bao
 0020_create_bien_dong_vi
 0021_create_khieu_nai
+2026_11_11_000001_add_huy_xac_minh_to_nguoi_giu_tre   (thay đổi #17)
 ```
+
+Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.
 
 CHECK constraint và FK kép mà Blueprint không hỗ trợ trực tiếp thì viết bằng `DB::statement(...)` trong cùng migration. Mỗi migration phải có `down()` chạy được.
 

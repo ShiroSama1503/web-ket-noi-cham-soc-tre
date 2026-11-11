@@ -86,7 +86,9 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
   - Trái: ảnh CCCD mặt trước, mặt sau, các chứng chỉ (ảnh hiển thị trực tiếp bằng URL ký 60 giây; PDF mở tab mới), phóng to được.
   - Phải: thông tin ứng viên để đối chiếu — họ tên, email, SĐT, khu vực, kinh nghiệm, kỹ năng khai báo, giới thiệu.
   - Mỗi giấy tờ có nút **"Duyệt"** (xanh, xác nhận "Xác nhận duyệt giấy tờ") và **"Từ chối"** (đỏ, modal "Từ chối giấy tờ xác minh" — lý do bắt buộc ≤2000, có gợi ý: *Bằng cấp chưa công chứng*, *CCCD mờ, không đọc được*, *Thông tin không khớp*, *Giấy tờ hết hạn*).
-  - Header action **"Phê duyệt tất cả & Cấp Verified Badge"** (duyệt mọi giấy tờ PENDING trong 1 transaction).
+  - Header action **"Phê duyệt tất cả & Cấp Verified Badge"** (duyệt mọi giấy tờ PENDING trong 1 transaction) — `KycService::duyetTatCa()`.
+  - Header action **"Hủy xác minh"** (đỏ, chỉ SUPER_ADMIN/ADMIN, chỉ hiện khi VERIFIED): modal lý do bắt buộc ≤2000 → `KycService::huyXacMinh()`. Không đổi trạng thái giấy tờ; hiển thị lý do + người hủy + thời điểm trên trang.
+  - Các nút gọi `KycService::duyet()` / `tuChoi()`; ảnh lấy bằng `KycService::urlXemGiayTo()` (URL ký 60 giây).
   - Chỉ hiện nút với giấy tờ PENDING. Logic duyệt và tính lại trạng thái KYC: **03_NGHIEP_VU §5.3** (dùng chung `KycService`).
 - Không bao giờ hiển thị đường dẫn công khai tới file KYC.
 

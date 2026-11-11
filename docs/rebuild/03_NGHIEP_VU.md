@@ -151,7 +151,7 @@ NOT_SUBMITTED ──nộp hồ sơ──► PENDING ──admin duyệt đủ─
 - Bắt buộc: `cccd_front`, `cccd_back` — jpg/jpeg/png, **≤ 5 MB** mỗi file.
 - Tùy chọn: `certificates[]` — jpg/jpeg/png/pdf, **≤ 10 MB** mỗi file. [SỬA] Bản cũ chỉ cho 1 chứng chỉ; bản mới cho **tối đa 5**, mỗi chứng chỉ có thể gắn với 1 kỹ năng (`ky_nang_nguoi_giu_tre_id`) và loại `BANG_CAP|CHUNG_CHI`.
 - Chỉ nộp được khi trạng thái là `NOT_SUBMITTED` hoặc `REJECTED`. Đang `PENDING`/`VERIFIED` → 409 *"Hồ sơ KYC hiện không thể gửi lại."*
-- Khi nộp lại sau REJECTED: **xóa các giấy tờ REJECTED cũ** (cả file trên disk) rồi lưu bộ mới; giấy tờ đã APPROVED giữ nguyên.
+- Khi nộp lại sau REJECTED: **nộp lại toàn bộ** — xóa **tất cả** giấy tờ cũ (kể cả đã APPROVED) và file của chúng, lưu bộ mới (vẫn bắt buộc đủ 2 mặt CCCD), xóa `ly_do_huy_xac_minh`. [Chốt 11/11/2026]
 - File lưu ở disk **private**: `kyc/{nguoi_giu_tre_id}/{uuid}.{ext}`. Lỗi giữa chừng → xóa các file đã lưu trong lần nộp này (rollback cả file lẫn DB).
 - Thành công → `trang_thai_kyc = PENDING`, mỗi giấy tờ `trang_thai_duyet = PENDING`.
 
@@ -165,13 +165,15 @@ Thực hiện từng giấy tờ, trong transaction, khóa dòng (`lockForUpdate
   2. Ngược lại, nếu **mọi** giấy tờ đều `APPROVED` **và** có đủ `CCCD_MAT_TRUOC` + `CCCD_MAT_SAU` đã duyệt → `VERIFIED`.
   3. Còn lại → `PENDING`.
 - [MỚI] Tạo `thong_bao` cho người giữ trẻ khi VERIFIED (*"Hồ sơ của bạn đã được xác minh"*) hoặc REJECTED (kèm lý do).
-- [MỚI] Admin có thể hủy xác minh (VERIFIED → REJECTED) kèm lý do — chỉ SUPER_ADMIN/ADMIN.
+- [MỚI] Admin có thể **hủy xác minh** (VERIFIED → REJECTED) kèm lý do bắt buộc (≤2000) — chỉ SUPER_ADMIN/ADMIN. Lý do lưu ở `nguoi_giu_tre.ly_do_huy_xac_minh`, **không** gắn với giấy tờ nào (giấy tờ giữ nguyên trạng thái). Gửi thông báo `KYC_BI_TU_CHOI`. Người giữ trẻ phải nộp lại toàn bộ hồ sơ (§5.2). [Chốt 11/11/2026]
+- Quyền duyệt/từ chối/xem file: SUPER_ADMIN, ADMIN, MODERATOR (06 §1); FINANCE và admin `is_active = false` → 403. Toàn bộ logic ở `KycService` (Filament chỉ gọi service).
 
 ### 5.4. Xem file KYC
-Chỉ admin có quyền (SUPER_ADMIN, ADMIN, MODERATOR) mở được, qua **URL ký có thời hạn 60 giây** (`Storage::temporaryUrl` trên disk private local, route `storage.private` có middleware `signed`). Người giữ trẻ xem lại danh sách giấy tờ của mình (tên, loại, trạng thái, lý do từ chối), **không** cần xem lại ảnh.
+Chỉ admin có quyền (SUPER_ADMIN, ADMIN, MODERATOR) mở được, qua **URL ký có thời hạn 60 giây** do `KycService::urlXemGiayTo()` → `PrivateFileService::signedUrl()` sinh ra, trỏ tới route `GET /api/files/private/{path}` có middleware `signed` (04 §2.14). Disk private **không** tự phục vụ file (`serve = false`), không dùng `Storage::temporaryUrl`. [Chốt 11/11/2026] Người giữ trẻ xem lại danh sách giấy tờ của mình (tên, loại, trạng thái, lý do từ chối), **không** cần xem lại ảnh.
 
 ### 5.5. Ảnh hưởng của KYC
 - Chưa `VERIFIED`: không xuất hiện ở tìm kiếm, không nhận được đơn. Vẫn được chỉnh hồ sơ, kỹ năng, bảng giá, thời gian làm việc để chuẩn bị.
+- Mất `VERIFIED` (bị từ chối / hủy xác minh) khi đang có đơn: **đơn đã có giữ nguyên** và vẫn chạy tiếp; chỉ chặn nhận đơn mới (§8.2 bước 3). Admin xử lý từng trường hợp nếu cần (hủy đơn & hoàn 100%). [Chốt 11/11/2026]
 - Dashboard người giữ trẻ hiển thị rõ: *Chưa nộp* / *Đang chờ duyệt — dự kiến 24 giờ làm việc* / *Đã xác minh* / *Bị từ chối — xem lý do và nộp lại*.
 
 ---

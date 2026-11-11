@@ -46,6 +46,7 @@ class NguoiGiuTre extends Model
             'dat_truoc_toi_da_tuan' => 'integer',
             'nghi_giua_ca_phut' => 'integer',
             'so_tai_khoan_ma_hoa' => 'encrypted',
+            'thoi_diem_huy_xac_minh' => 'datetime',
         ];
     }
 
@@ -69,6 +70,11 @@ class NguoiGiuTre extends Model
     public function phuongXa(): BelongsTo
     {
         return $this->belongsTo(PhuongXa::class);
+    }
+
+    public function adminHuyXacMinh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'admin_huy_xac_minh_id');
     }
 
     public function kyNang(): HasMany
