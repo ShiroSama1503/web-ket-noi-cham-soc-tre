@@ -7,6 +7,7 @@ npm install
 cp .env.example .env.local   # LARAVEL_API_URL trỏ tới backend
 npm run dev                  # http://localhost:3000
 npm run lint && npm run typecheck && npm run build
+npm run test:e2e             # Smoke E2E caregiver (cần Chromium của Playwright)
 ```
 
 | Thư mục | Nội dung |

@@ -31,3 +31,4 @@ Thumbs.db
 /backend/laravel/database/migrations/0001_01_01_000000_create_users_table.php
 /backend/laravel/database/migrations/0001_01_01_000001_create_cache_table.php
 /backend/laravel/database/migrations/0001_01_01_000002_create_jobs_table.php
+docs/rebuild/BAO_CAO_DUONG_HONG_PHUC.md

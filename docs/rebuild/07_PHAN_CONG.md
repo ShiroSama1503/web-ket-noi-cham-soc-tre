@@ -119,7 +119,8 @@
 - [x] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
 
 **E. Kiểm thử & bàn giao (tuần 5–6)**
-- [ ] E2E luồng người giữ trẻ (08 §4). Kiểm thử KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng.
+- [x] Smoke E2E caregiver: đăng nhập, điều hướng các màn hình chính, đăng xuất và chặn truy cập sau khi hết phiên (`frontend/e2e/caregiver.spec.ts`).
+- [ ] E2E nghiệp vụ người giữ trẻ (08 §4): kiểm thử KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng và toàn bộ vòng đời ca.
 - [x] Ghi rõ phần nào là polling (không gọi là realtime): chuông thông báo 60 giây, danh sách chat 15 giây, tin nhắn 5 giây, nhật ký ca 60 giây (`hooks/usePolling.ts`, dừng khi tab ẩn).
 
 ### 2.4. Hoàng Việt Trung — Filament Admin & QA
