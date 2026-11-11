@@ -5,7 +5,7 @@ Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so s
 | Phần | Công nghệ | Thư mục |
 |---|---|---|
 | Backend API + Admin | Laravel 13, Sanctum, Filament v5, PostgreSQL 16 | [`backend/`](backend/) |
-| Frontend | Next.js 16 (đang dựng) | `frontend/` |
+| Frontend | Next.js 16, React 19, Tailwind 4 | [`frontend/`](frontend/) |
 | Hạ tầng local | Docker: PostgreSQL + Mailpit | [`docker-compose.yml`](docker-compose.yml) |
 | Tài liệu (nguồn sự thật) | | [`docs/rebuild/`](docs/rebuild/README.md) |
 | Bộ request API (Bruno) | | [`docs/api/`](docs/api/README.md) |
@@ -30,12 +30,19 @@ php artisan serve --host=127.0.0.1 --port=8000
 # 3. Tiến trình nền (2 terminal riêng, trong backend/)
 php artisan queue:work       # email xác nhận / đặt lại mật khẩu, thông báo chuông admin
 php artisan schedule:work    # tự hủy đơn quá hạn, tự hoàn tất & giải ngân, nhắc thanh toán, đối soát...
+
+# 4. Frontend (Node.js ≥ 20)
+cd frontend
+npm install
+cp .env.example .env.local      # Windows PowerShell: copy .env.example .env.local
+npm run dev                     # http://localhost:3000
 ```
 
 Kiểm tra:
 - API: <http://127.0.0.1:8000/api/health> → `{"status":"ok","database":"connected"}`
 - Admin: <http://127.0.0.1:8000/admin> — `superadmin@carenest.local` / `Password@12345`
 - Email (Mailpit): <http://localhost:8025>
+- Web: <http://localhost:3000> — trình duyệt chỉ gọi `/api/backend/*` (proxy Next gắn token từ cookie httpOnly), không gọi thẳng Laravel
 - Tài khoản app demo: `parent1@demo.local`, `caregiver1@demo.local` / `Demo@123456` — xem [`docs/api/README.md`](docs/api/README.md)
 
 ## Kiểm thử
@@ -44,6 +51,9 @@ Kiểm tra:
 cd backend
 ./vendor/bin/pint --test     # định dạng code
 php artisan test             # chạy trên DB thật carenest_test (không dùng SQLite)
+
+cd frontend
+npm run lint && npm run typecheck && npm run build
 ```
 
 CI GitHub Actions ([`.github/workflows/backend.yml`](.github/workflows/backend.yml)) chạy cả hai trên mỗi push / PR.

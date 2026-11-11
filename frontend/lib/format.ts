@@ -1,0 +1,64 @@
+/**
+ * Định dạng hiển thị chung (03 §15). Ngày giờ luôn hiển thị theo giờ Việt Nam.
+ * Backend trả ISO-8601 có offset (VD "2026-11-20T08:00:00+07:00").
+ */
+import { THU } from "./labels";
+
+const TZ = "Asia/Ho_Chi_Minh";
+const tien = new Intl.NumberFormat("vi-VN");
+
+/** 120000 → "120.000 đ" */
+export function formatMoney(soTien: number | null | undefined): string {
+  return soTien == null ? "—" : `${tien.format(soTien)} đ`;
+}
+
+const dinhDangNgayGio = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+});
+const dinhDangNgay = new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
+const dinhDangGio = new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+
+function phan(dinhDang: Intl.DateTimeFormat, iso: string): Record<string, string> {
+  return Object.fromEntries(dinhDang.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+}
+
+/** → "20/11/2026 08:00" */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const p = phan(dinhDangNgayGio, iso);
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+
+/** → "20/11/2026"; nhận cả "YYYY-MM-DD" */
+export function formatDate(isoOrDate: string | null | undefined): string {
+  if (!isoOrDate) return "—";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) {
+    const [y, m, d] = isoOrDate.split("-");
+    return `${d}/${m}/${y}`;
+  }
+  const p = phan(dinhDangNgay, isoOrDate);
+  return `${p.day}/${p.month}/${p.year}`;
+}
+
+/** → "08:00" */
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const p = phan(dinhDangGio, iso);
+  return `${p.hour}:${p.minute}`;
+}
+
+/** ISO 1..7 → "Thứ Hai" … "Chủ Nhật" */
+export function weekdayName(thu: number): string {
+  return THU[thu]?.day ?? "";
+}
+
+/** "4.9 ★ (42 nhận xét)" | "Chưa có đánh giá" */
+export function formatRating(diem: number, soLuot: number): string {
+  return soLuot > 0 ? `${diem.toFixed(1)} ★ (${soLuot} nhận xét)` : "Chưa có đánh giá";
+}
+
+/** Chữ cái đầu cho avatar: "Nguyễn Thị An" → "NA" */
+export function initials(hoTen: string): string {
+  const tu = hoTen.trim().split(/\s+/);
+  return ((tu[0]?.[0] ?? "") + (tu.length > 1 ? tu[tu.length - 1][0] : "")).toUpperCase();
+}

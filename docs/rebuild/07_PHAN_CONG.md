@@ -67,15 +67,15 @@
 ### 2.2. Nguyễn Lại Trung Cần — Frontend Phụ huynh
 
 **A. Nền tảng UI dùng chung (tuần 1 — chặn các bạn khác nên làm trước)**
-- [ ] Next.js 16 + TS strict + Tailwind v4, design tokens & font (05 §2).
-- [ ] Component `ui/` (05 §3): Button, Input, Select, Textarea, Card, Badge, StatusPill, KycBadge, SkillTag, AllergyAlert, MedicalNote, ConfirmDialog, Toast, Stepper, StarRating, Empty/Error/Loading, Money.
-- [ ] `lib/api.ts`, `lib/format.ts`, `lib/labels.ts`, `lib/types.ts` (cùng Hồng Phúc review).
-- [ ] Route handler `/api/session`, proxy `/api/backend/[...path]`, `middleware.ts`.
-- [ ] Layout: AppTaskbar (desktop) + thanh tab dưới (mobile), Footer, chuông thông báo (UI; dữ liệu do Hồng Phúc nối polling).
+- [x] Next.js 16 + TS strict + Tailwind v4, design tokens & font (05 §2).
+- [x] Component `ui/` (05 §3): Button, Input, Select, Textarea, Card, Badge, StatusPill, KycBadge, SkillTag, AllergyAlert, MedicalNote, ConfirmDialog, Toast, Stepper, StarRating, Empty/Error/Loading, Money.
+- [x] `lib/api.ts`, `lib/format.ts`, `lib/labels.ts`, `lib/types.ts` (cùng Hồng Phúc review).
+- [x] Route handler `/api/session`, proxy `/api/backend/[...path]`, `proxy.ts` (Next 16 đổi tên từ `middleware.ts`).
+- [x] Layout: AppTaskbar (desktop) + thanh tab dưới (mobile), Footer, chuông thông báo (UI; dữ liệu do Hồng Phúc nối polling).
 
 **B. Công khai & xác thực (tuần 1–2)**
-- [ ] Trang chủ 3 phần (05 §5.1) với dữ liệu thật.
-- [ ] Đăng nhập, đăng ký 2 bước, quên/đặt lại mật khẩu, xử lý mọi mã lỗi.
+- [x] Trang chủ 3 phần (05 §5.1) với dữ liệu thật.
+- [x] Đăng nhập, đăng ký 2 bước, quên/đặt lại mật khẩu, xử lý mọi mã lỗi.
 
 **C. Hồ sơ & tìm kiếm (tuần 2)**
 - [ ] `/parent/profile`, `/parent/children` (modal, soft delete, cảnh báo dị ứng).

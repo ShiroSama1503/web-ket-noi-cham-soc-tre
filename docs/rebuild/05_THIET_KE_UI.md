@@ -97,7 +97,7 @@
 
 ### 4.3. Bảo vệ route
 - **Lưu phiên** (chi tiết ở 01_KIEN_TRUC §4): token Sanctum nằm trong cookie **httpOnly** `carenest_token` + cookie thường `carenest_role`. JavaScript trình duyệt **không** đọc được token.
-- **Next.js `middleware.ts`** [MỚI]: vào `/parent/*` hoặc `/caregiver/*` mà không có cookie token → `/auth/login?redirect=<path>`. Sai vai trò → về trang chủ của vai trò.
+- **Next.js `proxy.ts`** [MỚI] (Next 16 đổi tên `middleware.ts` → `proxy.ts`): vào `/parent/*` hoặc `/caregiver/*` mà không có cookie token → `/auth/login?redirect=<path>`. Sai vai trò → về trang chủ của vai trò.
 - Mọi lời gọi API từ trình duyệt đi qua 1 helper `apiFetch()` duy nhất, gọi tới **proxy Next.js** `/api/backend/<path>`; proxy đọc cookie và gắn `Authorization: Bearer` rồi chuyển tiếp sang Laravel. Timeout 20 giây; gặp 401 thì xóa phiên và về login. Lỗi mạng → "Không kết nối được máy chủ. Vui lòng kiểm tra backend đang chạy hoặc kết nối mạng, rồi thử lại." + nút "Thử lại".
 - Đây chỉ là trải nghiệm; backend vẫn kiểm tra quyền mọi request.
 - Sau đăng nhập: PH → `/parent/search`, GT → `/caregiver`. `?redirect=` chỉ được dùng nếu thuộc đúng phân hệ của vai trò.

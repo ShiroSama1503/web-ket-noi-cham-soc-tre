@@ -39,7 +39,7 @@ Phạm vi MVP và trạng thái từng chức năng: xem **07_PHAN_CONG.md §4**
      ▼                          ▼
  Next.js :3000             Filament Admin :8000/admin
   ├─ Server Components ──┐       (session cookie, bảng users)
-  ├─ middleware.ts (chặn route theo cookie vai trò)
+  ├─ proxy.ts (chặn route theo cookie vai trò — Next 16 đổi tên từ middleware.ts)
   └─ /api/backend/[...path]  (proxy, gắn Bearer từ cookie httpOnly)
                          │
                          ▼
@@ -115,7 +115,7 @@ carenest/
     │   └── api/{session,backend/[...path]}/route.ts
     ├── components/{ui,layout,booking,caregiver,parent}/
     ├── lib/{api.ts, format.ts, booking.ts, labels.ts, types.ts}
-    └── middleware.ts
+    └── proxy.ts                    # bảo vệ route (Next 16: middleware.ts đổi tên thành proxy.ts)
 ```
 
 `lib/labels.ts` chứa **mọi** bảng nhãn tiếng Việt cho enum (trạng thái đơn, KYC, loại dịch vụ, đơn vị tính, mức độ, nhóm kỹ năng, loại nhật ký…) — một nguồn duy nhất, không lặp ở từng trang (bản cũ lặp nhiều nơi và lệch nhau).
