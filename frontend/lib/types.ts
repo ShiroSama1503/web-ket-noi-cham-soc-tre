@@ -330,7 +330,7 @@ export interface Earnings {
     so_du_kha_dung: number;
     dang_tam_giu: number;
     cho_rut: number;
-    thang: { so_ca: number; thu_lao_gop: number; phi_nen_tang: number; boi_thuong_huy: number; thuc_nhan: number };
+    thang: { thang: string; so_ca: number; thu_lao_gop: number; phi_nen_tang: number; boi_thuong_huy: number; thuc_nhan: number };
   };
   weekly: { week_start: string; thuc_nhan: number }[];
   transactions: {
@@ -341,6 +341,7 @@ export interface Earnings {
     thu_lao: number;
     phi_nen_tang: number;
     thuc_nhan: number;
+    trang_thai?: TrangThaiDon;
     trang_thai_tam_giu: TrangThaiTamGiu;
   }[];
 }
@@ -457,4 +458,71 @@ export interface Dispute {
   ly_do_quyet_dinh: string | null;
   thoi_diem_giai_quyet: string | null;
   created_at: string;
+}
+
+/** 04 §2.8 */
+export interface DailyLog {
+  id: number;
+  don_dat_lich_id: number;
+  loai_nhat_ky: LoaiNhatKy;
+  nhan_loai: string;
+  noi_dung: string;
+  thoi_diem: string;
+  nguoi_gui: string;
+  tep: { id: number; loai_tep: string; url: string; ten_tep_goc: string | null }[];
+}
+
+/** 04 §2.12 */
+export interface Conversation {
+  id: number;
+  don_dat_lich_id: number | null;
+  doi_phuong: { ten: string; anh_dai_dien_url: string | null; dang_truc_tuyen: boolean };
+  tin_cuoi: { loai_tin_nhan: string; noi_dung: string | null; la_cua_toi: boolean; created_at: string } | null;
+  so_chua_doc: number;
+  updated_at: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  la_cua_toi: boolean;
+  loai_tin_nhan: "TEXT" | "IMAGE" | string;
+  noi_dung: string | null;
+  anh_url: string | null;
+  da_doc_luc: string | null;
+  created_at: string;
+}
+
+/** 04 §2.7 */
+export interface WalletInfo {
+  so_du_vi: number;
+  dang_tam_giu: number;
+  cho_rut: number;
+  bank: { ten_ngan_hang: string | null; chu_tai_khoan: string | null; so_tai_khoan_masked: string | null; has_account_number: boolean };
+  noi_nhan_hoan_tien?: "VI" | "NGAN_HANG";
+}
+
+export interface WalletTx {
+  id: number;
+  loai: string;
+  nhan: string;
+  so_tien: number;
+  so_du_sau: number;
+  don_dat_lich_id: number | null;
+  ghi_chu: string | null;
+  created_at: string;
+}
+
+/** 04 §2.11 — GET /reviews/mine */
+export interface MyReview {
+  id: number;
+  diem_tong: number;
+  diem_an_toan: number;
+  diem_chuyen_mon: number;
+  diem_thai_do: number;
+  nhan_xet: string | null;
+  don_dat_lich_id: number | null;
+  lich_dinh_ky_id: number | null;
+  created_at: string;
+  ten_nguoi_giu_tre: string;
+  ten_phu_huynh: string;
 }

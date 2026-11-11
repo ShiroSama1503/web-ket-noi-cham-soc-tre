@@ -241,7 +241,7 @@ function SeriesPendingCard({ s, onDone }: { s: Series; onDone: (m: string) => vo
           </span>
         ))}
       </div>
-      <p className="mt-3 text-slate-700">Tổng thù lao dự kiến cả chuỗi: <Money value={tongNhan || null} className="text-green-700" /> <span className="text-sm text-slate-500">(thực nhận sau phí)</span></p>
+      <p className="mt-3 text-slate-700">Tổng thù lao dự kiến cả chuỗi: <Money value={tongNhan || null} tone="duong" /> <span className="text-sm text-slate-500">(thực nhận sau phí)</span></p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={() => { setLoi(undefined); setMo("accept"); }}>Chấp nhận cả lịch</Button>
         <Button variant="dangerSoft" onClick={() => { setLoi(undefined); setMo("reject"); }}>Từ chối</Button>

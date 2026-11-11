@@ -88,7 +88,7 @@ export function CaregiverOverview() {
         <Kpi
           icon={<Coins className="size-6" />}
           nhan="Thu nhập tháng này"
-          giaTri={thuNhap.data ? <Money value={thuNhap.data.data.summary.thang.thuc_nhan} className="text-green-700" /> : null}
+          giaTri={thuNhap.data ? <Money value={thuNhap.data.data.summary.thang.thuc_nhan} tone="duong" /> : null}
           href="/caregiver/earnings"
           mau="green"
         />

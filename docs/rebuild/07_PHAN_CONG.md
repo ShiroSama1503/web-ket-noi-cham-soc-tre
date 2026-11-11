@@ -90,7 +90,7 @@
 **E. Sau đặt lịch (tuần 4)**
 - [ ] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
 - [ ] `/parent/reviews` 3 tiêu chí.
-- [ ] `/parent/chat` (dùng component chat chung của Hồng Phúc).
+- [x] `/parent/chat` (dùng component chat chung của Hồng Phúc).
 
 **F. Kiểm thử & bàn giao (tuần 5–6)**
 - [ ] Test component quan trọng (wizard đặt lịch, tính tiền hiển thị, bộ lọc).
@@ -114,13 +114,13 @@
 - [x] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
 
 **D. Ca làm & thu nhập (tuần 4)**
-- [ ] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.
-- [ ] `/caregiver/earnings` (số dư khả dụng / đang tạm giữ / chờ rút, thù lao – phí – thực nhận, biểu đồ, lịch sử ví, rút tiền); trên thẻ yêu cầu: thực nhận sau phí, trạng thái thanh toán của phụ huynh, khóa "Bắt đầu ca" khi chưa đủ tiền, "Hủy ca này", "Phụ huynh không có mặt", phản hồi khiếu nại.
-- [ ] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
+- [x] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.
+- [x] `/caregiver/earnings` (số dư khả dụng / đang tạm giữ / chờ rút, thù lao – phí – thực nhận, biểu đồ, lịch sử ví, rút tiền); trên thẻ yêu cầu: thực nhận sau phí, trạng thái thanh toán của phụ huynh, khóa "Bắt đầu ca" khi chưa đủ tiền, "Hủy ca này", "Phụ huynh không có mặt", phản hồi khiếu nại.
+- [x] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
 
 **E. Kiểm thử & bàn giao (tuần 5–6)**
 - [ ] E2E luồng người giữ trẻ (08 §4). Kiểm thử KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng.
-- [ ] Ghi rõ phần nào là polling (không gọi là realtime).
+- [x] Ghi rõ phần nào là polling (không gọi là realtime): chuông thông báo 60 giây, danh sách chat 15 giây, tin nhắn 5 giây, nhật ký ca 60 giây (`hooks/usePolling.ts`, dừng khi tab ẩn).
 
 ### 2.4. Hoàng Việt Trung — Filament Admin & QA
 
