@@ -11,13 +11,13 @@ export function useApi<T>(path: string | null, query?: ApiOptions["query"]) {
   const khoaQuery = JSON.stringify(query ?? {});
   const [lan, setLan] = useState(0);
   const key = path === null ? null : `${path}?${khoaQuery}#${lan}`;
-  const [kq, setKq] = useState<{ key: string; data?: T; error?: string } | null>(null);
+  const [kq, setKq] = useState<{ key: string; data?: T; error?: string; at?: number } | null>(null);
 
   useEffect(() => {
     if (path === null || key === null) return;
     const ac = new AbortController();
     apiFetch<T>(path, { query: JSON.parse(khoaQuery), signal: ac.signal })
-      .then((data) => setKq({ key, data }))
+      .then((data) => setKq({ key, data, at: Date.now() }))
       .catch((e) => {
         if (!ac.signal.aborted) setKq({ key, error: e instanceof ApiError ? e.message : "Không tải được dữ liệu." });
       });
@@ -36,6 +36,8 @@ export function useApi<T>(path: string | null, query?: ApiOptions["query"]) {
     error: hienTai ? kq?.error : undefined,
     loading: path !== null && !hienTai && kq?.data === undefined,
     refreshing: path !== null && !hienTai,
+    /** Thời điểm (ms) nhận dữ liệu gần nhất — để hiện "lần tải gần nhất". */
+    loadedAt: kq?.at,
     reload,
     setData,
   };

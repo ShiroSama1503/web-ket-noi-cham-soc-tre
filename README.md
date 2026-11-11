@@ -81,8 +81,11 @@ cd backend
 php artisan test             # chạy trên DB thật carenest_test (không dùng SQLite)
 
 cd frontend
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm test && npm run build
+npm run test:e2e             # Playwright — cần backend seed sạch, xem docs/rebuild/08_KIEM_THU.md §4
 ```
+
+Ảnh màn hình & mô tả chức năng cho báo cáo: [docs/bao-cao/](docs/bao-cao/README.md).
 
 CI GitHub Actions ([`.github/workflows/backend.yml`](.github/workflows/backend.yml)) chạy cả hai trên mỗi push / PR.
 

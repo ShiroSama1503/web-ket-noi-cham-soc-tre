@@ -92,14 +92,7 @@ export function ParentBookingsView() {
 
 interface CardProps { taiKhoan: PaymentAccount | null; soDuVi: number; coNganHang: boolean; onDone: (m: string) => void }
 
-function BookingCard({ b: dau, noiBat, taiKhoan, soDuVi, coNganHang, now, onDone }: CardProps & { b: Booking; noiBat: boolean; now: number | null }) {
-  const [ct, setCt] = useState<Booking | null>(null);
-  useEffect(() => {
-    const ac = new AbortController();
-    apiFetch<{ data: Booking }>(`bookings/${dau.id}`, { signal: ac.signal }).then((r) => setCt(r.data)).catch(() => undefined);
-    return () => ac.abort();
-  }, [dau.id, dau.trang_thai, dau.so_tien_da_tra]);
-  const b = ct ?? dau;
+function BookingCard({ b, noiBat, taiKhoan, soDuVi, coNganHang, now, onDone }: CardProps & { b: Booking; noiBat: boolean; now: number | null }) {
   const t = TRANG_THAI_DON[b.trang_thai];
   const k = b.khoan_can_tra;
 
@@ -136,7 +129,7 @@ function BookingCard({ b: dau, noiBat, taiKhoan, soDuVi, coNganHang, now, onDone
 
       {b.trang_thai === "WAITING_PARENT_CONFIRMATION" && (
         <div className="rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-4 text-indigo-950">
-          <p className="font-bold">Ca đã kết thúc{b.history?.length ? ` lúc ${formatTime(b.history[b.history.length - 1].created_at)}` : ""}. Vui lòng xác nhận{b.han_khieu_nai ? ` trước ${formatDateTime(b.han_khieu_nai)}` : ""}.</p>
+          <p className="font-bold">Ca đã kết thúc{b.han_khieu_nai ? ` lúc ${formatTime(new Date(new Date(b.han_khieu_nai).getTime() - 24 * 3600_000).toISOString())}` : ""}. Vui lòng xác nhận{b.han_khieu_nai ? ` trước ${formatDateTime(b.han_khieu_nai)}` : ""}.</p>
           <p className="text-sm">Không xác nhận và không báo sự cố thì sau 24 giờ CareNest tự chuyển tiền cho người giữ trẻ.</p>
         </div>
       )}
@@ -156,7 +149,7 @@ function BookingCard({ b: dau, noiBat, taiKhoan, soDuVi, coNganHang, now, onDone
         />
       )}
 
-      {b.can ? <ParentBookingActions b={b} coNganHang={coNganHang} onDone={onDone} /> : <Skeleton className="h-12 w-72" />}
+      <ParentBookingActions b={b} coNganHang={coNganHang} onDone={onDone} />
     </article>
   );
 }

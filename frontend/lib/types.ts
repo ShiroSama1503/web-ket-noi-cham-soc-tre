@@ -573,3 +573,22 @@ export interface PayResult {
 }
 
 export type ParentBookingList = Paginated<Booking> & { payment_account: PaymentAccount; so_du_vi: number };
+
+/** 04 §2.11 — GET /contracts */
+export interface Contract {
+  loai: "DON_LE" | "DINH_KY";
+  id: number;
+  ma: string;
+  nguoi_giu_tre: { id: number; ten: string; anh_dai_dien_url: string | null };
+  ten_goi_dich_vu: string;
+  ten_tre: string;
+  tu: string;
+  den: string;
+  so_buoi_hoan_thanh: number;
+  tong_tien: number;
+  trang_thai_chuoi: string | null;
+  ket_thuc_luc: string | null;
+  han_danh_gia: string | null;
+  danh_gia: { id: number; diem_tong: number; diem_an_toan: number; diem_chuyen_mon: number; diem_thai_do: number; nhan_xet: string | null; created_at: string } | null;
+  co_the_danh_gia: boolean;
+}

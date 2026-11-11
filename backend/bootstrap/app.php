@@ -31,6 +31,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'app.role' => EnsureAppRole::class,
         ]);
 
+        // Frontend Next là reverse proxy: tin X-Forwarded-For của nó để $request->ip() là IP người dùng thật
+        // (giới hạn đăng ký / quên mật khẩu / khóa đăng nhập theo IP). Chỉ tin địa chỉ khai báo — mặc định localhost.
+        $middleware->trustProxies(
+            at: array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))),
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         // 04 §3: rate limit "api" 120 request/phút (định nghĩa trong AppServiceProvider).
         $middleware->throttleApi();
 

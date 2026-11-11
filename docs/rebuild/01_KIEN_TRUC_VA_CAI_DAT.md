@@ -137,6 +137,8 @@ APP_TIMEZONE=UTC
 APP_BUSINESS_TIMEZONE=Asia/Ho_Chi_Minh
 APP_LOCALE=vi
 FRONTEND_URL=http://localhost:3000
+TRUSTED_PROXIES=127.0.0.1,::1          # IP server Next (proxy /api/backend) — tin X-Forwarded-For để lấy IP người dùng thật
+API_RATE_LIMIT_PER_MINUTE=120           # 04 §3; chỉ nâng khi chạy E2E
 
 DB_CONNECTION=pgsql
 DB_HOST=127.0.0.1

@@ -6,6 +6,10 @@
 */
 
 return [
+
+    // 04 §3 — giới hạn request API / phút / người dùng (hoặc / IP khi chưa đăng nhập). E2E chạy rất nhanh nên có thể nâng tạm.
+    'api_rate_per_minute' => (int) env('API_RATE_LIMIT_PER_MINUTE', 120),
+
     'booking' => [
         'series_max_weeks' => (int) env('BOOKING_SERIES_MAX_WEEKS', 12),
         'min_minutes' => (int) env('BOOKING_MIN_MINUTES', 60),

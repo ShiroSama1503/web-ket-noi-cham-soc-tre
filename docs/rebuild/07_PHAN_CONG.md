@@ -88,14 +88,14 @@
 - [x] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
 
 **E. Sau đặt lịch (tuần 4)**
-- [ ] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
-- [ ] `/parent/reviews` 3 tiêu chí.
+- [x] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
+- [x] `/parent/reviews` 3 tiêu chí.
 - [x] `/parent/chat` (dùng component chat chung của Hồng Phúc).
 
 **F. Kiểm thử & bàn giao (tuần 5–6)**
-- [ ] Test component quan trọng (wizard đặt lịch, tính tiền hiển thị, bộ lọc).
-- [ ] E2E luồng phụ huynh (08 §4). Responsive 375/768/1280.
-- [ ] Ảnh chụp màn hình + mô tả chức năng cho báo cáo.
+- [x] Test component quan trọng (wizard đặt lịch, tính tiền hiển thị, bộ lọc) — Vitest `frontend/tests/unit/`.
+- [x] E2E luồng phụ huynh (08 §4). Responsive 375/768/1280.
+- [x] Ảnh chụp màn hình + mô tả chức năng cho báo cáo — `docs/bao-cao/`.
 
 ### 2.3. Dương Hồng Phúc — Frontend Người giữ trẻ & cập nhật trực tiếp
 
@@ -119,8 +119,8 @@
 - [x] Component chat dùng chung + `/caregiver/chat`; `/caregiver/reviews`.
 
 **E. Kiểm thử & bàn giao (tuần 5–6)**
-- [x] Smoke E2E caregiver: đăng nhập, điều hướng các màn hình chính, đăng xuất và chặn truy cập sau khi hết phiên (`frontend/e2e/caregiver.spec.ts`).
-- [ ] E2E nghiệp vụ người giữ trẻ (08 §4): kiểm thử KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng và toàn bộ vòng đời ca.
+- [x] Smoke E2E caregiver: đăng nhập, điều hướng các màn hình chính, đăng xuất và chặn truy cập sau khi hết phiên (`frontend/e2e/caregiver-smoke.spec.ts`).
+- [ ] E2E nghiệp vụ người giữ trẻ (08 §4): **đã có** vòng đời ca — khai báo thời gian làm việc → nhận đơn → ghi nhật ký → kết thúc ca → phụ huynh xác nhận (`frontend/e2e/caregiver.spec.ts`); **còn thiếu** KYC chưa duyệt, đơn bị hủy giữa chừng, lịch trùng.
 - [x] Ghi rõ phần nào là polling (không gọi là realtime): chuông thông báo 60 giây, danh sách chat 15 giây, tin nhắn 5 giây, nhật ký ca 60 giây (`hooks/usePolling.ts`, dừng khi tab ẩn).
 
 ### 2.4. Hoàng Việt Trung — Filament Admin & QA

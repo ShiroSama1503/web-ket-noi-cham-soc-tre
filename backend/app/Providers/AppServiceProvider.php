@@ -26,7 +26,11 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
+        // Đếm theo người dùng của token Sanctum (guard mặc định là `web` nên user() luôn null với API);
+        // chưa đăng nhập thì theo IP thật (qua TRUSTED_PROXIES). Trước đây mọi người dùng sau proxy Next
+        // chung 1 bộ đếm theo IP của server Next.
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('carenest.api_rate_per_minute', 120))
+            ->by(($id = $request->user('sanctum')?->getAuthIdentifier()) ? "user:{$id}" : 'ip:'.$request->ip()));
 
         RateLimiter::for('register', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
 

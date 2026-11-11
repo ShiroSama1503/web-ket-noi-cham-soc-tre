@@ -1,52 +1,41 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { dangNhap, hopThoai } from "./helpers";
 
-const email = process.env.CAREGIVER_EMAIL ?? "caregiver1@demo.local";
-const password = process.env.CAREGIVER_PASSWORD ?? "Demo@123456";
+/** 08 §4 caregiver.spec: khai báo thời gian làm việc → chấp nhận đơn → ghi nhật ký → kết thúc ca. */
+test("người giữ trẻ: thời gian làm việc, nhận đơn, nhật ký, kết thúc ca", async ({ page }) => {
+  await dangNhap(page, "caregiver1@demo.local");
+  await expect(page.getByText("Hoàn thiện hồ sơ")).toBeVisible();
 
-async function dangNhap(page: Page) {
-  await page.goto("/auth/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("textbox", { name: "Mật khẩu" }).fill(password);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page).toHaveURL(/\/caregiver$/);
-}
+  await page.goto("/caregiver/calendar");
+  await page.getByRole("button", { name: /Sáng 07:00/ }).click();
+  await page.getByRole("button", { name: "Lưu thời gian làm việc" }).click();
+  await expect(page.getByText(/Đã cập nhật thời gian làm việc/)).toBeVisible();
 
-test.describe("luồng người giữ trẻ", () => {
-  test("đăng nhập và hiển thị điều hướng caregiver", async ({ page }) => {
-    await dangNhap(page);
+  // Đơn #15 (seed) đang chờ
+  await page.goto("/caregiver/bookings");
+  await page.locator("#don-15").getByRole("button", { name: "Chấp nhận ca làm" }).click();
+  await hopThoai(page).getByRole("button", { name: "Chấp nhận", exact: true }).click();
+  await expect(page.getByText("Đã chấp nhận yêu cầu.").first()).toBeVisible();
 
-    await expect(page.getByRole("heading", { name: "Phạm Thu Hà" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toContainText("Yêu cầu đặt lịch");
-    await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
-  });
+  // Ca #14 (seed) đang diễn ra → ghi nhật ký có ảnh → kết thúc ca
+  await page.goto("/caregiver/daily-log?booking=14");
+  await expect(page.getByText("Đang trong ca")).toBeVisible();
+  await page.getByRole("button", { name: /Bữa ăn/ }).click();
+  await page.getByLabel(/Mô tả ngắn/).fill("Bé ăn hết khẩu phần cơm và uống sữa.");
+  await page.getByRole("button", { name: "Gửi nhật ký cho phụ huynh" }).click();
+  await expect(page.getByText("Đã gửi nhật ký cho phụ huynh!")).toBeVisible();
 
-  test("mở được các màn hình caregiver chính", async ({ page }) => {
-    await dangNhap(page);
+  await page.goto("/caregiver/bookings?tab=sap-toi");
+  await page.locator("#don-14").getByRole("button", { name: "Kết thúc ca" }).click();
+  await hopThoai(page).getByRole("button", { name: "Kết thúc ca" }).click();
+  await expect(page.getByText(/kết thúc ca/i).first()).toBeVisible();
 
-    const routes = [
-      ["/caregiver/profile", "Hồ sơ"],
-      ["/caregiver/calendar", "Lịch làm việc"],
-      ["/caregiver/bookings", "Chờ xử lý"],
-      ["/caregiver/daily-log", "Nhật ký ca làm"],
-      ["/caregiver/earnings", "Thu nhập & Ví"],
-      ["/caregiver/kyc", "Xác thực hồ sơ"],
-      ["/caregiver/chat", "Tin nhắn"],
-      ["/caregiver/reviews", "Đánh giá"],
-    ] as const;
-
-    for (const [route, text] of routes) {
-      await page.goto(route);
-      await expect(page).toHaveURL(new RegExp(`${route.replaceAll("/", "\\/")}(\\?.*)?$`));
-      await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
-    }
-  });
-
-  test("đăng xuất và chặn truy cập caregiver", async ({ page }) => {
-    await dangNhap(page);
-    await page.getByRole("button", { name: "Đăng xuất" }).click();
-
-    await expect(page).toHaveURL("/");
-    await page.goto("/caregiver");
-    await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fcaregiver/);
-  });
+  // Phụ huynh thấy nhật ký và xác nhận hoàn tất
+  await dangNhap(page, "parent1@demo.local");
+  await page.goto("/parent/daily-log?booking_id=14");
+  await expect(page.getByText("Bé ăn hết khẩu phần cơm và uống sữa.")).toBeVisible();
+  await page.goto("/parent/bookings?id=14");
+  await page.locator("#don-14").getByRole("button", { name: "Xác nhận đã hoàn tất ca" }).click();
+  await hopThoai(page).getByRole("button", { name: "Xác nhận hoàn tất" }).click();
+  await expect(page.getByText(/Cảm ơn bạn đã xác nhận/).first()).toBeVisible();
 });

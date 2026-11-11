@@ -2,7 +2,7 @@
 
 import { ChevronDown, MapPin, NotebookText, Phone, Repeat } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BookingActions } from "@/components/caregiver/BookingActions";
 import { Badge, StatusPill } from "@/components/ui/Badge";
 import { Banner } from "@/components/ui/Banner";
@@ -100,7 +100,7 @@ export function CaregiverBookingsView() {
           <div className="flex flex-col gap-4">
             {chuoiCho.data.data.map((s) => <SeriesPendingCard key={s.id} s={s} onDone={taiLai} />)}
             {choLe.map((b) => (
-              <BookingCard key={b.id} b={{ ...b, can: ["accept", "reject"] }} trungGio={choLe.filter((x) => x.id !== b.id && trung(x, b)).length} onDone={taiLai} />
+              <BookingCard key={b.id} b={b} trungGio={choLe.filter((x) => x.id !== b.id && trung(x, b)).length} onDone={taiLai} />
             ))}
           </div>
         )
@@ -117,7 +117,7 @@ export function CaregiverBookingsView() {
         <EmptyState title={tab.key === "sap-toi" ? "Chưa có ca sắp tới" : "Chưa có ca nào trong lịch sử"} />
       ) : (
         <div className={cn("flex flex-col gap-4", ds.refreshing && "opacity-60")}>
-          {ds.data.data.map((b) => <BookingCard key={b.id} b={b} taiChiTiet={tab.key === "sap-toi"} onDone={taiLai} />)}
+          {ds.data.data.map((b) => <BookingCard key={b.id} b={b} onDone={taiLai} />)}
           <Pagination page={ds.data.meta.current_page} lastPage={ds.data.meta.last_page} onChange={setTrang} />
         </div>
       )}
@@ -125,18 +125,9 @@ export function CaregiverBookingsView() {
   );
 }
 
-/** Thẻ 1 đơn (mở rộng được). `taiChiTiet` → lấy chi tiết để biết `can[]` (hành động được phép). */
-function BookingCard({ b: dau, trungGio = 0, taiChiTiet, onDone }: { b: Booking; trungGio?: number; taiChiTiet?: boolean; onDone: (m: string) => void }) {
+/** Thẻ 1 đơn (mở rộng được); `can[]` có sẵn trong danh sách. */
+function BookingCard({ b, trungGio = 0, onDone }: { b: Booking; trungGio?: number; onDone: (m: string) => void }) {
   const [mo, setMo] = useState(false);
-  const [ct, setCt] = useState<Booking | null>(null);
-  useEffect(() => {
-    if (!taiChiTiet && !mo) return;
-    if (dau.trang_thai === "PENDING") return;
-    const ac = new AbortController();
-    apiFetch<{ data: Booking }>(`bookings/${dau.id}`, { signal: ac.signal }).then((r) => setCt(r.data)).catch(() => undefined);
-    return () => ac.abort();
-  }, [taiChiTiet, mo, dau.id, dau.trang_thai]);
-  const b = ct ?? dau;
   const tt = THANH_TOAN_PHIA_GT[b.trang_thai_tam_giu];
   const thu = isoWeekday(b.thoi_gian_bat_dau.slice(0, 10));
   const [kyNang, ghiChu] = tachGhiChu(b.ghi_chu_yeu_cau);
@@ -174,11 +165,7 @@ function BookingCard({ b: dau, trungGio = 0, taiChiTiet, onDone }: { b: Booking;
       )}
 
       <div className="mt-4 flex flex-col gap-3">
-        {(b.can || b.trang_thai === "PENDING" || ["COMPLETED", "CANCELLED", "REJECTED"].includes(b.trang_thai)) ? (
-          <BookingActions b={b} trungGio={trungGio} onDone={onDone} />
-        ) : (
-          <Skeleton className="h-12 w-64" />
-        )}
+        <BookingActions b={b} trungGio={trungGio} onDone={onDone} />
       </div>
     </article>
   );

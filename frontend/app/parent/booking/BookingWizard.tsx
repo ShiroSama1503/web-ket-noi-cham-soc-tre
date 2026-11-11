@@ -19,12 +19,11 @@ import { useApi } from "@/hooks/useApi";
 import { ApiError, apiFetch } from "@/lib/api";
 import { addDays, formatDate, formatDateTime, formatMoney, isoWeekday, todayVN, weekdayName } from "@/lib/format";
 import { DON_VI_TINH, THU } from "@/lib/labels";
-import { phut } from "@/lib/need";
+import { cacMoc, ghepGhiChu, gio, loiBuoc1, phutCua as phut } from "@/lib/booking";
 import type { CaregiverDetail, Child, CreateBookingResult, FreeDay, PhuongThucThanhToan, ProfileResponse, Quote } from "@/lib/types";
 
 const BUOC = ["Bé, gói & thời gian", "Yêu cầu & dặn dò", "Chi phí & thanh toán"];
 const SO_NGAY = 28; // 4 tuần tới
-const gio = (p: number) => `${String(Math.floor(p / 60)).padStart(2, "0")}:${String(p % 60).padStart(2, "0")}`;
 
 export function BookingWizard() {
   use(io()); // đọc "hôm nay" → render lúc request
@@ -101,8 +100,8 @@ function Wizard({ d, dsTre, profile, freeDays, freeError, reloadFree, init }: Wi
 
   // Khoảng trống chứa giờ đã chọn → giới hạn dropdown giờ.
   const khoang = ngayChon?.con_trong.find((k) => tu && phut(tu) >= phut(k.start) && phut(tu) < phut(k.end)) ?? null;
-  const gioBatDau = khoang ? range(phut(khoang.start), phut(khoang.end) - 60) : [];
-  const gioKetThuc = khoang && tu ? range(phut(tu) + 60, phut(khoang.end)) : [];
+  const gioBatDau = khoang ? cacMoc(phut(khoang.start), phut(khoang.end) - 60) : [];
+  const gioKetThuc = khoang && tu ? cacMoc(phut(tu) + 60, phut(khoang.end)) : [];
   const soGio = tu && den ? (phut(den) - phut(tu)) / 60 : 0;
 
   // Báo giá: gọi lại mỗi khi đủ dữ liệu cốt lõi (debounce 400ms). Lỗi 422 (ngoài giờ làm, đặt trước quá sát…) hiện ngay ở bước 1.
@@ -132,14 +131,7 @@ function Wizard({ d, dsTre, profile, freeDays, freeError, reloadFree, init }: Wi
   const q = bg?.data;
 
   const kiemTraBuoc1 = (): string[] => {
-    const l: string[] = [];
-    if (!treId) l.push("Chọn bé cần chăm sóc.");
-    if (!goiId) l.push("Chọn gói dịch vụ.");
-    if (!ngay) l.push("Chọn ngày làm việc.");
-    if (!tu || !den) l.push("Chọn giờ bắt đầu và giờ kết thúc.");
-    else if (phut(den) <= phut(tu)) l.push("Giờ kết thúc phải sau giờ bắt đầu.");
-    else if (phut(den) - phut(tu) < 60) l.push("Ca làm tối thiểu 1 giờ.");
-    if (!diaChi.trim()) l.push("Nhập địa chỉ chăm sóc trẻ.");
+    const l = loiBuoc1({ treId, goiId, ngay, tu, den, diaChi });
     if (l.length === 0) {
       if (!bg) l.push("Đang kiểm tra lịch trống, vui lòng đợi giây lát.");
       else if (bg.loi) l.push(bg.loi);
@@ -163,7 +155,7 @@ function Wizard({ d, dsTre, profile, freeDays, freeError, reloadFree, init }: Wi
     if (!body) return;
     setLoiGui(null);
     setDangGui(true);
-    const ghiChuGui = [kyNang.length ? `Kỹ năng mong muốn: ${kyNang.join(", ")}` : "", ghiChu.trim()].filter(Boolean).join("\n");
+    const ghiChuGui = ghepGhiChu(kyNang, ghiChu);
     try {
       const r = await apiFetch<{ data: CreateBookingResult }>("bookings", { body: { ...body, ghi_chu_yeu_cau: ghiChuGui || null } });
       setKetQua(r.data);
@@ -469,12 +461,6 @@ function Wizard({ d, dsTre, profile, freeDays, freeError, reloadFree, init }: Wi
   );
 }
 
-function range(tu: number, den: number): number[] {
-  const out: number[] = [];
-  for (let p = Math.ceil(tu / 30) * 30; p <= den; p += 30) out.push(p);
-  return out;
-}
-
 function Dt({ children }: { children: React.ReactNode }) {
   return <dt className="font-semibold text-slate-500">{children}</dt>;
 }
@@ -494,13 +480,15 @@ function LichThang({ ngayTrong, chon, thang, setThang, onChon }: { ngayTrong: Ma
   if (ngays.length === 0) return <p className="rounded-2xl bg-slate-50 p-4 text-slate-600">Người giữ trẻ chưa nhận đặt lịch trong 4 tuần tới.</p>;
   const cacThang = [...new Set(ngays.map((n) => n.slice(0, 7)))];
   const thangHien = cacThang[Math.min(thang, cacThang.length - 1)];
-  const dau = `${thangHien}-01`;
   const [y, m] = thangHien.split("-").map(Number);
   const soNgay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const lech = isoWeekday(dau) - 1;
+  // Bắt đầu từ tuần chứa ngày đầu tiên trong cửa sổ nhận đặt — không vẽ các tuần trống phía trước.
+  const ngayDauCuaSo = ngays.find((n) => n.startsWith(thangHien))!;
+  const ngayBatDau = Math.max(1, Number(ngayDauCuaSo.slice(8)) - (isoWeekday(ngayDauCuaSo) - 1));
+  const lech = isoWeekday(`${thangHien}-${String(ngayBatDau).padStart(2, "0")}`) - 1;
 
   return (
-    <div>
+    <div className="max-w-xl">
       <div className="mb-3 flex items-center justify-between">
         <Button variant="ghost" size="sm" disabled={thang === 0} onClick={() => setThang(thang - 1)}>← Tháng trước</Button>
         <p className="text-lg font-bold text-slate-900">Tháng {m}/{y}</p>
@@ -509,7 +497,8 @@ function LichThang({ ngayTrong, chon, thang, setThang, onChon }: { ngayTrong: Ma
       <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={`Tháng ${m}/${y}`}>
         {[1, 2, 3, 4, 5, 6, 7].map((t) => <div key={t} className="py-1 text-sm font-semibold text-slate-500">{THU[t].ngan}</div>)}
         {Array.from({ length: lech }, (_, i) => <div key={`l${i}`} />)}
-        {Array.from({ length: soNgay }, (_, i) => {
+        {Array.from({ length: soNgay - ngayBatDau + 1 }, (_, k) => {
+          const i = k + ngayBatDau - 1;
           const n = `${thangHien}-${String(i + 1).padStart(2, "0")}`;
           const f = ngayTrong.get(n);
           if (!f) return <div key={n} aria-hidden className="aspect-square" />;

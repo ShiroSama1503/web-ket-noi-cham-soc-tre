@@ -123,8 +123,10 @@ class DonDatLichResource extends JsonResource
                 'ly_do' => $l->ly_do,
                 'created_at' => BusinessTime::toIso($l->created_at),
             ])->values();
-            $duLieu['can'] = app(BookingStatusService::class)->hanhDongDuocPhep($don, $this->nguoiXem);
         }
+
+        // Có cả trong danh sách để giao diện không phải gọi chi tiết từng đơn chỉ để biết nút nào được bấm.
+        $duLieu['can'] = app(BookingStatusService::class)->hanhDongDuocPhep($don, $this->nguoiXem);
 
         return $duLieu;
     }
