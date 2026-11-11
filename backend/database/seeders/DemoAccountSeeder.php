@@ -17,6 +17,7 @@ use App\Models\TinhThanh;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Tài khoản demo (02 §7). Mật khẩu chung "Demo@123456", email đã xác nhận.
@@ -186,7 +187,8 @@ class DemoAccountSeeder extends Seeder
         imagefill($anh, 0, 0, imagecolorallocate($anh, 210, 210, 210));
         $mau = imagecolorallocate($anh, 90, 90, 90);
         imagestring($anh, 5, 250, 170, 'MAU - DU LIEU GIA', $mau);
-        imagestring($anh, 4, 250, 200, iconv('UTF-8', 'ASCII//TRANSLIT', $nhan) ?: 'KYC', $mau);
+        // Str::ascii bỏ dấu tiếng Việt giống nhau trên mọi HĐH (iconv TRANSLIT trên Windows ném lỗi "illegal character").
+        imagestring($anh, 4, 250, 200, Str::ascii($nhan) ?: 'KYC', $mau);
 
         ob_start();
         imagepng($anh);
