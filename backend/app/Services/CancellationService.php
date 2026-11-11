@@ -6,10 +6,10 @@ use App\Enums\BenHuy;
 use App\Enums\LoaiTacNhan;
 use App\Enums\NoiNhanHoanTien;
 use App\Enums\PhuongThucThanhToan;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDon;
 use App\Enums\TrangThaiLichDinhKy;
 use App\Enums\TrangThaiTamGiu;
-use App\Enums\VaiTroAdmin;
 use App\Exceptions\LoiNghiepVu;
 use App\Models\DonDatLich;
 use App\Models\LichDinhKy;
@@ -34,6 +34,7 @@ class CancellationService
         private readonly PaymentService $thanhToan,
         private readonly EscrowService $escrow,
         private readonly NotificationService $thongBao,
+        private readonly PaymentSettingsService $settings,
     ) {}
 
     // =========================================================================
@@ -44,18 +45,22 @@ class CancellationService
     public function tinhPhi(DonDatLich $don, ?CarbonInterface $luc = null, ?string $epBac = null): array
     {
         $luc ??= now();
-        $c = config('carenest.cancel');
+        $c = $this->settings->hienTai();
         $gioConLai = ($don->thoi_gian_bat_dau->getTimestamp() - $luc->getTimestamp()) / 3600;
+        $gioMienPhi = $don->gio_mien_phi_huy_snapshot ?? $c['cancel_free_hours'];
+        $gioHuyMuon = $don->gio_huy_muon_snapshot ?? $c['cancel_late_hours'];
+        $tyLeHuyMuon = $don->ty_le_phi_huy_muon_snapshot ?? $c['cancel_late_percent'];
+        $tyLeHuySatGio = $don->ty_le_phi_huy_sat_gio_snapshot ?? $c['cancel_very_late_percent'];
 
         $bac = $epBac ?? match (true) {
             $don->trang_thai === TrangThaiDon::PENDING => 'A',
-            $gioConLai >= $c['free_hours'] => 'B',
-            $gioConLai >= $c['late_hours'] => 'C',
+            $gioConLai >= $gioMienPhi => 'B',
+            $gioConLai >= $gioHuyMuon => 'C',
             default => 'D',
         };
         $phanTram = (float) match ($bac) {
-            'C' => $c['fee_late_percent'],
-            'D' => $c['fee_very_late_percent'],
+            'C' => $tyLeHuyMuon,
+            'D' => $tyLeHuySatGio,
             default => 0,
         };
 
@@ -78,7 +83,7 @@ class CancellationService
         $gioTruoc = $this->moTaThoiGian($don);
 
         if ($nguoiXem->laNguoiGiuTre()) {
-            $viPham = $don->trang_thai !== TrangThaiDon::PENDING && $this->gioConLai($don) < config('carenest.cancel.free_hours');
+            $viPham = $don->trang_thai !== TrangThaiDon::PENDING && $this->gioConLai($don) < $this->gioMienPhi($don);
 
             return [
                 'bac' => null,
@@ -141,7 +146,7 @@ class CancellationService
             }
 
             // Vi phạm (< 24 giờ) được ghi vào lịch sử trạng thái để admin theo dõi.
-            $ghiChu = $this->gioConLai($don) < config('carenest.cancel.free_hours') ? "{$lyDo} [VI_PHAM_HUY_DUOI_24H]" : $lyDo;
+            $ghiChu = $this->gioConLai($don) < $this->gioMienPhi($don) ? "{$lyDo} [VI_PHAM_HUY_DUOI_24H]" : $lyDo;
 
             return $this->thucHien($don, $this->hoanToanBo($don), BenHuy::NGUOI_GIU_TRE, LoaiTacNhan::USER, $ghiChu,
                 $don->phuHuynh->noi_nhan_hoan_tien, nguoiDungId: $nguoiGiuTre->id, lyDoHienThi: $lyDo);
@@ -151,7 +156,7 @@ class CancellationService
     /** Admin (SUPER_ADMIN/ADMIN) hủy đơn ACCEPTED/CONFIRMED, hoàn 100% — dùng từ Filament (06). */
     public function huyBoiAdmin(DonDatLich $don, User $admin, string $lyDo): DonDatLich
     {
-        if (! $admin->is_active || ! $admin->laVaiTro(VaiTroAdmin::SUPER_ADMIN, VaiTroAdmin::ADMIN)) {
+        if (! $admin->coQuyen(QuyenAdmin::HUY_DON)) {
             throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
         }
         if (trim($lyDo) === '') {
@@ -346,6 +351,11 @@ class CancellationService
     private function gioConLai(DonDatLich $don): float
     {
         return ($don->thoi_gian_bat_dau->getTimestamp() - now()->getTimestamp()) / 3600;
+    }
+
+    private function gioMienPhi(DonDatLich $don): int
+    {
+        return $don->gio_mien_phi_huy_snapshot ?? $this->settings->hienTai()['cancel_free_hours'];
     }
 
     private function moTaThoiGian(DonDatLich $don): string

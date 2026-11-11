@@ -236,7 +236,7 @@ class BookingStatusService
             ]);
             $this->ghiNhatKy($don, $nguoiGiuTre, 'KET_THUC_CA', trim((string) $tomTat) ?: 'Kết thúc ca làm.');
 
-            $gio = (int) config('carenest.escrow.complaint_hours', 24);
+            $gio = $don->gio_khieu_nai_snapshot;
             $this->thongBao->gui($don->phuHuynh->nguoi_dung_id, 'CA_KET_THUC', 'Ca làm đã kết thúc',
                 "Ca #{$don->id} đã kết thúc. Vui lòng xác nhận hoàn tất hoặc báo cáo sự cố trong {$gio} giờ; sau thời gian này CareNest sẽ tự chuyển tiền cho người giữ trẻ.",
                 $don->id);
@@ -265,7 +265,7 @@ class BookingStatusService
     {
         return DB::transaction(function () use ($don) {
             $don = $this->khoa($don);
-            $gio = (int) config('carenest.escrow.complaint_hours', 24);
+            $gio = $don->gio_khieu_nai_snapshot;
             if ($don->trang_thai !== TrangThaiDon::WAITING_PARENT_CONFIRMATION
                 || ! $don->thoi_diem_ket_thuc_thuc_te
                 || $don->thoi_diem_ket_thuc_thuc_te->copy()->addHours($gio)->isFuture()) {

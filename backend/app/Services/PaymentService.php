@@ -7,6 +7,7 @@ use App\Enums\LoaiGiaoDich;
 use App\Enums\LoaiTacNhan;
 use App\Enums\NhaCungCap;
 use App\Enums\PhuongThucThanhToan;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDon;
 use App\Enums\TrangThaiGiaoDich;
 use App\Enums\TrangThaiLichDinhKy;
@@ -15,10 +16,13 @@ use App\Exceptions\LoiNghiepVu;
 use App\Models\DonDatLich;
 use App\Models\GiaoDichThanhToan;
 use App\Models\LichDinhKy;
+use App\Models\NguoiDung;
+use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Thanh toán vào escrow (09 §2, §7).
@@ -268,6 +272,100 @@ class PaymentService
         }
     }
 
+    public function ganNapChuaXacDinhVaoVi(GiaoDichThanhToan $giaoDich, NguoiDung $nguoiDung, User $admin, string $ghiChu): GiaoDichThanhToan
+    {
+        $this->authorizeFinanceAdmin($admin);
+        $ghiChu = trim($ghiChu);
+
+        if ($ghiChu === '' || mb_strlen($ghiChu) > 255) {
+            throw ValidationException::withMessages(['ghi_chu' => 'Ghi chú (tối đa 255 ký tự) là bắt buộc.']);
+        }
+
+        return DB::transaction(function () use ($giaoDich, $nguoiDung, $admin, $ghiChu): GiaoDichThanhToan {
+            $transaction = GiaoDichThanhToan::query()->lockForUpdate()->findOrFail($giaoDich->id);
+
+            if ($transaction->loai_giao_dich !== LoaiGiaoDich::NAP_VI
+                || $transaction->trang_thai !== TrangThaiGiaoDich::CHUA_XAC_DINH) {
+                throw LoiNghiepVu::xungDot('Khoản tiền này không còn ở trạng thái chưa xác định.', 'GIAO_DICH_DA_XU_LY');
+            }
+
+            if (! $nguoiDung->laPhuHuynh()) {
+                throw ValidationException::withMessages(['nguoi_dung_id' => 'Chỉ có thể gán khoản tiền vào ví phụ huynh.']);
+            }
+
+            $transaction->forceFill([
+                'nguoi_nhan_id' => $nguoiDung->id,
+                'trang_thai' => TrangThaiGiaoDich::SUCCEEDED,
+                'thoi_diem_thanh_toan' => now(),
+                'du_lieu_webhook' => [
+                    ...($transaction->du_lieu_webhook ?? []),
+                    'admin_action' => ['admin_id' => $admin->id, 'at' => now()->toIso8601String(), 'note' => $ghiChu],
+                ],
+            ])->save();
+
+            $this->vi->bienDong($nguoiDung->id, $transaction->so_tien, LoaiBienDongVi::NAP_TU_CHUYEN_KHOAN, [
+                'giao_dich_thanh_toan_id' => $transaction->id,
+                'ghi_chu' => $ghiChu,
+            ]);
+
+            $this->thongBao->gui(
+                $nguoiDung,
+                'DA_NHAN_TIEN',
+                'Khoản chuyển khoản đã được xác định',
+                'Số tiền '.self::tien($transaction->so_tien).' đã được cộng vào ví CareNest.',
+            );
+
+            return $transaction;
+        });
+    }
+
+    public function ghiNhanHoanTienChuaXacDinh(
+        GiaoDichThanhToan $giaoDich,
+        User $admin,
+        string $maDoiSoatHoan,
+        string $ghiChu,
+    ): GiaoDichThanhToan {
+        $this->authorizeFinanceAdmin($admin);
+        $maDoiSoatHoan = trim($maDoiSoatHoan);
+        $ghiChu = trim($ghiChu);
+
+        if ($maDoiSoatHoan === '' || mb_strlen($maDoiSoatHoan) > 150 || $ghiChu === '' || mb_strlen($ghiChu) > 255) {
+            throw ValidationException::withMessages([
+                'ma_doi_soat_hoan' => 'Mã đối soát hoàn (tối đa 150 ký tự) và ghi chú (tối đa 255 ký tự) là bắt buộc.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($giaoDich, $admin, $maDoiSoatHoan, $ghiChu): GiaoDichThanhToan {
+            $transaction = GiaoDichThanhToan::query()->lockForUpdate()->findOrFail($giaoDich->id);
+
+            if ($transaction->loai_giao_dich !== LoaiGiaoDich::NAP_VI
+                || $transaction->trang_thai !== TrangThaiGiaoDich::CHUA_XAC_DINH) {
+                throw LoiNghiepVu::xungDot('Khoản tiền này không còn ở trạng thái chưa xác định.', 'GIAO_DICH_DA_XU_LY');
+            }
+            if (GiaoDichThanhToan::where('ma_doi_soat_ngan_hang', $maDoiSoatHoan)->exists()) {
+                throw ValidationException::withMessages(['ma_doi_soat_hoan' => 'Mã đối soát đã được sử dụng.']);
+            }
+
+            $transaction->forceFill([
+                'trang_thai' => TrangThaiGiaoDich::REFUNDED,
+                'du_lieu_webhook' => [
+                    ...($transaction->du_lieu_webhook ?? []),
+                    'ma_doi_soat_hoan_tien' => $maDoiSoatHoan,
+                    'admin_action' => ['admin_id' => $admin->id, 'at' => now()->toIso8601String(), 'note' => $ghiChu],
+                ],
+            ])->save();
+
+            return $transaction;
+        });
+    }
+
+    private function authorizeFinanceAdmin(User $admin): void
+    {
+        if (! $admin->coQuyen(QuyenAdmin::XEM_GIAO_DICH)) {
+            throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
+        }
+    }
+
     private function xuLyChuyenKhoan(string $noiDung, int $soTien, string $maDoiSoat, array $duLieu): array
     {
         $duLieu = ['noi_dung_goc' => $noiDung, ...$duLieu];
@@ -494,6 +592,26 @@ class PaymentService
             LoaiGiaoDich::THANH_TOAN_CON_LAI => 'CON_LAI',
             default => 'TOAN_BO',
         };
+    }
+
+    public static function noiDungYeuCau(GiaoDichThanhToan $yeuCau): string
+    {
+        if ($yeuCau->lich_dinh_ky_id !== null && $yeuCau->dot_thanh_toan !== null) {
+            return "DK{$yeuCau->lich_dinh_ky_id} D{$yeuCau->dot_thanh_toan}";
+        }
+
+        if ($yeuCau->don_dat_lich_id === null) {
+            throw new \LogicException('Yêu cầu thanh toán phải liên kết với đơn hoặc đợt lịch định kỳ.');
+        }
+
+        $maKhoan = match ($yeuCau->loai_giao_dich) {
+            LoaiGiaoDich::DAT_COC => 'COC',
+            LoaiGiaoDich::THANH_TOAN_CON_LAI => 'CL',
+            LoaiGiaoDich::THANH_TOAN_TOAN_BO => 'TT',
+            default => throw new \LogicException('Loại giao dịch này không hỗ trợ đối chiếu chuyển khoản.'),
+        };
+
+        return "{$maKhoan} {$yeuCau->don_dat_lich_id}";
     }
 
     private function hanCua(DonDatLich $don, string $khoan): ?string

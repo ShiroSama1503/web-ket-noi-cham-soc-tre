@@ -74,7 +74,7 @@ class DonDatLichResource extends JsonResource
             'khoan_can_tra' => self::khoanCanTra($don),
             'han_phan_hoi' => BusinessTime::toIso($don->han_phan_hoi),
             'han_khieu_nai' => $don->trang_thai === TrangThaiDon::WAITING_PARENT_CONFIRMATION && $don->thoi_diem_ket_thuc_thuc_te
-                ? BusinessTime::toIso($don->thoi_diem_ket_thuc_thuc_te->copy()->addHours((int) config('carenest.escrow.complaint_hours', 24)))
+                ? BusinessTime::toIso($don->thoi_diem_ket_thuc_thuc_te->copy()->addHours($don->gio_khieu_nai_snapshot))
                 : null,
             'phi_huy' => $don->phi_huy,
             'so_tien_hoan' => $don->so_tien_hoan,

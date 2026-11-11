@@ -17,11 +17,10 @@ class TuHoanTatCa extends Command
 
     public function handle(BookingStatusService $trangThai): int
     {
-        $han = now()->subHours((int) config('carenest.escrow.complaint_hours', 24));
         $dem = 0;
 
         $ids = DonDatLich::where('trang_thai', TrangThaiDon::WAITING_PARENT_CONFIRMATION)
-            ->where('thoi_diem_ket_thuc_thuc_te', '<=', $han)
+            ->whereRaw("thoi_diem_ket_thuc_thuc_te + (gio_khieu_nai_snapshot * INTERVAL '1 hour') <= ?", [now()])
             ->orderBy('id')->pluck('id');
 
         foreach ($ids as $id) {

@@ -11,6 +11,8 @@ class DanhGiaPhanHoi extends Model
 
     protected $fillable = ['diem_tong', 'diem_an_toan', 'diem_chuyen_mon', 'diem_thai_do', 'nhan_xet'];
 
+    protected $attributes = ['bi_an' => false];
+
     protected function casts(): array
     {
         return [
@@ -18,6 +20,7 @@ class DanhGiaPhanHoi extends Model
             'diem_an_toan' => 'integer',
             'diem_chuyen_mon' => 'integer',
             'diem_thai_do' => 'integer',
+            'bi_an' => 'boolean',
         ];
     }
 

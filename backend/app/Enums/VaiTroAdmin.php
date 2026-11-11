@@ -23,4 +23,9 @@ enum VaiTroAdmin: string
             self::FINANCE => 'Tài chính',
         };
     }
+
+    public function coQuyen(QuyenAdmin $quyen): bool
+    {
+        return in_array($this, $quyen->vaiTros(), true);
+    }
 }
