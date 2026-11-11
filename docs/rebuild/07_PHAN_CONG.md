@@ -110,8 +110,8 @@
 - [x] `/caregiver/services`; `/caregiver/calendar` 3 tab (05 §7.3): **Thời gian làm việc** (khung giờ từng thứ, thêm nhanh Sáng/Chiều/Tối/Cả ngày, sao chép sang ngày khác, tình trạng nhận việc, xem trước như phụ huynh thấy), **Lịch thực tế** theo tuần (bấm "Nghỉ cả ngày" trên từng ngày; chưa có kéo-chọn vùng giờ), **Ngày nghỉ**; thẻ "Thời gian có thể làm việc" trong `/caregiver/profile`.
 
 **C. Xử lý đơn (tuần 3)**
-- [ ] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.
-- [ ] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
+- [x] `/caregiver/bookings` 4 tab, chấp nhận/từ chối (modal lý do, cảnh báo yêu cầu trùng bị từ chối tự động), **chấp nhận/từ chối cả lịch định kỳ**, bắt đầu/kết thúc ca.
+- [x] `/caregiver/bookings/[id]` hồ sơ gia đình & bé (cảnh báo dị ứng, Google Maps, gọi khẩn cấp).
 
 **D. Ca làm & thu nhập (tuần 4)**
 - [ ] `/caregiver/daily-log` tối ưu mobile, chụp ảnh, nén ảnh, timeline.

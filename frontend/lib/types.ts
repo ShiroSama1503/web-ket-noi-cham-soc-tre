@@ -344,3 +344,117 @@ export interface Earnings {
     trang_thai_tam_giu: TrangThaiTamGiu;
   }[];
 }
+
+/** 04 §2.6 — đơn đặt lịch (dạng người giữ trẻ / phụ huynh thấy) */
+export interface Booking {
+  id: number;
+  trang_thai: TrangThaiDon;
+  thoi_gian_bat_dau: string;
+  thoi_gian_ket_thuc: string;
+  dia_chi_cham_soc: string | null;
+  ghi_chu_yeu_cau: string | null;
+  ly_do_tu_choi: string | null;
+  ly_do_huy: string | null;
+  ten_goi_dich_vu_snapshot: string;
+  loai_dich_vu_snapshot: LoaiDichVu;
+  don_vi_tinh_snapshot: DonViTinh;
+  don_gia_snapshot: number;
+  so_luong_tinh_tien: number;
+  tong_tien: number;
+  ty_le_coc: number;
+  tien_coc: number;
+  phuong_thuc_thanh_toan: PhuongThucThanhToan;
+  trang_thai_tam_giu: TrangThaiTamGiu;
+  so_tien_da_tra: number;
+  khoan_can_tra: { loai: string; so_tien: number; han: string | null; noi_dung_chuyen_khoan: string } | null;
+  han_phan_hoi: string | null;
+  han_khieu_nai: string | null;
+  phi_huy: number | null;
+  so_tien_hoan: number | null;
+  ben_huy: string | null;
+  khieu_nai_id: number | null;
+  phu_huynh: { ten: string; so_dien_thoai: string | null };
+  nguoi_giu_tre: { id: number; ten: string; so_dien_thoai: string | null; anh_dai_dien_url: string | null };
+  tre: { id: number; ho_ten: string; tuoi_hien_thi: string | null; gioi_tinh: GioiTinh | null; di_ung: string | null; luu_y_dac_biet: string | null };
+  lich_dinh_ky: { id: number; so_thu_tu_buoi: number; tong_so_buoi: number; trang_thai: string } | null;
+  created_at: string;
+  ty_le_phi_nen_tang?: number;
+  phi_nen_tang?: number;
+  tien_nguoi_giu_tre_nhan?: number;
+  history?: { trang_thai_cu: TrangThaiDon | null; trang_thai_moi: TrangThaiDon; loai_tac_nhan: string; ly_do: string | null; created_at: string }[];
+  can?: string[];
+}
+
+export type TrangThaiLichDinhKy = "CHO_XAC_NHAN" | "DANG_HIEU_LUC" | "DA_TU_CHOI" | "DA_HUY" | "DA_DUNG" | "HOAN_THANH";
+
+export interface Series {
+  id: number;
+  ma: string;
+  goi: { id: number; ten_goi_dich_vu: string };
+  thu_trong_tuan: number;
+  thu_text: string;
+  gio: string;
+  ngay_bat_dau: string;
+  so_tuan: number;
+  tong_so_buoi: number;
+  so_buoi_hoan_thanh: number;
+  trang_thai: TrangThaiLichDinhKy;
+  ly_do: string | null;
+  tre: { id: number; ho_ten: string };
+  doi_phuong: { ten: string; anh_dai_dien_url: string | null };
+  dot_thanh_toan_hien_tai: number | null;
+  tong_tien_chuoi: number;
+  buoi?: {
+    id: number;
+    so_thu_tu_buoi: number;
+    dot_thanh_toan: number;
+    trang_thai: TrangThaiDon;
+    thoi_gian_bat_dau: string;
+    thoi_gian_ket_thuc: string;
+    tong_tien: number;
+    so_tien_da_tra: number;
+    trang_thai_tam_giu: TrangThaiTamGiu;
+    ly_do_tu_choi: string | null;
+    ly_do_huy: string | null;
+    tien_nguoi_giu_tre_nhan?: number;
+  }[];
+  dot_thanh_toan?: { dot: number; so_buoi: number; so_tien: number; da_tra: number; han: string | null; trang_thai: string; noi_dung_chuyen_khoan?: string }[];
+}
+
+/** 04 §2.6 — GET /bookings/{id}/family-profile */
+export interface FamilyProfile {
+  booking: { id: number; trang_thai: TrangThaiDon; tong_tien: number; tien_nguoi_giu_tre_nhan: number; trang_thai_tam_giu: TrangThaiTamGiu };
+  parent: { name: string; phone: string | null; emergencyPhone: string | null; address: string | null; mapUrl: string | null; note: string | null };
+  children: { id: string; name: string; age: number | null; gender: string | null; bloodType: string | null; allergies: string[]; medicalNotes: string | null; personality: string | null; hobbies: string | null }[];
+  shiftDate: string;
+  shiftTime: string;
+}
+
+export interface CancelPreview {
+  bac: "A" | "B" | "C" | "D" | null;
+  phi_huy: number;
+  so_tien_hoan: number;
+  noi_nhan_hoan_tien: "VI" | "NGAN_HANG" | null;
+  canh_bao_vi_pham?: boolean;
+  giai_thich: string;
+}
+
+/** 04 §2.6 — khiếu nại */
+export interface Dispute {
+  id: number;
+  don_dat_lich_id: number;
+  loai: string;
+  nhan_loai: string;
+  mo_ta: string;
+  la_nguoi_tao: boolean;
+  minh_chung: { url: string; ben: string }[];
+  phan_hoi_ben_kia: string | null;
+  han_phan_hoi: string | null;
+  muc_tieu_xu_ly: string | null;
+  trang_thai: string;
+  ket_qua: string | null;
+  so_tien_hoan: number | null;
+  ly_do_quyet_dinh: string | null;
+  thoi_diem_giai_quyet: string | null;
+  created_at: string;
+}

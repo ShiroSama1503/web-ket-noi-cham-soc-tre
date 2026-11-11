@@ -27,7 +27,7 @@ use Illuminate\Http\Request;
 /** Đơn đặt lịch — 04 §2.6 (phần không liên quan tiền). Đơn không phải của mình → 404. */
 class DonDatLichController extends Controller
 {
-    private const QUAN_HE = ['phuHuynh.nguoiDung', 'nguoiGiuTre.nguoiDung', 'treNho', 'lichDinhKy'];
+    private const QUAN_HE = ['phuHuynh.nguoiDung', 'nguoiGiuTre.nguoiDung', 'treNho', 'lichDinhKy', 'khieuNai:id,don_dat_lich_id'];
 
     public function __construct(
         private readonly BookingService $datLich,
