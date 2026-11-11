@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\KetQuaKhieuNai;
 use App\Enums\LoaiKhieuNai;
 use App\Enums\LoaiTacNhan;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDon;
 use App\Enums\TrangThaiKhieuNai;
 use App\Enums\TrangThaiTamGiu;
@@ -103,7 +104,7 @@ class DisputeService
     private function hetHanKhieuNai(DonDatLich $don): bool
     {
         return $don->thoi_diem_ket_thuc_thuc_te
-            && $don->thoi_diem_ket_thuc_thuc_te->copy()->addHours((int) config('carenest.escrow.complaint_hours', 24))->isPast();
+            && $don->thoi_diem_ket_thuc_thuc_te->copy()->addHours($don->gio_khieu_nai_snapshot)->isPast();
     }
 
     // =========================================================================
@@ -369,7 +370,7 @@ class DisputeService
 
     private function kiemTraQuyen(User $admin): void
     {
-        if (! $admin->is_active || ! $admin->laVaiTro(...self::VAI_TRO_XU_LY)) {
+        if (! $admin->coQuyen(QuyenAdmin::QUYET_DINH_KHIEU_NAI)) {
             throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
         }
     }

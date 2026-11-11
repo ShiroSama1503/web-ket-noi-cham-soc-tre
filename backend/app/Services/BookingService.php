@@ -259,12 +259,12 @@ class BookingService
 
     public static function chinhSachHuy(): array
     {
-        $c = config('carenest.cancel');
+        $c = app(PaymentSettingsService::class)->hienTai();
 
         return [
-            ['bac' => 'B', 'dieu_kien' => "Còn ≥ {$c['free_hours']} giờ", 'phi_phan_tram' => 0],
-            ['bac' => 'C', 'dieu_kien' => "Còn {$c['late_hours']} – {$c['free_hours']} giờ", 'phi_phan_tram' => $c['fee_late_percent']],
-            ['bac' => 'D', 'dieu_kien' => "Còn < {$c['late_hours']} giờ / vắng mặt", 'phi_phan_tram' => $c['fee_very_late_percent']],
+            ['bac' => 'B', 'dieu_kien' => "Còn ≥ {$c['cancel_free_hours']} giờ", 'phi_phan_tram' => 0],
+            ['bac' => 'C', 'dieu_kien' => "Còn {$c['cancel_late_hours']} – {$c['cancel_free_hours']} giờ", 'phi_phan_tram' => $c['cancel_late_percent']],
+            ['bac' => 'D', 'dieu_kien' => "Còn < {$c['cancel_late_hours']} giờ / vắng mặt", 'phi_phan_tram' => $c['cancel_very_late_percent']],
         ];
     }
 

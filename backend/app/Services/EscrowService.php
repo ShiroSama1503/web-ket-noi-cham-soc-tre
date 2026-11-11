@@ -6,12 +6,16 @@ use App\Enums\LoaiBienDongVi;
 use App\Enums\LoaiGiaoDich;
 use App\Enums\NhaCungCap;
 use App\Enums\NoiNhanHoanTien;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiGiaoDich;
 use App\Enums\TrangThaiTamGiu;
 use App\Exceptions\LoiNghiepVu;
 use App\Models\DonDatLich;
 use App\Models\GiaoDichThanhToan;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -119,6 +123,59 @@ class EscrowService
         ]);
 
         return $gd;
+    }
+
+    public function xacNhanHoanTienNganHang(
+        GiaoDichThanhToan $giaoDich,
+        User $admin,
+        string $maDoiSoat,
+        string $ghiChu,
+    ): GiaoDichThanhToan {
+        if (! $admin->coQuyen(QuyenAdmin::XEM_GIAO_DICH)) {
+            throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
+        }
+
+        $maDoiSoat = trim($maDoiSoat);
+        $ghiChu = trim($ghiChu);
+        if ($maDoiSoat === '' || mb_strlen($maDoiSoat) > 150 || $ghiChu === '' || mb_strlen($ghiChu) > 255) {
+            throw ValidationException::withMessages([
+                'ma_doi_soat' => 'Mã đối soát (tối đa 150 ký tự) và ghi chú (tối đa 255 ký tự) là bắt buộc.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($giaoDich, $admin, $maDoiSoat, $ghiChu): GiaoDichThanhToan {
+            $transaction = GiaoDichThanhToan::query()->lockForUpdate()->findOrFail($giaoDich->id);
+            if ($transaction->loai_giao_dich !== LoaiGiaoDich::HOAN_TIEN
+                || $transaction->nha_cung_cap !== NhaCungCap::BANK_TRANSFER
+                || $transaction->trang_thai !== TrangThaiGiaoDich::PENDING) {
+                throw LoiNghiepVu::xungDot('Lệnh hoàn tiền này đã được xử lý.', 'HOAN_TIEN_DA_XU_LY');
+            }
+            if (GiaoDichThanhToan::where('ma_doi_soat_ngan_hang', $maDoiSoat)->exists()) {
+                throw ValidationException::withMessages(['ma_doi_soat' => 'Mã đối soát đã được sử dụng.']);
+            }
+
+            $transaction->forceFill([
+                'trang_thai' => TrangThaiGiaoDich::SUCCEEDED,
+                'ma_doi_soat_ngan_hang' => $maDoiSoat,
+                'thoi_diem_thanh_toan' => now(),
+                'du_lieu_webhook' => [
+                    ...($transaction->du_lieu_webhook ?? []),
+                    'admin_action' => ['admin_id' => $admin->id, 'at' => now()->toIso8601String(), 'note' => $ghiChu],
+                ],
+            ])->save();
+
+            if ($transaction->nguoi_nhan_id) {
+                $this->thongBao->gui(
+                    $transaction->nguoi_nhan_id,
+                    'DA_HOAN_TIEN',
+                    'Đã chuyển hoàn tiền',
+                    'Khoản hoàn '.PaymentService::tien($transaction->so_tien).' đã được chuyển về tài khoản ngân hàng của bạn.',
+                    $transaction->don_dat_lich_id,
+                );
+            }
+
+            return $transaction;
+        });
     }
 
     /**

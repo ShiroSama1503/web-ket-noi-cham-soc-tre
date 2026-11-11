@@ -92,6 +92,7 @@ class CaregiverSearchService
     {
         return DanhGiaPhanHoi::query()
             ->where('nguoi_duoc_danh_gia_id', $gt->nguoi_dung_id)
+            ->where('bi_an', false)
             ->with('nguoiDanhGia:id,ho_ten')
             ->latest('id')
             ->limit($gioiHan)

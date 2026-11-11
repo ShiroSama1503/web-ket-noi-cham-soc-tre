@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Enums\LoaiGiayTo;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDuyet;
 use App\Enums\TrangThaiKyc;
-use App\Enums\VaiTroAdmin;
 use App\Exceptions\LoiNghiepVu;
 use App\Models\BangCapXacThuc;
 use App\Models\NguoiGiuTre;
@@ -24,12 +24,6 @@ use Throwable;
  */
 class KycService
 {
-    /** 06 §1: được duyệt / từ chối / xem file KYC. */
-    public const VAI_TRO_DUYET = [VaiTroAdmin::SUPER_ADMIN, VaiTroAdmin::ADMIN, VaiTroAdmin::MODERATOR];
-
-    /** 03 §5.3: được hủy xác minh. */
-    public const VAI_TRO_HUY_XAC_MINH = [VaiTroAdmin::SUPER_ADMIN, VaiTroAdmin::ADMIN];
-
     public const LY_DO_TOI_DA = 2000;
 
     public function __construct(
@@ -106,7 +100,7 @@ class KycService
 
     public function duyet(BangCapXacThuc $giayTo, User $admin): BangCapXacThuc
     {
-        $this->kiemTraQuyen($admin, self::VAI_TRO_DUYET);
+        $this->kiemTraQuyen($admin, QuyenAdmin::KIEM_DUYET_KYC);
 
         return DB::transaction(function () use ($giayTo, $admin) {
             $gt = $this->khoaNguoiGiuTre($giayTo->nguoi_giu_tre_id);
@@ -121,7 +115,7 @@ class KycService
 
     public function tuChoi(BangCapXacThuc $giayTo, User $admin, ?string $lyDo): BangCapXacThuc
     {
-        $this->kiemTraQuyen($admin, self::VAI_TRO_DUYET);
+        $this->kiemTraQuyen($admin, QuyenAdmin::KIEM_DUYET_KYC);
         $lyDo = $this->chuanHoaLyDo($lyDo, 'ly_do_tu_choi', 'Vui lòng nhập lý do từ chối.');
 
         return DB::transaction(function () use ($giayTo, $admin, $lyDo) {
@@ -144,7 +138,7 @@ class KycService
     /** "Phê duyệt tất cả & Cấp Verified Badge" (06 §3.3): duyệt mọi giấy tờ PENDING trong 1 transaction. */
     public function duyetTatCa(NguoiGiuTre $nguoiGiuTre, User $admin): NguoiGiuTre
     {
-        $this->kiemTraQuyen($admin, self::VAI_TRO_DUYET);
+        $this->kiemTraQuyen($admin, QuyenAdmin::KIEM_DUYET_KYC);
 
         return DB::transaction(function () use ($nguoiGiuTre, $admin) {
             $gt = $this->khoaNguoiGiuTre($nguoiGiuTre->id);
@@ -171,7 +165,7 @@ class KycService
      */
     public function huyXacMinh(NguoiGiuTre $nguoiGiuTre, User $admin, ?string $lyDo): NguoiGiuTre
     {
-        $this->kiemTraQuyen($admin, self::VAI_TRO_HUY_XAC_MINH);
+        $this->kiemTraQuyen($admin, QuyenAdmin::HUY_XAC_MINH_KYC);
         $lyDo = $this->chuanHoaLyDo($lyDo, 'ly_do_huy_xac_minh', 'Vui lòng nhập lý do hủy xác minh.');
 
         return DB::transaction(function () use ($nguoiGiuTre, $admin, $lyDo) {
@@ -204,7 +198,7 @@ class KycService
     /** URL xem file (ký 60 giây) — chỉ cho admin có quyền duyệt KYC (03 §5.4). */
     public function urlXemGiayTo(BangCapXacThuc $giayTo, User $admin): string
     {
-        $this->kiemTraQuyen($admin, self::VAI_TRO_DUYET);
+        $this->kiemTraQuyen($admin, QuyenAdmin::KIEM_DUYET_KYC);
 
         return $this->files->signedUrl($giayTo->duong_dan_storage, 60);
     }
@@ -299,10 +293,9 @@ class KycService
         return $giayTo;
     }
 
-    /** @param list<VaiTroAdmin> $vaiTro */
-    private function kiemTraQuyen(User $admin, array $vaiTro): void
+    private function kiemTraQuyen(User $admin, QuyenAdmin $quyen): void
     {
-        if (! $admin->is_active || ! $admin->laVaiTro(...$vaiTro)) {
+        if (! $admin->coQuyen($quyen)) {
             throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
         }
     }

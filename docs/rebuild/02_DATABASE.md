@@ -146,6 +146,9 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 18 | CHECK `giao_dich_thanh_toan_doi_tuong_check` cho phép `RUT_TIEN`, `NAP_VI` không gắn đơn/chuỗi (migration `2026_11_11_000002`) | Rút ví về ngân hàng và tiền vào không nhận diện được (`CHUA_XAC_DINH`) không thuộc đơn nào (09 §2.3, §6.2) |
 | 19 | Bảng `ket_qua_doi_soat` (`thoi_diem, khop, so_lech, chi_tiet jsonb, tien_dang_tam_giu`) + bảng chuẩn Laravel `notifications` (migration `2026_11_11_000003`, chốt 11/11/2026) | Lưu kết quả `payments:reconcile` cho dashboard admin; chuông thông báo Filament cho tài khoản `users` (`thong_bao` chỉ dành cho `nguoi_dung`) |
 | 20 | `danh_gia_phan_hoi`: `don_dat_lich_id` cho phép null, thêm `lich_dinh_ky_id`; CHECK đúng một trong hai; bỏ `UNIQUE (don, người đánh giá)`, thay bằng unique riêng theo đơn và theo chuỗi (migration `2026_11_11_000004`, chốt 11/11/2026) | Đánh giá theo hợp đồng: 1 đơn lẻ hoặc cả 1 chuỗi định kỳ, chỉ phụ huynh đánh giá, 1 lần (03 §11) |
+| 21 | `danh_gia_phan_hoi` thêm `bi_an boolean default false` và `ly_do_an text nullable` (migration `2026_11_11_000006`) | Admin ẩn/hiện đánh giá vi phạm; đánh giá ẩn không tính điểm |
+| 21 | Chuyển `notifications.data` sang `jsonb` (migration `2026_11_11_000005`) | Tương thích truy vấn `data->format` của chuông thông báo Filament trên PostgreSQL |
+| 22 | Bảng singleton `cai_dat_thanh_toan` lưu tỷ lệ cọc/phí, bậc phí hủy và thời gian khiếu nại (migration `2026_11_11_000007`); `don_dat_lich` thêm snapshot phí hủy và thời gian khiếu nại (migration `2026_11_11_000008`) | Thay đổi cài đặt chỉ tác động lên đơn tạo sau đó; đơn cũ giữ đúng chính sách tại thời điểm đặt |
 
 ---
 
@@ -455,7 +458,7 @@ Index `(cuoc_tro_chuyen_id, created_at DESC)`.
 
 ### 5.21. `danh_gia_phan_hoi` — phụ huynh đánh giá người giữ trẻ theo hợp đồng (thay đổi #20)
 
-id, `don_dat_lich_id` FK **null**, `lich_dinh_ky_id` FK→lich_dinh_ky **null**, `nguoi_danh_gia_id` FK NN (phụ huynh), `nguoi_duoc_danh_gia_id` FK NN (nguoi_dung của người giữ trẻ), `diem_tong` smallint 1..5 NN, `diem_an_toan` / `diem_chuyen_mon` / `diem_thai_do` smallint 1..5, `nhan_xet` text, timestamps.
+id, `don_dat_lich_id` FK **null**, `lich_dinh_ky_id` FK→lich_dinh_ky **null**, `nguoi_danh_gia_id` FK NN (phụ huynh), `nguoi_duoc_danh_gia_id` FK NN (nguoi_dung của người giữ trẻ), `diem_tong` smallint 1..5 NN, `diem_an_toan` / `diem_chuyen_mon` / `diem_thai_do` smallint 1..5, `nhan_xet` text, `bi_an` boolean default false, `ly_do_an` text nullable, timestamps.
 CHECK `nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id`; CHECK `(don_dat_lich_id IS NULL) <> (lich_dinh_ky_id IS NULL)` (đúng một hợp đồng); unique một phần `(don_dat_lich_id) WHERE NOT NULL` và `(lich_dinh_ky_id) WHERE NOT NULL` (1 lần / hợp đồng); index `(nguoi_duoc_danh_gia_id, created_at DESC)`.
 
 ### 5.22. `thong_bao` — thông báo trong ứng dụng
@@ -521,6 +524,22 @@ Index `(nguoi_dung_id, created_at DESC)`. Chỉ thêm, **không sửa/xóa**. Gh
 
 Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 khiếu nại đang mở (partial unique index `WHERE trang_thai <> 'DA_GIAI_QUYET'`).
 
+### 5.26. `cai_dat_thanh_toan` — chính sách thanh toán (singleton)
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| id | bigint | PK; chỉ dùng bản ghi `id = 1` |
+| ty_le_coc | numeric(5,2) | NN, CHECK 20–30% |
+| ty_le_phi_nen_tang | numeric(5,2) | NN, CHECK 10–15% |
+| gio_mien_phi_huy | smallint | NN; lớn hơn `gio_huy_muon` |
+| gio_huy_muon | smallint | NN |
+| gio_khieu_nai | smallint | NN, CHECK 1–168 giờ |
+| ty_le_phi_huy_muon | numeric(5,2) | NN, CHECK 0–100% |
+| ty_le_phi_huy_sat_gio | numeric(5,2) | NN, lớn hơn hoặc bằng phí hủy muộn, tối đa 100% |
+| timestamps | timestamptz | |
+
+`don_dat_lich` lưu snapshot các ngưỡng/phí hủy và thời gian khiếu nại; `PricingService` chép các giá trị này khi tạo đơn. Thay đổi cấu hình không hồi tố đến đơn đã tạo.
+
 ---
 
 ## 6. Thứ tự migration
@@ -552,6 +571,10 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 2026_11_11_000002_relax_giao_dich_doi_tuong_check     (thay đổi #18)
 2026_11_11_000003_create_ket_qua_doi_soat_and_notifications_tables (thay đổi #19)
 2026_11_11_000004_danh_gia_theo_hop_dong               (thay đổi #20)
+2026_11_11_000005_convert_notifications_data_to_jsonb   (thay đổi #21)
+2026_11_11_000006_add_admin_moderation_to_reviews       (thay đổi #21)
+2026_11_11_000007_create_cai_dat_thanh_toan_table       (thay đổi #22)
+2026_11_11_000008_add_payment_settings_snapshots_to_bookings (thay đổi #22)
 ```
 
 Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.

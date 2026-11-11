@@ -5,13 +5,18 @@ namespace App\Services;
 use App\Enums\LoaiBienDongVi;
 use App\Enums\LoaiGiaoDich;
 use App\Enums\NhaCungCap;
+use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiGiaoDich;
 use App\Exceptions\LoiNghiepVu;
 use App\Models\BienDongVi;
 use App\Models\GiaoDichThanhToan;
 use App\Models\NguoiDung;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
@@ -60,6 +65,35 @@ class WalletService
         return (int) NguoiDung::whereKey($nguoiDungId)->value('so_du_vi');
     }
 
+    public function dieuChinhBoiAdmin(NguoiDung $nguoiDung, User $admin, int $soTien, string $ghiChu): BienDongVi
+    {
+        Gate::forUser($admin)->authorize('adjustWallet', $nguoiDung);
+        $ghiChu = trim($ghiChu);
+
+        if ($soTien === 0 || $ghiChu === '' || mb_strlen($ghiChu) > 255) {
+            throw ValidationException::withMessages([
+                'ghi_chu' => 'Số tiền phải khác 0 và ghi chú (tối đa 255 ký tự) là bắt buộc.',
+            ]);
+        }
+
+        $change = DB::transaction(fn (): BienDongVi => $this->bienDong(
+            $nguoiDung->id,
+            $soTien,
+            LoaiBienDongVi::DIEU_CHINH_ADMIN,
+            ['admin_id' => $admin->id, 'ghi_chu' => $ghiChu],
+        ));
+
+        Log::channel('admin')->notice('Điều chỉnh số dư ví', [
+            'admin_id' => $admin->id,
+            'nguoi_dung_id' => $nguoiDung->id,
+            'bien_dong_vi_id' => $change->id,
+            'so_tien' => $soTien,
+            'hanh_dong' => 'dieu_chinh_vi',
+        ]);
+
+        return $change;
+    }
+
     // ---- Rút tiền (09 §6.2) ---------------------------------------------------
 
     /** Trừ ví ngay, tạo lệnh RUT_TIEN PENDING chờ FINANCE chuyển khoản. */
@@ -104,14 +138,29 @@ class WalletService
     }
 
     /** FINANCE xác nhận đã chuyển khoản lệnh rút. */
-    public function xacNhanRutTien(GiaoDichThanhToan $giaoDich, string $maDoiSoat): GiaoDichThanhToan
-    {
-        return DB::transaction(function () use ($giaoDich, $maDoiSoat) {
+    public function xacNhanRutTien(
+        GiaoDichThanhToan $giaoDich,
+        string $maDoiSoat,
+        ?User $admin = null,
+        ?string $ghiChu = null,
+    ): GiaoDichThanhToan {
+        return DB::transaction(function () use ($giaoDich, $maDoiSoat, $admin, $ghiChu) {
             $gd = $this->khoaLenhRutDangCho($giaoDich);
+            if ($admin) {
+                $this->authorizeFinanceAdmin($admin);
+            }
             $gd->forceFill([
                 'trang_thai' => TrangThaiGiaoDich::SUCCEEDED,
                 'ma_doi_soat_ngan_hang' => $maDoiSoat,
                 'thoi_diem_thanh_toan' => now(),
+                'du_lieu_webhook' => [
+                    ...($gd->du_lieu_webhook ?? []),
+                    ...($admin ? ['admin_action' => [
+                        'admin_id' => $admin->id,
+                        'at' => now()->toIso8601String(),
+                        'note' => trim((string) $ghiChu),
+                    ]] : []),
+                ],
             ])->save();
 
             app(NotificationService::class)->gui($gd->nguoi_nhan_id, 'RUT_TIEN_THANH_CONG', 'Rút tiền thành công',
@@ -122,13 +171,27 @@ class WalletService
     }
 
     /** FINANCE báo thất bại → cộng lại ví (HOAN_RUT_TIEN). */
-    public function rutTienThatBai(GiaoDichThanhToan $giaoDich, string $lyDo): GiaoDichThanhToan
-    {
-        return DB::transaction(function () use ($giaoDich, $lyDo) {
+    public function rutTienThatBai(
+        GiaoDichThanhToan $giaoDich,
+        string $lyDo,
+        ?User $admin = null,
+    ): GiaoDichThanhToan {
+        return DB::transaction(function () use ($giaoDich, $lyDo, $admin) {
             $gd = $this->khoaLenhRutDangCho($giaoDich);
+            if ($admin) {
+                $this->authorizeFinanceAdmin($admin);
+            }
             $gd->forceFill([
                 'trang_thai' => TrangThaiGiaoDich::FAILED,
-                'du_lieu_webhook' => [...($gd->du_lieu_webhook ?? []), 'ly_do_that_bai' => $lyDo],
+                'du_lieu_webhook' => [
+                    ...($gd->du_lieu_webhook ?? []),
+                    'ly_do_that_bai' => $lyDo,
+                    ...($admin ? ['admin_action' => [
+                        'admin_id' => $admin->id,
+                        'at' => now()->toIso8601String(),
+                        'note' => $lyDo,
+                    ]] : []),
+                ],
             ])->save();
 
             $this->bienDong($gd->nguoi_nhan_id, $gd->so_tien, LoaiBienDongVi::HOAN_RUT_TIEN, [
@@ -140,6 +203,13 @@ class WalletService
 
             return $gd;
         });
+    }
+
+    private function authorizeFinanceAdmin(User $admin): void
+    {
+        if (! $admin->coQuyen(QuyenAdmin::XEM_GIAO_DICH)) {
+            throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN');
+        }
     }
 
     private function khoaLenhRutDangCho(GiaoDichThanhToan $giaoDich): GiaoDichThanhToan

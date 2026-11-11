@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\QuyenAdmin;
 use App\Enums\VaiTroAdmin;
 use App\Models\Concerns\LuuThoiGianUtc;
 use Database\Factories\UserFactory;
@@ -47,5 +48,12 @@ class User extends Authenticatable implements FilamentUser
     public function laVaiTro(VaiTroAdmin ...$vaiTro): bool
     {
         return in_array($this->role, $vaiTro, true);
+    }
+
+    public function coQuyen(QuyenAdmin $quyen): bool
+    {
+        return $this->is_active
+            && $this->role instanceof VaiTroAdmin
+            && $this->role->coQuyen($quyen);
     }
 }

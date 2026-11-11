@@ -171,3 +171,17 @@ Kết quả mong đợi: (trích mục tài liệu, VD 03 §8.2 #9)
 Ảnh/log:
 Người phụ trách:
 ```
+
+## 7. Kiểm thử Admin đã chạy
+
+Các kiểm thử tự động đã chạy trong lúc triển khai Filament Admin:
+
+| Bộ kiểm thử | Kết quả gần nhất |
+|---|---|
+| `tests/Feature/AdminFinanceResourceTest.php` | 5 tests, 19 assertions — đạt; gồm mã đối soát trùng và áp dụng chuyển khoản vào khoản cọc |
+| `tests/Feature/GeographyResourceTest.php` | 2 tests, 8 assertions — đạt; gồm quyền ADMIN/MODERATOR/FINANCE và bật/tắt địa giới |
+| `tests/Feature/ReviewResourceTest.php` | 1 test, 9 assertions — đạt; ẩn/hiện đánh giá và tính lại điểm |
+| `tests/Feature/PaymentSettingsResourceTest.php` + `tests/Feature/DatLich/ThanhToanTest.php` + `tests/Feature/DatLich/XuLyDonTest.php` | 27 tests, 292 assertions — đạt; gồm snapshot cài đặt vào đơn |
+| Kiểm tra tổng hợp mục tiêu vừa chạy (Admin + địa giới + cài đặt + review + dashboard + thanh toán + xử lý đơn) | 43 tests, 348 assertions — đạt |
+
+Đây là kết quả kiểm thử mục tiêu, **không thay thế** việc chạy toàn bộ suite hoặc checklist thủ công ở §3. Trước khi nghiệm thu cần chạy lại các suite Admin/KYC/đặt lịch/thanh toán, `php artisan route:list --path=admin`, migrations trên DB sạch và xác nhận từng vai trò theo ma trận §1 của `06_ADMIN_FILAMENT.md`. Chưa xem các mục chưa chạy là đạt.

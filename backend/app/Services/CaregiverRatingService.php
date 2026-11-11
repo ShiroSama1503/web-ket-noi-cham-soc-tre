@@ -13,6 +13,7 @@ class CaregiverRatingService
     private const SQL_TONG_HOP = '
         select dg.nguoi_duoc_danh_gia_id as nguoi_dung_id, round(avg(dg.diem_tong)::numeric, 2) as diem, count(*) as so_luot
         from danh_gia_phan_hoi dg
+        where dg.bi_an = false
         group by dg.nguoi_duoc_danh_gia_id';
 
     /** Cập nhật 1 người — gọi trong cùng transaction với việc tạo đánh giá. */
@@ -20,8 +21,8 @@ class CaregiverRatingService
     {
         DB::update('
             update nguoi_giu_tre gt set
-                diem_danh_gia_tb = coalesce((select round(avg(dg.diem_tong)::numeric, 2) from danh_gia_phan_hoi dg where dg.nguoi_duoc_danh_gia_id = gt.nguoi_dung_id), 0),
-                so_luot_danh_gia = (select count(*) from danh_gia_phan_hoi dg where dg.nguoi_duoc_danh_gia_id = gt.nguoi_dung_id),
+                diem_danh_gia_tb = coalesce((select round(avg(dg.diem_tong)::numeric, 2) from danh_gia_phan_hoi dg where dg.nguoi_duoc_danh_gia_id = gt.nguoi_dung_id and dg.bi_an = false), 0),
+                so_luot_danh_gia = (select count(*) from danh_gia_phan_hoi dg where dg.nguoi_duoc_danh_gia_id = gt.nguoi_dung_id and dg.bi_an = false),
                 updated_at = now()
             where gt.id = ?', [$nguoiGiuTreId]);
     }
