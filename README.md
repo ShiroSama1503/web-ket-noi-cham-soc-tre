@@ -8,7 +8,7 @@ Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so s
 | Frontend | Next.js 16, React 19, Tailwind 4 | [`frontend/`](frontend/) |
 | Hạ tầng local | Docker: PostgreSQL + Mailpit | [`docker-compose.yml`](docker-compose.yml) |
 | Tài liệu (nguồn sự thật) | | [`docs/rebuild/`](docs/rebuild/README.md) |
-| Bộ request API (Bruno) | | [`docs/api/`](docs/api/README.md) |
+| Ảnh màn hình & mô tả chức năng | | [`docs/bao-cao/`](docs/bao-cao/README.md) |
 
 ## Cài đặt phần mềm (làm 1 lần)
 
@@ -19,7 +19,6 @@ Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so s
 | PHP | ≥ 8.3 | <https://windows.php.net/download/> bản **VS17 x64 Thread Safe** (zip) → giải nén `C:\php` → thêm `C:\php` vào biến môi trường `Path` | `php -v` |
 | Composer | 2.x | <https://getcomposer.org/Composer-Setup.exe> (tự tìm `C:\php\php.exe`) | `composer -V` |
 | Node.js | ≥ 20 (khuyên 22 LTS) | <https://nodejs.org/> bản LTS | `node -v` |
-| Bruno (tùy chọn) | | <https://www.usebruno.com/downloads> — chạy bộ request API | |
 
 PostgreSQL và Mailpit **không cần cài** — chạy bằng Docker (`docker compose up -d`).
 
@@ -71,7 +70,18 @@ Kiểm tra:
 - Admin: <http://127.0.0.1:8000/admin> — `superadmin@carenest.local` / `Password@12345`
 - Email (Mailpit): <http://localhost:8025>
 - Web: <http://localhost:3000> — trình duyệt chỉ gọi `/api/backend/*` (proxy Next gắn token từ cookie httpOnly), không gọi thẳng Laravel
-- Tài khoản app demo: `parent1@demo.local`, `caregiver1@demo.local` / `Demo@123456` — xem [`docs/api/README.md`](docs/api/README.md)
+- Tài khoản demo: xem bảng dưới
+
+### Tài khoản demo (sau `migrate:fresh --seed`)
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Phụ huynh | `parent1@demo.local`, `parent2@demo.local` | `Demo@123456` |
+| Người giữ trẻ (đã xác minh) | `caregiver1@demo.local` (bảo mẫu), `caregiver2@demo.local` (gia sư) | `Demo@123456` |
+| Người giữ trẻ chờ duyệt KYC / chưa nộp | `caregiver3@demo.local`, `caregiver4@demo.local` | `Demo@123456` |
+| Admin (Filament `/admin`) | `superadmin@`, `admin@`, `moderator@`, `finance@carenest.local` | `Password@12345` |
+
+Dữ liệu demo có sẵn mọi trạng thái đơn, 1 lịch định kỳ 8 buổi, 1 khiếu nại, ví, đánh giá. Giả lập ngân hàng báo có tiền: `POST /api/payments/webhook` với header `X-Webhook-Secret` = `PAYMENT_WEBHOOK_SECRET` (04 §2.7).
 
 ## Kiểm thử
 

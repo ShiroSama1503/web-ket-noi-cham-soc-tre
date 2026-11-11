@@ -1,7 +1,7 @@
 # Ảnh màn hình & mô tả chức năng — CareNest (frontend)
 
 Ảnh chụp từ bản chạy thật trên dữ liệu demo (`php artisan migrate:fresh --seed`), màn hình 1280px (ảnh 25–26: điện thoại 375px).
-Tạo lại ảnh: xem mục [Chụp lại ảnh](#chụp-lại-ảnh). Tài khoản demo: [docs/api/README.md](../api/README.md).
+Tạo lại ảnh: xem mục [Chụp lại ảnh](#chụp-lại-ảnh). Tài khoản demo: [README gốc](../../README.md#tài-khoản-demo-sau-migratefresh---seed).
 
 ## 1. Trang công khai (khách xem được)
 

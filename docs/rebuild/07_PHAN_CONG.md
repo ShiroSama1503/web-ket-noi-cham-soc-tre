@@ -36,7 +36,7 @@
 - [x] Enum PHP, Model + quan hệ, `JsonResource` cơ bản.
 - [x] `/health`, danh mục, địa giới.
 - [x] Xác thực: register, verify email, login, logout, me, forgot/reset, đổi mật khẩu; middleware `app.role`.
-- [x] Bàn giao cho FE: Postman/Bruno collection + tài khoản demo.
+- [x] Bàn giao cho FE: tài khoản demo (README gốc). Bộ request Bruno đã bỏ (11/11/2026) — kiểm thử API bằng feature test backend và E2E Playwright.
 
 **B. Hồ sơ & tìm kiếm (tuần 2)**
 - [x] Profile PH/GT, avatar, kỹ năng (thêm/sửa/xóa), hồ sơ trẻ (soft delete + chặn xóa).

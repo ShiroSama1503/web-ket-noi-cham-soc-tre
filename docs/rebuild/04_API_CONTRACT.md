@@ -400,4 +400,4 @@ curl -s -X POST http://127.0.0.1:8000/api/auth/login \
 curl -s http://127.0.0.1:8000/api/children -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
 ```
 
-Nhóm nên dùng chung 1 collection Postman/Bruno lưu trong `docs/api/` (không lưu token thật).
+Kiểm thử API bằng feature test backend (`php artisan test`) và E2E Playwright (`frontend/e2e/`); không còn duy trì collection Postman/Bruno.
