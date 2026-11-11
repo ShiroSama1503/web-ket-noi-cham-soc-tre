@@ -526,3 +526,50 @@ export interface MyReview {
   ten_nguoi_giu_tre: string;
   ten_phu_huynh: string;
 }
+
+/** 04 §2.6 — POST /bookings/quote */
+export interface Quote {
+  goi: { id: number; ten_goi_dich_vu: string };
+  gio_bat_dau: string;
+  gio_ket_thuc: string;
+  don_gia: number;
+  don_vi_tinh: DonViTinh;
+  phuong_thuc_thanh_toan: PhuongThucThanhToan;
+  dia_chi_cham_soc: string | null;
+  han_phan_hoi: string | null;
+  buoi: { ngay: string; so_luong_tinh_tien: number; tong_tien: number; tien_coc: number; dot_thanh_toan?: number }[];
+  skipped: { ngay: string; ly_do: string }[];
+  chinh_sach_huy: { bac: string; dieu_kien: string; phi_phan_tram: number }[];
+  so_du_vi: number;
+  tong_tien?: number;
+  tien_coc?: number;
+  con_lai?: number;
+  tong_chuoi?: number;
+  dot_thanh_toan?: { dot: number; so_tien: number; han: string }[];
+}
+
+export interface CreateBookingResult {
+  booking_id: number;
+  series_id: number | null;
+  booking_ids: number[];
+  skipped: { ngay: string; ly_do: string }[];
+  phuong_thuc_thanh_toan: PhuongThucThanhToan | null;
+}
+
+export interface PaymentAccount {
+  bank_name: string;
+  bank_bin: string;
+  account_number: string;
+  account_name: string;
+}
+
+/** 04 §2.6 — POST /bookings/{id}/pay, /recurring-bookings/{id}/pay */
+export interface PayResult {
+  da_tru_vi: number;
+  con_phai_chuyen: number;
+  noi_dung_chuyen_khoan: string | null;
+  vietqr_url: string | null;
+  han: string | null;
+}
+
+export type ParentBookingList = Paginated<Booking> & { payment_account: PaymentAccount; so_du_vi: number };

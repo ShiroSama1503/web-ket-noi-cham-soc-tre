@@ -82,10 +82,10 @@
 - [x] `/parent/search` bộ lọc server-side đồng bộ URL (có khối **"Tôi cần người vào…"**, nhãn phù hợp lịch, chọn so sánh), phân trang; `/parent/caregiver/[id]` với **"Thời gian có thể làm việc"** (component `WorkScheduleBars` dùng chung với trang so sánh và trang hồ sơ người giữ trẻ) + "Lịch 2 tuần tới"; `/parent/compare`.
 
 **D. Đặt lịch (tuần 3)**
-- [ ] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).
-- [ ] Bước 3 chọn **Đặt cọc 30% / Thanh toán toàn bộ**, bảng chính sách hủy, câu giải thích escrow; component `PaymentBox`, `EscrowProgress`, `CancelPolicyTable`, `RefundDestinationPicker`.
-- [ ] `/parent/bookings` 2 tab, **thẻ lịch định kỳ**, hành động theo `can[]`, thanh toán từng khoản (QR + ví), hủy có xem trước phí & chọn nơi hoàn, "Người giữ trẻ không đến", xác nhận hoàn tất / **báo cáo sự cố**, "Đặt lại".
-- [ ] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
+- [x] Wizard 3 bước `/parent/booking` (05 §6.3): lịch tháng chỉ cho chọn ngày còn trống, chọn giờ từ khoảng trống, **lặp lại hàng tuần** (xem trước buổi bị bỏ qua), dùng `/bookings/quote`; màn hình thành công + VietQR (đơn lẻ / đợt 1).
+- [x] Bước 3 chọn **Đặt cọc 30% / Thanh toán toàn bộ**, bảng chính sách hủy, câu giải thích escrow; component `PaymentBox`, `EscrowProgress`, `CancelPolicyTable`, `RefundDestinationPicker`.
+- [x] `/parent/bookings` 2 tab, **thẻ lịch định kỳ**, hành động theo `can[]`, thanh toán từng khoản (QR + ví), hủy có xem trước phí & chọn nơi hoàn, "Người giữ trẻ không đến", xác nhận hoàn tất / **báo cáo sự cố**, "Đặt lại".
+- [x] `/parent/wallet` (số dư, lịch sử, nơi nhận hoàn tiền, rút về ngân hàng); trang `/chinh-sach-huy`.
 
 **E. Sau đặt lịch (tuần 4)**
 - [ ] `/parent/daily-log` timeline + ảnh + nút gọi khẩn cấp.
