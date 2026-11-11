@@ -1,0 +1,26 @@
+meta {
+  name: Đăng nhập phụ huynh
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "email": "parent1@demo.local",
+    "mat_khau": "Demo@123456"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("token_ph", res.body.data.token);
+}

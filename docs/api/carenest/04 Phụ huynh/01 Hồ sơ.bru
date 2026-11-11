@@ -1,0 +1,19 @@
+meta {
+  name: Hồ sơ
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/auth/profile
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}

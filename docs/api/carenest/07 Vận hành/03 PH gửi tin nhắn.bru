@@ -1,0 +1,25 @@
+meta {
+  name: PH gửi tin nhắn
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/conversations/{{conversation_id}}/messages
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}
+
+body:json {
+  {
+    "noi_dung": "Chào chị, mai bé ăn cháo nhé."
+  }
+}

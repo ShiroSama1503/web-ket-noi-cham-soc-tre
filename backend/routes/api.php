@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ---- 2.1 Hệ thống & danh mục (công khai) ----------------------------------
-Route::get('/health', [HeThongController::class, 'health']);
+// Không qua throttle: bộ đếm rate limit nằm trong cache DB — DB sập thì health vẫn phải trả 503 "degraded".
+Route::get('/health', [HeThongController::class, 'health'])->withoutMiddleware('throttle:api');
 Route::get('/skills/categories', [HeThongController::class, 'skillCategories']);
 Route::get('/locations/provinces', [HeThongController::class, 'provinces']);
 Route::get('/locations/wards', [HeThongController::class, 'wards']);

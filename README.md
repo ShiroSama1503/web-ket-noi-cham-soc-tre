@@ -1,0 +1,65 @@
+# CareNest — Nền tảng kết nối Phụ huynh với Người giữ trẻ & Gia sư
+
+Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so sánh **thời gian làm việc**, đặt lịch một lần hoặc **định kỳ hàng tuần**, thanh toán qua **CareNest giữ tiền trung gian (escrow)**, theo dõi **nhật ký ca**, trò chuyện và đánh giá. Quản trị viên duyệt KYC, xử lý tiền và khiếu nại trên Filament.
+
+| Phần | Công nghệ | Thư mục |
+|---|---|---|
+| Backend API + Admin | Laravel 13, Sanctum, Filament v5, PostgreSQL 16 | [`backend/`](backend/) |
+| Frontend | Next.js 16 (đang dựng) | `frontend/` |
+| Hạ tầng local | Docker: PostgreSQL + Mailpit | [`docker-compose.yml`](docker-compose.yml) |
+| Tài liệu (nguồn sự thật) | | [`docs/rebuild/`](docs/rebuild/README.md) |
+| Bộ request API (Bruno) | | [`docs/api/`](docs/api/README.md) |
+
+## Chạy dự án
+
+Cần: **Docker Desktop** (đang chạy), **PHP ≥ 8.3** với extension `pdo_pgsql, pgsql, intl, mbstring, fileinfo, zip, gd`, **Composer 2**, Node.js 22 (cho frontend).
+
+```bash
+# 1. Hạ tầng — PostgreSQL :5432 (tự tạo DB carenest + carenest_test, bật btree_gist), Mailpit :8025
+docker compose up -d
+
+# 2. Backend
+cd backend
+composer install
+cp .env.example .env            # Windows PowerShell: copy .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed   # schema + dữ liệu demo (mọi trạng thái đơn, ví, khiếu nại, đánh giá)
+php artisan storage:link
+php artisan serve --host=127.0.0.1 --port=8000
+
+# 3. Tiến trình nền (2 terminal riêng, trong backend/)
+php artisan queue:work       # email xác nhận / đặt lại mật khẩu, thông báo chuông admin
+php artisan schedule:work    # tự hủy đơn quá hạn, tự hoàn tất & giải ngân, nhắc thanh toán, đối soát...
+```
+
+Kiểm tra:
+- API: <http://127.0.0.1:8000/api/health> → `{"status":"ok","database":"connected"}`
+- Admin: <http://127.0.0.1:8000/admin> — `superadmin@carenest.local` / `Password@12345`
+- Email (Mailpit): <http://localhost:8025>
+- Tài khoản app demo: `parent1@demo.local`, `caregiver1@demo.local` / `Demo@123456` — xem [`docs/api/README.md`](docs/api/README.md)
+
+## Kiểm thử
+
+```bash
+cd backend
+./vendor/bin/pint --test     # định dạng code
+php artisan test             # chạy trên DB thật carenest_test (không dùng SQLite)
+```
+
+CI GitHub Actions ([`.github/workflows/backend.yml`](.github/workflows/backend.yml)) chạy cả hai trên mỗi push / PR.
+
+## Lỗi hay gặp khi cài trên Windows
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` | Mở **Docker Desktop**, chờ "Engine running". Lỗi WSL: PowerShell (Admin) `wsl --update`, `wsl --shutdown` rồi mở lại Docker Desktop |
+| Cổng 5432 đã bị dùng | Tắt PostgreSQL cài sẵn trên Windows (`services.msc`) hoặc đổi cổng compose thành `"5433:5432"` và `DB_PORT=5433` |
+| `grep` không tồn tại trong PowerShell | Dùng `Select-String` (VD `docker compose logs postgres \| Select-String "initdb"`) hoặc Git Bash |
+| `composer require "pkg:^5.0"` thành yêu cầu đúng bản `5.0` | Trên Windows dấu `^` bị cmd nuốt — dùng `~5.0` hoặc không ghi phiên bản |
+| `could not find driver` | Bật `extension=pdo_pgsql` và `extension=pgsql` trong `php.ini` (`php --ini` để biết file), mở terminal mới |
+| Admin không thấy thông báo ở chuông | Chưa chạy `php artisan queue:work` |
+| Mất kết nối VS Code Remote khi chạy việc dài | Thêm `ServerAliveInterval 15` vào `~/.ssh/config`; chạy việc dài trong `tmux` |
+
+## Quy trình làm việc
+
+Đọc [docs/rebuild/README.md](docs/rebuild/README.md) trước (thứ tự đọc, ký hiệu). Phân công & Git: [07_PHAN_CONG.md](docs/rebuild/07_PHAN_CONG.md). Đổi schema / API / UI lớn → cập nhật tài liệu tương ứng **trong cùng PR**. Không commit `.env*`, `vendor/`, `node_modules/`, `storage/app/private/*`.

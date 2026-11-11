@@ -1,0 +1,25 @@
+meta {
+  name: GT chấp nhận
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/bookings/{{booking_id}}/status
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_gt}}
+}
+
+body:json {
+  {
+    "status": "ACCEPTED"
+  }
+}

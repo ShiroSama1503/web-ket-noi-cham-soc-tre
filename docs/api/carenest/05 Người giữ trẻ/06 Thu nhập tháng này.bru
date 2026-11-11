@@ -1,0 +1,19 @@
+meta {
+  name: Thu nhập tháng này
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/caregiver/earnings
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_gt}}
+}

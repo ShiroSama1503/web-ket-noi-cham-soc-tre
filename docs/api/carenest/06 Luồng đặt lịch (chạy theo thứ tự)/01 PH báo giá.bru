@@ -1,0 +1,43 @@
+meta {
+  name: PH báo giá
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/bookings/quote
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}
+
+body:json {
+  {
+    "nguoi_giu_tre_id": 1,
+    "tre_nho_id": 1,
+    "bang_gia_dich_vu_id": 1,
+    "thoi_gian_bat_dau": "{{ngay}}T18:00",
+    "thoi_gian_ket_thuc": "{{ngay}}T21:00",
+    "phuong_thuc_thanh_toan": "COC",
+    "ghi_chu_yeu_cau": "Bé uống sữa lúc 9h"
+  }
+}
+
+script:pre-request {
+  // Ngày làm việc (T2–T6) cách hôm nay ≥ 3 ngày — khớp lịch tối của caregiver1 (18:00–22:00).
+  const d = new Date(Date.now() + 3 * 864e5);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  const p = (n) => String(n).padStart(2, '0');
+  bru.setEnvVar('ngay', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+}
+
+docs {
+  Cần chạy "02 Xác thực" trước. Ngày tự chọn: T2–T6 cách hôm nay ≥ 3 ngày.
+}

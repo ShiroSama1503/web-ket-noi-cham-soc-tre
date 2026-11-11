@@ -1,0 +1,15 @@
+meta {
+  name: Tìm theo lịch T3 T5 buổi tối
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/caregivers?need_days=2,4&need_part=TOI
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}

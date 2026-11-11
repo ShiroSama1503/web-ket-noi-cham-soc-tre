@@ -1,0 +1,19 @@
+meta {
+  name: Lịch định kỳ của PH
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/recurring-bookings
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}

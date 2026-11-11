@@ -1,0 +1,23 @@
+meta {
+  name: Lịch sử hợp đồng
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/contracts
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}
+
+docs {
+  Hợp đồng đã kết thúc; co_the_danh_gia = còn được đánh giá (1 lần, 14 ngày).
+}

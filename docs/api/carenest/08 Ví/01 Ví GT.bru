@@ -1,0 +1,19 @@
+meta {
+  name: Ví GT
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/wallet
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_gt}}
+}

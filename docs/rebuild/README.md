@@ -39,14 +39,9 @@ Bộ tài liệu này đủ để **xây lại toàn bộ ứng dụng từ đ�
 - **[MỚI]** — bản cũ chưa có hoặc chỉ là giao diện mẫu; bổ sung để luồng nghiệp vụ khép kín.
 - `§x.y` — tham chiếu mục trong tài liệu khác, VD "03 §8.2" = 03_NGHIEP_VU.md mục 8.2.
 
-## Bắt đầu nhanh (khi đã có code)
+## Bắt đầu nhanh
 
-```bash
-docker compose up -d
-cd backend && composer install && cp .env.example .env && php artisan key:generate \
-  && php artisan migrate:fresh --seed && php artisan storage:link && php artisan serve
-cd frontend && npm install && cp .env.example .env.local && npm run dev
-```
+Xem [README.md ở gốc repo](../../README.md) (cài đặt, tài khoản demo, lỗi hay gặp trên Windows) và bộ request [docs/api](../api/README.md).
 
 ## Quy tắc giữ tài liệu sống
 

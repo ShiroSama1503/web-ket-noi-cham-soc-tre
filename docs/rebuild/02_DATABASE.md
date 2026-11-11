@@ -572,3 +572,5 @@ CHECK constraint và FK kép mà Blueprint không hỗ trợ trực tiếp thì 
 | `DemoBookingSeeder` | Mỗi trạng thái đơn ít nhất 1 đơn, 1 lịch định kỳ 8 buổi (đợt 1 đã trả, 2 buổi đã giải ngân), 1 đơn đang `DISPUTED` có khiếu nại, 1 đơn hủy bậc C có phí hủy; ví phụ huynh có số dư hoàn tiền, ví người giữ trẻ có thu nhập và 1 lệnh rút chờ duyệt, kèm lịch sử trạng thái, giao dịch cọc, nhật ký ca và 2–3 đánh giá |
 
 File KYC mẫu: ảnh placeholder tự sinh (ví dụ ảnh xám có chữ "MẪU"), **không dùng giấy tờ thật**.
+
+`DemoBookingSeeder` tạo dữ liệu bằng **chính các service nghiệp vụ** với đồng hồ lùi về quá khứ (`Carbon::setTestNow`), ngày tính tương đối theo hôm nay ⇒ lịch sử trạng thái, giao dịch, ví nhất quán và `payments:reconcile` khớp. Ghi chú: đơn IN_PROGRESS của dữ liệu demo thuộc một ngày đã qua (người giữ trẻ "quên" bấm kết thúc) — đủ để demo màn hình, không chạy tác vụ nào. Điểm đánh giá của người giữ trẻ được tính lại từ đánh giá thật (ghi đè con số mẫu trong `DemoAccountSeeder`).

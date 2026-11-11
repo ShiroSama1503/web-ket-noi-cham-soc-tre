@@ -6,7 +6,6 @@ use Illuminate\Database\Seeder;
 
 /**
  * Dữ liệu mẫu (02 §7) — chỉ dữ liệu giả. Chạy: php artisan migrate:fresh --seed
- * DemoBookingSeeder sẽ được thêm khi có BookingService (tuần 3).
  */
 class DatabaseSeeder extends Seeder
 {
@@ -18,6 +17,7 @@ class DatabaseSeeder extends Seeder
             SkillCategorySeeder::class,
             DemoAccountSeeder::class,
             WorkScheduleSeeder::class,
+            DemoBookingSeeder::class,
         ]);
     }
 }

@@ -1,0 +1,30 @@
+meta {
+  name: Đăng ký phụ huynh mới
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "ho_ten": "Phụ Huynh Thử",
+    "email": "thu-nghiem@demo.local",
+    "mat_khau": "MatKhau123",
+    "mat_khau_confirmation": "MatKhau123",
+    "vai_tro": "PHU_HUYNH",
+    "so_dien_thoai": "0912 000 999"
+  }
+}
+
+docs {
+  Email xác nhận gửi qua Mailpit: http://localhost:8025
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Nhật ký của đơn
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/daily-logs?booking_id={{booking_id}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}

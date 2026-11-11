@@ -1,0 +1,19 @@
+meta {
+  name: PH xem đơn (khoản cần trả)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/bookings/{{booking_id}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{token_ph}}
+}

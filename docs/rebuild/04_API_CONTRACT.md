@@ -62,7 +62,7 @@ Danh sách không phân trang (danh mục, địa giới): `{ "count": 10, "data
 
 | Method | Path | Vai trò | Mô tả | Ref |
 |---|---|---|---|---|
-| GET | `/health` | — | `{"status":"ok","database":"connected"}` (200) hoặc `{"status":"degraded","database":"disconnected"}` (503) | |
+| GET | `/health` | — | `{"status":"ok","database":"connected"}` (200) hoặc `{"status":"degraded","database":"disconnected"}` (503). Không qua rate limit (bộ đếm nằm trong cache DB) | |
 | GET | `/skills/categories` | — | Kỹ năng đang hoạt động: `data[{id, ten, ma_slug, nhom_ky_nang, mo_ta, bieu_tuong}]` | §4.4 |
 | GET | `/locations/provinces` | — | `data[{id, ten}]` | §4.4 |
 | GET | `/locations/wards?province_id=` | — | `data[{id, ten}]`; `province_id` bắt buộc, tồn tại | §4.4 |
