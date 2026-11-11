@@ -457,13 +457,15 @@ Tài khoản ngân hàng (người giữ trẻ và phụ huynh): `ten_ngan_hang`
 
 ---
 
-## 11. Đánh giá [MỚI — bản cũ chỉ có giao diện mẫu]
+## 11. Đánh giá [SỬA — chốt 11/11/2026: đánh giá theo hợp đồng, chỉ phụ huynh]
 
-- Chỉ khi đơn `COMPLETED`. Mỗi bên đánh giá 1 lần / đơn (UNIQUE). Hạn đánh giá: 14 ngày sau khi hoàn thành.
-- Phụ huynh → người giữ trẻ: 3 tiêu chí 1–5 sao: **An toàn & chu đáo** (`diem_an_toan`), **Chuyên môn / hướng dẫn học tập** (`diem_chuyen_mon`), **Thái độ & đúng giờ** (`diem_thai_do`); `diem_tong` = làm tròn trung bình 3 tiêu chí; `nhan_xet` ≤2000.
-- Người giữ trẻ → phụ huynh: chỉ `diem_tong` + `nhan_xet` (không hiển thị công khai).
-- Sau khi tạo/sửa đánh giá, gọi `CaregiverRatingService::refresh(caregiverId)` trong cùng transaction.
-- Sửa đánh giá trong 7 ngày đầu. Không xóa (admin có thể ẩn — xem 06_ADMIN).
+- **Hợp đồng** = 1 đơn lẻ `COMPLETED`, hoặc **cả 1 chuỗi định kỳ đã kết thúc**: chuỗi ở `HOAN_THANH` / `DA_DUNG` / `DA_HUY`, không còn buổi nào đang chạy (PENDING → DISPUTED) và có ≥ 1 buổi COMPLETED. Buổi của chuỗi **không** được đánh giá riêng (409 `DANH_GIA_THEO_CHUOI`).
+- **Chỉ phụ huynh** đánh giá người giữ trẻ — người giữ trẻ không đánh giá phụ huynh.
+- **1 lần / hợp đồng** (unique ở DB), **không sửa, không xóa** (admin có thể ẩn — 06 §3.7). Đánh giá lại → 409 *"Bạn đã đánh giá hợp đồng này."*
+- Hạn: **14 ngày** từ lúc hợp đồng kết thúc (đơn lẻ: thời điểm xác nhận hoàn tất; chuỗi: lần hoàn tất buổi cuối cùng) → quá hạn 409 `HET_HAN_DANH_GIA`.
+- Phụ huynh đánh giá từ **"Lịch sử hợp đồng"** (`GET /contracts`): mỗi hợp đồng đã kết thúc hiện người giữ trẻ, gói, bé, khoảng thời gian, số buổi hoàn thành, tổng tiền, hạn đánh giá, đánh giá đã gửi (nếu có) và cờ `co_the_danh_gia`.
+- 3 tiêu chí 1–5 sao bắt buộc: **An toàn & chu đáo** (`diem_an_toan`), **Chuyên môn / hướng dẫn học tập** (`diem_chuyen_mon`), **Thái độ & đúng giờ** (`diem_thai_do`); `diem_tong` = làm tròn trung bình 3 tiêu chí; `nhan_xet` ≤ 2000.
+- Sau khi tạo đánh giá: `CaregiverRatingService::refresh()` trong cùng transaction (cập nhật `diem_danh_gia_tb`, `so_luot_danh_gia`) và thông báo `DANH_GIA_MOI` cho người giữ trẻ. `ratings:recalculate` (1 giờ) đồng bộ lại toàn bộ, chỉ chạm dòng lệch.
 - Đánh giá < 3 sao xuất hiện ở bảng "cần chú ý" trên dashboard admin.
 
 ---

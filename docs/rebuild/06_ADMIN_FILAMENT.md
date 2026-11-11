@@ -133,7 +133,7 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 Phí nền tảng (10–15%), tỷ lệ cọc (20–30%), biểu phí hủy (giờ & %), thời gian khiếu nại. Lưu vào bảng cấu hình (hoặc `settings`), **chỉ áp dụng cho đơn tạo sau đó**; hiển thị lịch sử thay đổi.
 
 ### 3.7. Đánh giá — `ReviewResource`
-- Bảng: Đơn, Người đánh giá → Người được đánh giá, Điểm tổng (sao), 3 điểm tiêu chí, Nhận xét (rút gọn), Ngày. Lọc "Dưới 3 sao".
+- Bảng: Hợp đồng (đơn `#id` hoặc chuỗi `DK id`), Phụ huynh → Người giữ trẻ, Điểm tổng (sao), 3 điểm tiêu chí, Nhận xét (rút gọn), Ngày. Lọc "Dưới 3 sao". (Chỉ phụ huynh đánh giá, theo hợp đồng — 03 §11.)
 - Hành động **"Ẩn đánh giá"** / **"Hiện lại"** (cần thêm cột `bi_an boolean default false` + `ly_do_an` — migration bổ sung, ghi vào 02_DATABASE khi làm). Ẩn xong gọi `CaregiverRatingService::refresh()` (đánh giá ẩn không tính điểm).
 
 ### 3.8. Địa giới — `ProvinceResource`, `WardResource`

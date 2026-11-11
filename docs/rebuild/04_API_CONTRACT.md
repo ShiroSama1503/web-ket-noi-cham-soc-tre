@@ -344,14 +344,16 @@ Response `GET /bookings/{id}/family-profile`:
 
 Rút tiền và tài khoản ngân hàng dùng chung `/wallet/*` (2.7). [SỬA] Bản cũ có `/caregiver/income`, `/caregiver/earnings`, `/caregiver/earnings/withdraw`, `/caregiver/bank-account` — bản mới gộp như trên.
 
-### 2.11. Đánh giá [MỚI]
+### 2.11. Lịch sử hợp đồng & đánh giá [SỬA — chốt 11/11/2026]
 
-| Method | Path | Vai trò | Body | Ref |
+| Method | Path | Vai trò | Body / Response | Ref |
 |---|---|---|---|---|
-| GET | `/reviews/pending` | PH,GT | Các đơn COMPLETED mình chưa đánh giá (còn hạn) | §11 |
-| GET | `/reviews/mine` | PH,GT | Đánh giá mình đã viết / đã nhận | §11 |
-| POST | `/bookings/{id}/review` | PH,GT | PH: `diem_an_toan, diem_chuyen_mon, diem_thai_do, nhan_xet?`; GT: `diem_tong, nhan_xet?` → 201 | §11 |
-| PUT | `/reviews/{id}` | người viết | trong 7 ngày | §11 |
+| GET | `/contracts?chua_danh_gia=1` | PH | Lịch sử hợp đồng đã kết thúc, mới trước: `data[{loai: DON_LE\|DINH_KY, id, ma ("#12" \| "DK5"), nguoi_giu_tre:{id, ten, anh_dai_dien_url}, ten_goi_dich_vu, ten_tre, tu, den, so_buoi_hoan_thanh, tong_tien, trang_thai_chuoi, ket_thuc_luc, han_danh_gia, danh_gia: null \| {...}, co_the_danh_gia}]`, `meta:{total, cho_danh_gia}` | §11 |
+| POST | `/bookings/{id}/review` | PH | Đơn lẻ: `diem_an_toan, diem_chuyen_mon, diem_thai_do (1–5, bắt buộc), nhan_xet?` → 201 *"Cảm ơn bạn đã đánh giá!"* `{data: danh_gia}`; buổi của chuỗi → 409 `DANH_GIA_THEO_CHUOI` | §11 |
+| POST | `/recurring-bookings/{id}/review` | PH | Cả chuỗi, body như trên; chuỗi chưa kết thúc → 409 `CHUA_HOAN_THANH` | §11 |
+| GET | `/reviews/mine?page=` | PH,GT | PH: đánh giá đã viết · GT: đánh giá đã nhận (tên phụ huynh rút gọn), `meta.diem_trung_binh` cho GT | §11 |
+
+Đối tượng `danh_gia`: `{id, diem_tong, diem_an_toan, diem_chuyen_mon, diem_thai_do, nhan_xet, don_dat_lich_id, lich_dinh_ky_id, created_at}`. Không có endpoint sửa/xóa. Lỗi chung: 409 `DA_DANH_GIA`, `HET_HAN_DANH_GIA`, `CHUA_HOAN_THANH`.
 
 ### 2.12. Trò chuyện [MỚI]
 
@@ -359,8 +361,8 @@ Rút tiền và tài khoản ngân hàng dùng chung `/wallet/*` (2.7). [SỬA] 
 |---|---|---|---|---|
 | GET | `/conversations` | PH,GT | `data[{id, doi_phuong:{ten, anh_dai_dien_url, dang_truc_tuyen}, tin_cuoi, so_chua_doc, updated_at}]` | §12 |
 | POST | `/conversations` | PH,GT | `booking_id` → tạo hoặc trả hội thoại có sẵn | §12 |
-| GET | `/conversations/{id}/messages?after_id=` | thành viên | tin nhắn tăng dần; `after_id` cho polling | §12 |
-| POST | `/conversations/{id}/messages` | thành viên | `noi_dung` hoặc multipart `anh` | §12 |
+| GET | `/conversations/{id}/messages?after_id=` | thành viên | tin nhắn tăng dần `{id, la_cua_toi, loai_tin_nhan, noi_dung, anh_url (ký 10 phút), da_doc_luc, created_at}`; `after_id` cho polling (tối đa 200), không có → 50 tin gần nhất | §12 |
+| POST | `/conversations/{id}/messages` | thành viên | `noi_dung` (≤2000) hoặc multipart `anh` (jpg/png/webp ≤5MB) → 201; giới hạn 60 tin/phút; thông báo `TIN_NHAN_MOI` gộp 1 lần / hội thoại / 10 phút | §12 |
 | PATCH | `/conversations/{id}/read` | thành viên | đánh dấu đã đọc | §12 |
 
 ### 2.13. Thông báo [MỚI]

@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đánh giá 2 chiều sau ca (02 §5.21). */
+/** Đánh giá của phụ huynh cho người giữ trẻ theo hợp đồng: 1 đơn lẻ hoặc 1 chuỗi định kỳ (02 §5.21, thay đổi #20). */
 class DanhGiaPhanHoi extends Model
 {
     protected $table = 'danh_gia_phan_hoi';
@@ -24,6 +24,11 @@ class DanhGiaPhanHoi extends Model
     public function donDatLich(): BelongsTo
     {
         return $this->belongsTo(DonDatLich::class);
+    }
+
+    public function lichDinhKy(): BelongsTo
+    {
+        return $this->belongsTo(LichDinhKy::class);
     }
 
     public function nguoiDanhGia(): BelongsTo

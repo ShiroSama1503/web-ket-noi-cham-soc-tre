@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DanhGiaController;
 use App\Http\Controllers\Api\DonDatLichController;
 use App\Http\Controllers\Api\FileRiengTuController;
 use App\Http\Controllers\Api\HeThongController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Api\NguoiGiuTre\LichNghiController;
 use App\Http\Controllers\Api\NguoiGiuTre\LichThucTeController;
 use App\Http\Controllers\Api\NguoiGiuTreCongKhaiController;
 use App\Http\Controllers\Api\PhuHuynh\TreNhoController;
+use App\Http\Controllers\Api\VanHanhController;
 use App\Http\Controllers\Api\ViController;
 use App\Http\Controllers\Api\WebhookThanhToanController;
 use Illuminate\Support\Facades\Route;
@@ -80,6 +82,11 @@ Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH'])->group(function () {
     Route::get('/recurring-bookings/{id}/cancel-preview', [LichDinhKyController::class, 'cancelPreview'])->whereNumber('id');
     Route::patch('/recurring-bookings/{id}/cancel', [LichDinhKyController::class, 'cancel'])->whereNumber('id');
     Route::patch('/wallet/refund-preference', [ViController::class, 'refundPreference']);
+
+    // ---- 2.11 Lịch sử hợp đồng & đánh giá (chỉ phụ huynh — chốt 11/11/2026) ---
+    Route::get('/contracts', [DanhGiaController::class, 'contracts']);
+    Route::post('/bookings/{id}/review', [DanhGiaController::class, 'reviewBooking'])->whereNumber('id');
+    Route::post('/recurring-bookings/{id}/review', [DanhGiaController::class, 'reviewSeries'])->whereNumber('id');
 });
 Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(function () {
     Route::get('/bookings', [DonDatLichController::class, 'index']);
@@ -97,6 +104,23 @@ Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(f
     Route::get('/wallet/transactions', [ViController::class, 'transactions']);
     Route::post('/wallet/withdraw', [ViController::class, 'withdraw']);
     Route::patch('/wallet/bank-account', [ViController::class, 'bankAccount']);
+
+    Route::get('/reviews/mine', [DanhGiaController::class, 'mine']);
+
+    // ---- 2.8 Nhật ký ca làm ----------------------------------------------------
+    Route::get('/daily-logs', [VanHanhController::class, 'dailyLogs']);
+
+    // ---- 2.12 Trò chuyện -------------------------------------------------------
+    Route::get('/conversations', [VanHanhController::class, 'conversations']);
+    Route::post('/conversations', [VanHanhController::class, 'openConversation']);
+    Route::get('/conversations/{id}/messages', [VanHanhController::class, 'messages'])->whereNumber('id');
+    Route::post('/conversations/{id}/messages', [VanHanhController::class, 'sendMessage'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::patch('/conversations/{id}/read', [VanHanhController::class, 'readConversation'])->whereNumber('id');
+
+    // ---- 2.13 Thông báo --------------------------------------------------------
+    Route::get('/notifications', [VanHanhController::class, 'notifications']);
+    Route::patch('/notifications/read-all', [VanHanhController::class, 'readAllNotifications']);
+    Route::patch('/notifications/{id}/read', [VanHanhController::class, 'readNotification'])->whereNumber('id');
 });
 Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->group(function () {
     Route::patch('/bookings/{id}/status', [DonDatLichController::class, 'updateStatus'])->whereNumber('id');
@@ -106,6 +130,8 @@ Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->group(function ()
     Route::patch('/bookings/{id}/caregiver-cancel', [DonDatLichController::class, 'caregiverCancel'])->whereNumber('id');
     Route::patch('/bookings/{id}/start', [DonDatLichController::class, 'start'])->whereNumber('id');
     Route::patch('/bookings/{id}/finish', [DonDatLichController::class, 'finish'])->whereNumber('id');
+    Route::post('/daily-logs', [VanHanhController::class, 'storeDailyLog']);
+    Route::get('/caregiver/earnings', [VanHanhController::class, 'earnings']);
 });
 
 // ---- 2.7 Webhook thanh toán (mô phỏng) — xác thực bằng X-Webhook-Secret -----

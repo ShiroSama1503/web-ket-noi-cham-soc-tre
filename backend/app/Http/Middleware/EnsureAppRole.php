@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Exceptions\LoiNghiepVu;
 use App\Models\NguoiDung;
+use App\Services\ChatService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,6 +32,9 @@ class EnsureAppRole
         if ($vaiTro !== [] && ! in_array($user->vai_tro->value, $vaiTro, true)) {
             throw LoiNghiepVu::camTruyCap('Bạn không có quyền thực hiện chức năng này.', 'FORBIDDEN_ROLE');
         }
+
+        // "Đang trực tuyến" trong chat = có request trong 2 phút gần nhất (03 §12).
+        ChatService::ghiHoatDong($user->id);
 
         return $next($request);
     }

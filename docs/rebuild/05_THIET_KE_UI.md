@@ -261,8 +261,10 @@ Stepper: **"Bé, gói & thời gian" → "Yêu cầu & dặn dò" → "Chi phí 
 - Mobile: danh sách và khung chat là 2 màn hình riêng.
 - **Không** ghi "mã hóa đầu cuối" (bản cũ ghi sai sự thật).
 
-### 6.9. `/parent/reviews` — Đánh giá & Phản hồi (M1.7) [MỚI — bản cũ bị tắt]
-- Danh sách "Ca chờ đánh giá" (từ `/reviews/pending`) và "Đánh giá đã gửi".
+### 6.9. `/parent/reviews` — Lịch sử hợp đồng & Đánh giá (M1.7) [SỬA — chốt 11/11/2026]
+- Danh sách **"Lịch sử hợp đồng"** từ `GET /contracts`: mỗi thẻ là 1 đơn lẻ đã hoàn thành hoặc 1 lịch định kỳ đã kết thúc (badge "Định kỳ · N buổi"), người giữ trẻ, gói, bé, khoảng thời gian, tổng tiền. Tab/bộ lọc **"Chờ đánh giá"** (`?chua_danh_gia=1`).
+- Hợp đồng chưa đánh giá & còn hạn: nút **"Đánh giá"** + "Hạn đến dd/mm/yyyy". Đã đánh giá: hiện sao + nhận xét đã gửi, **không có nút sửa**. Hết hạn: chữ xám "Đã hết hạn đánh giá".
+- Đánh giá đơn lẻ gọi `POST /bookings/{id}/review`, lịch định kỳ gọi `POST /recurring-bookings/{id}/review`.
 - Form ở giữa màn hình, 3 tiêu chí sao 32px: **"Mức độ an toàn & Chu đáo"**, **"Kỹ năng chuyên môn & Hướng dẫn học tập"**, **"Thái độ & Đúng giờ"**. Hiển thị "Đánh giá chung: 4.7 / 5.0 ★".
 - "Nhận xét chi tiết về người giữ trẻ" — gợi ý "Cô có hòa đồng với bé không? Điểm bạn hài lòng nhất là gì?".
 - Nút teal to "Gửi Đánh Giá Ngay". Cảm ơn: "Cảm Ơn Đánh Giá Của Bạn!".
@@ -392,7 +394,7 @@ Xem trước: "Thứ 2 – Thứ 6: 07:30–11:30, 18:00–22:00 · Thứ 7: 08:
 Đã gộp vào tab "Ngày nghỉ" của `/caregiver/calendar` (7.3). Route cũ `/caregiver/blocked-times` chuyển hướng về `/caregiver/calendar?tab=nghi`.
 
 ### 7.11. `/caregiver/chat`, `/caregiver/reviews` [MỚI]
-Giống 6.8 (đổi màu bong bóng: người giữ trẻ teal) và danh sách đánh giá nhận được + form đánh giá phụ huynh (1 điểm tổng + nhận xét).
+Giống 6.8 (đổi màu bong bóng: người giữ trẻ teal) và danh sách đánh giá nhận được (`GET /reviews/mine`, điểm trung bình). [SỬA — chốt 11/11/2026] Người giữ trẻ **không** đánh giá phụ huynh.
 
 ---
 

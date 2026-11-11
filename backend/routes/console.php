@@ -14,6 +14,7 @@ Artisan::command('inspire', function () {
 Schedule::command('bookings:expire-unpaid')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('bookings:auto-complete')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('bookings:series-next-payment')->hourly()->withoutOverlapping();
+Schedule::command('ratings:recalculate')->hourly()->withoutOverlapping();
 Schedule::command('payments:remind')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('bookings:remind-upcoming')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('payments:reconcile')->dailyAt('01:00')->timezone('Asia/Ho_Chi_Minh');

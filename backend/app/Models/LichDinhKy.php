@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TrangThaiLichDinhKy;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Chuỗi đặt lịch lặp lại hàng tuần (02 §5.23, 03 §8.3). */
 class LichDinhKy extends Model
@@ -50,6 +51,12 @@ class LichDinhKy extends Model
     public function buoi(): HasMany
     {
         return $this->hasMany(DonDatLich::class)->orderBy('so_thu_tu_buoi');
+    }
+
+    /** Đánh giá của cả chuỗi (1 lần / hợp đồng). */
+    public function danhGia(): HasOne
+    {
+        return $this->hasOne(DanhGiaPhanHoi::class);
     }
 
     public function giaoDich(): HasMany

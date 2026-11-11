@@ -427,7 +427,7 @@ class BookingStatusService
                 ],
                 TrangThaiDon::IN_PROGRESS => ['dispute'], // chỉ loại AN_TOAN (khẩn cấp) — 09 §8
                 TrangThaiDon::WAITING_PARENT_CONFIRMATION => ['confirm-completion', 'dispute'],
-                TrangThaiDon::COMPLETED => ['review'],
+                TrangThaiDon::COMPLETED => $this->coTheDanhGia($don) ? ['review'] : [],
                 default => [],
             };
         } elseif ($nguoiXem->laNguoiGiuTre()) {
@@ -442,16 +442,21 @@ class BookingStatusService
                 ],
                 TrangThaiDon::IN_PROGRESS => ['finish', 'dispute', ...($sauGioBatDau30 ? ['report-no-show'] : [])],
                 TrangThaiDon::WAITING_PARENT_CONFIRMATION => ['dispute'],
-                TrangThaiDon::COMPLETED => ['review'],
                 default => [],
             };
         }
 
-        if (in_array('review', $can, true) && $don->danhGia()->where('nguoi_danh_gia_id', $nguoiXem->id)->exists()) {
-            $can = array_values(array_diff($can, ['review']));
-        }
-
         return $can;
+    }
+
+    /** Đơn lẻ COMPLETED, chưa đánh giá, còn hạn (03 §11). Buổi của chuỗi đánh giá ở cấp chuỗi. */
+    private function coTheDanhGia(DonDatLich $don): bool
+    {
+        $ketThuc = $don->thoi_diem_xac_nhan_hoan_tat ?? $don->thoi_gian_ket_thuc;
+
+        return $don->lich_dinh_ky_id === null
+            && $ketThuc->copy()->addDays(ReviewService::NGAY_HAN_DANH_GIA)->isFuture()
+            && ! $don->danhGia()->exists();
     }
 
     // =========================================================================

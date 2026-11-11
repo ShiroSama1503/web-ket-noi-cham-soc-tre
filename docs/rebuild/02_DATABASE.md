@@ -145,6 +145,7 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 17 | `nguoi_giu_tre` thêm `ly_do_huy_xac_minh`, `admin_huy_xac_minh_id`, `thoi_diem_huy_xac_minh` (migration `2026_11_11_000001`) | Admin hủy xác minh KYC kèm lý do, không gắn với giấy tờ nào (03 §5.3) |
 | 18 | CHECK `giao_dich_thanh_toan_doi_tuong_check` cho phép `RUT_TIEN`, `NAP_VI` không gắn đơn/chuỗi (migration `2026_11_11_000002`) | Rút ví về ngân hàng và tiền vào không nhận diện được (`CHUA_XAC_DINH`) không thuộc đơn nào (09 §2.3, §6.2) |
 | 19 | Bảng `ket_qua_doi_soat` (`thoi_diem, khop, so_lech, chi_tiet jsonb, tien_dang_tam_giu`) + bảng chuẩn Laravel `notifications` (migration `2026_11_11_000003`, chốt 11/11/2026) | Lưu kết quả `payments:reconcile` cho dashboard admin; chuông thông báo Filament cho tài khoản `users` (`thong_bao` chỉ dành cho `nguoi_dung`) |
+| 20 | `danh_gia_phan_hoi`: `don_dat_lich_id` cho phép null, thêm `lich_dinh_ky_id`; CHECK đúng một trong hai; bỏ `UNIQUE (don, người đánh giá)`, thay bằng unique riêng theo đơn và theo chuỗi (migration `2026_11_11_000004`, chốt 11/11/2026) | Đánh giá theo hợp đồng: 1 đơn lẻ hoặc cả 1 chuỗi định kỳ, chỉ phụ huynh đánh giá, 1 lần (03 §11) |
 
 ---
 
@@ -452,10 +453,10 @@ id, `cuoc_tro_chuyen_id` FK NN, `nguoi_dung_id` FK NN (người gửi), `loai_ti
 CHECK: `NULLIF(BTRIM(noi_dung),'') IS NOT NULL OR duong_dan_storage IS NOT NULL OR loai_tin_nhan='SYSTEM'`.
 Index `(cuoc_tro_chuyen_id, created_at DESC)`.
 
-### 5.21. `danh_gia_phan_hoi` — đánh giá 2 chiều sau ca
+### 5.21. `danh_gia_phan_hoi` — phụ huynh đánh giá người giữ trẻ theo hợp đồng (thay đổi #20)
 
-id, `don_dat_lich_id` FK NN, `nguoi_danh_gia_id` FK NN, `nguoi_duoc_danh_gia_id` FK NN, `diem_tong` smallint 1..5 NN, `diem_an_toan` / `diem_chuyen_mon` / `diem_thai_do` smallint 1..5 null, `nhan_xet` text, timestamps.
-CHECK `nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id`; `UNIQUE (don_dat_lich_id, nguoi_danh_gia_id)`; index `(nguoi_duoc_danh_gia_id, created_at DESC)`.
+id, `don_dat_lich_id` FK **null**, `lich_dinh_ky_id` FK→lich_dinh_ky **null**, `nguoi_danh_gia_id` FK NN (phụ huynh), `nguoi_duoc_danh_gia_id` FK NN (nguoi_dung của người giữ trẻ), `diem_tong` smallint 1..5 NN, `diem_an_toan` / `diem_chuyen_mon` / `diem_thai_do` smallint 1..5, `nhan_xet` text, timestamps.
+CHECK `nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id`; CHECK `(don_dat_lich_id IS NULL) <> (lich_dinh_ky_id IS NULL)` (đúng một hợp đồng); unique một phần `(don_dat_lich_id) WHERE NOT NULL` và `(lich_dinh_ky_id) WHERE NOT NULL` (1 lần / hợp đồng); index `(nguoi_duoc_danh_gia_id, created_at DESC)`.
 
 ### 5.22. `thong_bao` — thông báo trong ứng dụng
 
@@ -550,6 +551,7 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 2026_11_11_000001_add_huy_xac_minh_to_nguoi_giu_tre   (thay đổi #17)
 2026_11_11_000002_relax_giao_dich_doi_tuong_check     (thay đổi #18)
 2026_11_11_000003_create_ket_qua_doi_soat_and_notifications_tables (thay đổi #19)
+2026_11_11_000004_danh_gia_theo_hop_dong               (thay đổi #20)
 ```
 
 Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.
