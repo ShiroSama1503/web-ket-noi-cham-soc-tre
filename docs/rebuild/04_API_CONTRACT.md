@@ -100,9 +100,14 @@ Mã lỗi đăng nhập: `INVALID_CREDENTIALS` (401), `EMAIL_NOT_VERIFIED` (403)
 |---|---|---|---|---|
 | GET | `/auth/profile` | PH,GT | `{data:{user, profile, skills?}}` — `skills` chỉ có với GT | §3 |
 | PATCH | `/auth/profile` | PH,GT | Body PH: `ho_ten, so_dien_thoai?, dia_chi_chi_tiet?, tinh_thanh_id?, phuong_xa_id?`. Body GT: `ho_ten, so_dien_thoai?, gioi_thieu?, kinh_nghiem_nam?, dia_chi_lam_viec?, tinh_thanh_id?, phuong_xa_id?` | §3.1–3.2 |
-| POST | `/auth/avatar` | PH,GT | multipart `avatar` (jpg/png/webp ≤ 2 MB) → `{data:{anh_dai_dien_url}}` | |
+| POST | `/auth/avatar` | PH,GT | multipart `avatar` (jpg/png/webp ≤ 2 MB) → `{message, data:{anh_dai_dien_url}}`; ảnh cũ bị xóa | |
 
-`profile` của GT gồm: `id, gioi_thieu, kinh_nghiem_nam, dia_chi_lam_viec, tinh_thanh_id, phuong_xa_id, ten_tinh_thanh, ten_phuong_xa, trang_thai_kyc, diem_danh_gia_tb, so_luot_danh_gia, so_ca_hoan_thanh, gia_thap_nhat`. (Bản cũ hiển thị điểm/số ca/giá luôn = 0 vì API không trả — bản mới phải trả.)
+`profile` của PH gồm: `id, dia_chi_chi_tiet, tinh_thanh_id, phuong_xa_id, ten_tinh_thanh, ten_phuong_xa`.
+`profile` của GT gồm: `id, gioi_thieu, kinh_nghiem_nam, dia_chi_lam_viec, tinh_thanh_id, phuong_xa_id, ten_tinh_thanh, ten_phuong_xa, trang_thai_kyc, diem_danh_gia_tb, so_luot_danh_gia, so_ca_hoan_thanh, gia_thap_nhat, trang_thai_nhan_viec, tam_ngung_den`. (Bản cũ hiển thị điểm/số ca/giá luôn = 0 vì API không trả — bản mới phải trả.) `gia_thap_nhat` = đơn giá thấp nhất trong các gói đang hoạt động (null nếu chưa có gói).
+
+`PATCH /auth/profile` chỉ cập nhật trường được gửi lên; trả `{message:"Cập nhật hồ sơ thành công.", data:{user, profile, skills?}}`. Đổi tỉnh mà không gửi phường → phường cũ bị bỏ nếu không thuộc tỉnh mới. SĐT sai / trùng → 422 `errors.so_dien_thoai` (*"Số điện thoại không hợp lệ."* / *"Số điện thoại đã được tài khoản khác sử dụng."*).
+
+Đối tượng `skill` (trong `skills`): `id, danh_muc_ky_nang_id, ten, nhom_ky_nang, bieu_tuong, muc_do, kinh_nghiem_nam, mo_ta_kinh_nghiem`.
 
 ### 2.4. Hồ sơ trẻ (PH)
 
@@ -313,10 +318,10 @@ Response `GET /bookings/{id}/family-profile`:
 | GET | `/caregiver/profile` | `{data:{user, profile, skills}}` | §3.2 |
 | POST | `/caregiver/skills` | `danh_muc_ky_nang_id, muc_do, kinh_nghiem_nam, mo_ta_kinh_nghiem?` → 201 *"Đã thêm kỹ năng vào hồ sơ."* | §3.3 |
 | PUT | `/caregiver/skills/{id}` | `muc_do, kinh_nghiem_nam, mo_ta_kinh_nghiem?` → *"Đã cập nhật kỹ năng."* | §3.3 |
-| DELETE | `/caregiver/skills/{id}` | 409 nếu đang được tham chiếu | §3.3 |
+| DELETE | `/caregiver/skills/{id}` | *"Đã xóa kỹ năng khỏi hồ sơ."*; 409 `KY_NANG_DANG_DUOC_DUNG` nếu có giấy tờ KYC gắn kỹ năng hoặc gói **đang hoạt động** cùng kỹ năng | §3.3 |
 | GET | `/caregiver/services` | `data[bang_gia_dich_vu]` (đang hoạt động trước) | §6 |
-| POST | `/caregiver/services` | `ten_goi_dich_vu, loai_dich_vu, don_vi_tinh, don_gia, mo_ta?, danh_muc_ky_nang_id?` → 201 | §6 |
-| PUT | `/caregiver/services/{id}` | như POST + `dang_hoat_dong` (bắt buộc) | §6 |
+| POST | `/caregiver/services` | `ten_goi_dich_vu, loai_dich_vu, don_vi_tinh, don_gia (1..100.000.000), mo_ta?, danh_muc_ky_nang_id?` → 201 *"Đã thêm gói dịch vụ."* `{data: bang_gia_dich_vu}`. Đối tượng: `id, ten_goi_dich_vu, loai_dich_vu, don_vi_tinh, don_gia, mo_ta, danh_muc_ky_nang_id, ten_ky_nang, dang_hoat_dong, created_at` | §6 |
+| PUT | `/caregiver/services/{id}` | như POST + `dang_hoat_dong` (bắt buộc) → *"Đã cập nhật gói dịch vụ."*. Không có DELETE | §6 |
 | GET | `/caregiver/work-schedule` | `{data: work_schedule}` (như trên, kèm `nghi_giua_ca_phut`) | §7.1 |
 | PUT | `/caregiver/work-schedule` | `{khung_gio:[{thu:1..7, bat_dau:"HH:mm", ket_thuc:"HH:mm"}], ghi_chu_lich?, trang_thai_nhan_viec?, tam_ngung_den?, dat_truoc_toi_thieu_gio?, dat_truoc_toi_da_tuan?, nghi_giua_ca_phut?}` → *"Đã cập nhật thời gian làm việc."* + `{warning?, affected_bookings[]}` | §7.1 |
 | GET | `/caregiver/calendar?from=&to=` | lịch thực tế của mình theo ngày: `khung_gio`, `con_trong`, `don_da_nhan[]` (`{id, ten_tre, ten_phuong_xa, gio, trang_thai}`), `yeu_cau_cho[]`, `nghi[]` | §7.3 |

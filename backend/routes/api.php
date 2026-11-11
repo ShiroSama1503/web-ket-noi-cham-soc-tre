@@ -3,7 +3,11 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FileRiengTuController;
 use App\Http\Controllers\Api\HeThongController;
+use App\Http\Controllers\Api\HoSoController;
+use App\Http\Controllers\Api\NguoiGiuTre\BangGiaController;
 use App\Http\Controllers\Api\NguoiGiuTre\KycController;
+use App\Http\Controllers\Api\NguoiGiuTre\KyNangController;
+use App\Http\Controllers\Api\PhuHuynh\TreNhoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -33,10 +37,35 @@ Route::prefix('auth')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::patch('/password', [AuthController::class, 'changePassword']);
     });
+
+    // ---- 2.3 Hồ sơ tài khoản --------------------------------------------
+    Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(function () {
+        Route::get('/profile', [HoSoController::class, 'show']);
+        Route::patch('/profile', [HoSoController::class, 'update']);
+        Route::post('/avatar', [HoSoController::class, 'avatar']);
+    });
+});
+
+// ---- 2.4 Hồ sơ trẻ (phụ huynh) ---------------------------------------------
+Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH'])->group(function () {
+    Route::get('/children', [TreNhoController::class, 'index']);
+    Route::post('/children', [TreNhoController::class, 'store']);
+    Route::put('/children/{id}', [TreNhoController::class, 'update'])->whereNumber('id');
+    Route::delete('/children/{id}', [TreNhoController::class, 'destroy'])->whereNumber('id');
 });
 
 // ---- 2.9 Người giữ trẻ -----------------------------------------------------
 Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->prefix('caregiver')->group(function () {
+    Route::get('/profile', [HoSoController::class, 'show']);
+
+    Route::post('/skills', [KyNangController::class, 'store']);
+    Route::put('/skills/{id}', [KyNangController::class, 'update'])->whereNumber('id');
+    Route::delete('/skills/{id}', [KyNangController::class, 'destroy'])->whereNumber('id');
+
+    Route::get('/services', [BangGiaController::class, 'index']);
+    Route::post('/services', [BangGiaController::class, 'store']);
+    Route::put('/services/{id}', [BangGiaController::class, 'update'])->whereNumber('id');
+
     Route::get('/kyc', [KycController::class, 'show']);
     Route::post('/kyc', [KycController::class, 'store']);
 });
