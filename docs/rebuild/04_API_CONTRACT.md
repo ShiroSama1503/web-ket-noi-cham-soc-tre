@@ -162,7 +162,7 @@ Mã lỗi đăng nhập: `INVALID_CREDENTIALS` (401), `EMAIL_NOT_VERIFIED` (403)
 }
 ```
 
-`GET /caregivers/{id}/free-time?from=YYYY-MM-DD&to=YYYY-MM-DD` — giờ còn trống thực tế (tối đa 31 ngày/lần, trong cửa sổ nhận đặt) — 03 §7.3
+`GET /caregivers/{id}/free-time?from=YYYY-MM-DD&to=YYYY-MM-DD` — giờ còn trống thực tế (tối đa 31 ngày/lần, mặc định 14 ngày từ hôm nay; ngày ngoài [hôm nay, cửa sổ nhận đặt] bị cắt bỏ) — 03 §7.3
 
 ```json
 {
@@ -176,7 +176,9 @@ Không trả thông tin đơn hay gia đình — chỉ khoảng thời gian.
 
 Mỗi phần tử trong `GET /caregivers` có thêm `schedule_chips[]`, `trang_thai_nhan_viec`, và khi có tham số `need_*`: `schedule_match = {dap_ung, tong, chi_tiet:[{thu, can, dap_ung}]}` (03 §7.4).
 
-`GET /caregivers/compare?ids=3,7,9` [MỚI] — tối đa 3 người: hồ sơ rút gọn + `work_schedule` + giá thấp nhất + điểm, để trang so sánh hiển thị cạnh nhau.
+`GET /caregivers/compare?ids=3,7,9` [MỚI] — tối đa 3 người: hồ sơ rút gọn + `work_schedule` + giá thấp nhất + điểm, để trang so sánh hiển thị cạnh nhau. Giữ đúng thứ tự `ids`; người không công khai bị bỏ qua; nhận thêm `need_*` để trả `schedule_match` (tô viền khung cần). Quá 3 id → 422.
+
+`work_schedule` đầy đủ (dùng cho chi tiết, so sánh, `GET/PUT /caregiver/work-schedule`): `trang_thai_nhan_viec, tam_ngung_den, ghi_chu_lich, dat_truoc_toi_thieu_gio, dat_truoc_toi_da_tuan, nghi_giua_ca_phut, khung_gio[], buoi_theo_thu, tom_tat, chips, tong_gio_tuan`. Đánh giá trong chi tiết: tối đa 20, `ten_phu_huynh` rút gọn (*"Lê Văn Minh"* → *"Lê M."*).
 
 
 Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) để bảo vệ riêng tư.
@@ -326,7 +328,7 @@ Response `GET /bookings/{id}/family-profile`:
 | PUT | `/caregiver/work-schedule` | `{khung_gio:[{thu:1..7, bat_dau:"HH:mm", ket_thuc:"HH:mm"}], ghi_chu_lich?, trang_thai_nhan_viec?, tam_ngung_den?, dat_truoc_toi_thieu_gio?, dat_truoc_toi_da_tuan?, nghi_giua_ca_phut?}` → *"Đã cập nhật thời gian làm việc."* + `{warning?, affected_bookings[]}` | §7.1 |
 | GET | `/caregiver/calendar?from=&to=` | lịch thực tế của mình theo ngày: `khung_gio`, `con_trong`, `don_da_nhan[]` (`{id, ten_tre, ten_phuong_xa, gio, trang_thai}`), `yeu_cau_cho[]`, `nghi[]` | §7.3 |
 | GET | `/caregiver/blocked-times` | khoảng nghỉ chưa kết thúc | §7.5 |
-| POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do?, ca_ngay?` → 201, kèm `auto_rejected_bookings[]` nếu có đơn PENDING bị từ chối | §7.5 |
+| POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc (bỏ được khi ca_ngay), ly_do? (≤500), ca_ngay?` → 201 `{message, data:{id, thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do, ca_ngay}, auto_rejected_bookings:[id…]}`; trùng ca đã nhận → 422 `errors.thoi_gian_bat_dau` | §7.5 |
 | DELETE | `/caregiver/blocked-times/{id}` | *"Đã xóa khoảng nghỉ."* | §7.5 |
 | GET | `/caregiver/kyc` | `{data:{status, ly_do_huy_xac_minh, documents:[{id, loai_giay_to, ten_giay_to, ky_nang_nguoi_giu_tre_id, trang_thai_duyet, ly_do_tu_choi, thoi_diem_duyet, created_at}]}}` — không trả đường dẫn file | §5 |
 | POST | `/caregiver/kyc` | multipart `cccd_front, cccd_back, certificates[]?` (≤5), `certificate_types[]?` (`BANG_CAP\|CHUNG_CHI`), `certificate_skill_ids[]?` → 201 `{message, data:{status:"PENDING"}}`; 409 `KYC_KHONG_THE_NOP` khi đang PENDING/VERIFIED; nộp lại sau REJECTED thay **toàn bộ** giấy tờ cũ | §5.2 |

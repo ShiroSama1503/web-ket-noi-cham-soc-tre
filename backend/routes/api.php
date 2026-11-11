@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\HoSoController;
 use App\Http\Controllers\Api\NguoiGiuTre\BangGiaController;
 use App\Http\Controllers\Api\NguoiGiuTre\KycController;
 use App\Http\Controllers\Api\NguoiGiuTre\KyNangController;
+use App\Http\Controllers\Api\NguoiGiuTre\LichLamViecController;
+use App\Http\Controllers\Api\NguoiGiuTre\LichNghiController;
+use App\Http\Controllers\Api\NguoiGiuTreCongKhaiController;
 use App\Http\Controllers\Api\PhuHuynh\TreNhoController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +23,12 @@ Route::get('/health', [HeThongController::class, 'health']);
 Route::get('/skills/categories', [HeThongController::class, 'skillCategories']);
 Route::get('/locations/provinces', [HeThongController::class, 'provinces']);
 Route::get('/locations/wards', [HeThongController::class, 'wards']);
+
+// ---- 2.5 Tìm kiếm người giữ trẻ (công khai) --------------------------------
+Route::get('/caregivers', [NguoiGiuTreCongKhaiController::class, 'index']);
+Route::get('/caregivers/compare', [NguoiGiuTreCongKhaiController::class, 'compare']);
+Route::get('/caregivers/{id}', [NguoiGiuTreCongKhaiController::class, 'show'])->whereNumber('id');
+Route::get('/caregivers/{id}/free-time', [NguoiGiuTreCongKhaiController::class, 'freeTime'])->whereNumber('id');
 
 // ---- 2.2 Xác thực ----------------------------------------------------------
 Route::prefix('auth')->group(function () {
@@ -65,6 +74,13 @@ Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->prefix('caregiver
     Route::get('/services', [BangGiaController::class, 'index']);
     Route::post('/services', [BangGiaController::class, 'store']);
     Route::put('/services/{id}', [BangGiaController::class, 'update'])->whereNumber('id');
+
+    Route::get('/work-schedule', [LichLamViecController::class, 'show']);
+    Route::put('/work-schedule', [LichLamViecController::class, 'update']);
+
+    Route::get('/blocked-times', [LichNghiController::class, 'index']);
+    Route::post('/blocked-times', [LichNghiController::class, 'store']);
+    Route::delete('/blocked-times/{id}', [LichNghiController::class, 'destroy'])->whereNumber('id');
 
     Route::get('/kyc', [KycController::class, 'show']);
     Route::post('/kyc', [KycController::class, 'store']);

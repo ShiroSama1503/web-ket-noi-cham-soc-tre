@@ -213,6 +213,7 @@ Từ các khung giờ, server tính sẵn để frontend chỉ hiển thị:
 - **Câu tóm tắt** gộp các thứ giống nhau, VD: *"Thứ 2 – Thứ 6: 07:30–11:30, 18:00–22:00 · Thứ 7: 08:00–17:00 · Chủ Nhật: nghỉ"*.
 - **Chip ngắn** cho thẻ tìm kiếm (tối đa 3): VD *"Sáng T2–T6"*, *"Tối T2–T6"*, *"Cả ngày T7"*.
 - **Tổng số giờ có thể làm/tuần** (VD *"40 giờ/tuần"*).
+- Quy ước triển khai (`WorkScheduleService::tomTat`): các thứ có cùng danh sách khung được gom; dãy thứ liên tiếp ≥ 3 dùng gạch nối (*"Thứ 2 – Thứ 6"*), còn lại dùng dấu phẩy (*"Thứ 3, Thứ 5"*, *"Thứ 7, Chủ Nhật"*); nhóm **nghỉ luôn đứng cuối** câu; chưa có khung nào → *"Chưa khai báo thời gian làm việc"*. Chip: thứ có cả Sáng **và** Chiều được gom thành *"Cả ngày"*; sắp theo thứ đầu tiên rồi Sáng → Chiều → Tối → Cả ngày, lấy 3 chip đầu. `gio_ket_thuc` = 24:00 lưu đúng `'24:00:00'` (kiểu `time` của PostgreSQL chấp nhận).
 
 ### 7.3. Giờ còn trống thực tế (`WorkScheduleService::freeRanges`)
 Thời gian làm việc là "có thể làm"; giờ **còn trống** của ngày D được tính:
@@ -226,6 +227,7 @@ con_trong(D) = khung(D) − da_nhan(D) − nghi(D)
                − [00:00, now + dat_truoc_toi_thieu_gio)       (nếu D là hôm nay/ngày mai)
 chỉ tính cho D ∈ [hôm nay, hôm nay + dat_truoc_toi_da_tuan × 7]; TAM_NGUNG → rỗng
 ```
+- `TAM_NGUNG` có `tam_ngung_den` → chỉ các ngày **≤** `tam_ngung_den` bị rỗng; không có ngày → rỗng toàn bộ. `nghi = true` khi lịch nghỉ phủ trọn ngày đó (00:00–24:00 giờ VN). Mốc đặt trước tối thiểu làm tròn **lên** phút để không bao giờ báo trống một phút đã bị chiếm.
 - Dùng chung cho: hiển thị "Lịch 2 tuần tới" trên hồ sơ, bộ lọc "còn trống", gợi ý giờ trong form đặt lịch, **và** kiểm tra khi tạo/chấp nhận đơn ⇒ một nguồn duy nhất, frontend không tự tính.
 - API công khai chỉ trả khoảng thời gian, **không** trả thông tin đơn/gia đình.
 
@@ -237,7 +239,9 @@ Tùy chọn **"Chỉ hiện người còn trống trong 2 tuần tới"** (dùng
 
 Độ phù hợp lịch (`schedule_match`) cho từng người:
 - Mỗi cặp (thứ, buổi/khung giờ) cần là 1 "yêu cầu". Yêu cầu được đáp ứng khi khung giờ của thứ đó **phủ trọn** khung cần (theo giờ cụ thể) hoặc **giao** buổi cần (theo buổi).
-- `schedule_match = {dap_ung: k, tong: n, chi_tiet: [{thu, can, dap_ung: bool}]}`.
+- `schedule_match = {dap_ung: k, tong: n, chi_tiet: [{thu, can, dap_ung: bool}]}` — `can` là nhãn hiển thị (*"Tối"*, *"18:00–19:30"*).
+- Chỉ chọn buổi/giờ mà không chọn thứ → hiểu là cả 7 thứ; chỉ chọn thứ → yêu cầu là "có làm việc" vào thứ đó (`can` = *"Có làm việc"*). Không gửi `need_*` → không có `schedule_match`.
+- `free_only`: mỗi yêu cầu (thứ X) đáp ứng khi **ít nhất một** ngày thứ X trong 14 ngày tới còn khoảng trống phù hợp (theo §7.3).
 - Mặc định chỉ hiện người đáp ứng ≥ 1 yêu cầu; sắp xếp **"Phù hợp lịch nhất"**: k/n giảm dần → điểm đánh giá → số lượt đánh giá. Người `TAM_NGUNG` luôn xếp cuối.
 - Nhãn trên thẻ: **"✓ Phù hợp toàn bộ lịch bạn cần"** (k = n, xanh) · **"Phù hợp 2/3 khung"** (amber) kèm danh sách khung không đáp ứng.
 
@@ -246,7 +250,8 @@ Tùy chọn **"Chỉ hiện người còn trống trong 2 tuần tới"** (dùng
 ### 7.5. Nghỉ (`lich_nghi_dot_xuat`) [GIỮ + SỬA]
 - Ba cách tạo, cùng một bảng: **Nghỉ cả ngày** (`ca_ngay = true`), **Nghỉ theo giờ** (từ–đến trong một ngày), **Nghỉ nhiều ngày** (từ ngày → đến ngày, VD nghỉ Tết). Lý do ≤500.
 - Trùng với đơn **đã nhận** (`ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION`) → 422 *"Khoảng nghỉ trùng với ca đã được xác nhận."* [GIỮ]
-- Trùng đơn **PENDING** → cho phép; các đơn đó tự chuyển REJECTED (SYSTEM, *"Người giữ trẻ đã báo nghỉ khung giờ này."*), phụ huynh được thông báo. [MỚI]
+- Trùng đơn **PENDING** → cho phép; các đơn đó tự chuyển REJECTED (SYSTEM, *"Người giữ trẻ đã báo nghỉ khung giờ này."*, ghi `lich_su_trang_thai_don` + `ly_do_tu_choi`), phụ huynh nhận thông báo `YEU_CAU_TU_DONG_TU_CHOI`. [MỚI]
+- `ca_ngay = true`: tính trọn ngày giờ VN từ 00:00 ngày bắt đầu đến 24:00 ngày kết thúc (không gửi ngày kết thúc = 1 ngày). Kết thúc ≤ bắt đầu → 422; khoảng đã qua → 422 *"Khoảng nghỉ đã qua, không thể tạo."*
 - Xóa khoảng nghỉ của mình (không phải của mình → 404). Danh sách chỉ hiện khoảng nghỉ chưa kết thúc.
 - Hồ sơ công khai hiện ngày nghỉ sắp tới dưới dạng "Nghỉ" trong "Lịch 2 tuần tới" (không hiện lý do).
 
