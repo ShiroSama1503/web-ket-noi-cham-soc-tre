@@ -199,6 +199,32 @@ class CancellationService
         });
     }
 
+    // =========================================================================
+    // Vắng mặt (03 §8.6, 09 §5.1–5.2) — gọi từ DisputeService (đã có transaction & khóa đơn)
+    // =========================================================================
+
+    /** Phụ huynh báo "Người giữ trẻ không đến": CONFIRMED → CANCELLED, hoàn 100%, ghi vi phạm. */
+    public function huyDoNguoiGiuTreKhongDen(DonDatLich $don, NguoiDung $phuHuynh): DonDatLich
+    {
+        return $this->thucHien($don, $this->hoanToanBo($don), BenHuy::NGUOI_GIU_TRE, LoaiTacNhan::USER,
+            'Người giữ trẻ không đến. [VI_PHAM_KHONG_DEN]', $don->phuHuynh->noi_nhan_hoan_tien,
+            nguoiDungId: $phuHuynh->id, lyDoHienThi: 'Người giữ trẻ không đến.');
+    }
+
+    /** Người giữ trẻ báo "Phụ huynh không có mặt": CONFIRMED/IN_PROGRESS → CANCELLED, phí bậc D. */
+    public function huyDoPhuHuynhVangMat(DonDatLich $don, NguoiDung $nguoiGiuTre): DonDatLich
+    {
+        return $this->thucHien($don, $this->tinhPhi($don, epBac: 'D'), BenHuy::PHU_HUYNH, LoaiTacNhan::USER,
+            'Phụ huynh không có mặt.', $don->phuHuynh->noi_nhan_hoan_tien, nguoiDungId: $nguoiGiuTre->id);
+    }
+
+    /** Admin quyết định khiếu nại "Hoàn toàn bộ": DISPUTED → CANCELLED, hoàn 100%, escrow DA_HOAN_TIEN (09 §8). */
+    public function hoanToanBoDoKhieuNai(DonDatLich $don, User $admin, string $lyDo): DonDatLich
+    {
+        return $this->thucHien($don, $this->hoanToanBo($don), BenHuy::ADMIN, LoaiTacNhan::ADMIN, $lyDo,
+            $don->phuHuynh->noi_nhan_hoan_tien, adminId: $admin->id, tamGiuSau: TrangThaiTamGiu::DA_HOAN_TIEN);
+    }
+
     /**
      * Hủy các buổi còn lại của chuỗi (09 §5.5): áp dụng biểu phí cho TỪNG buổi chưa diễn ra; chuỗi → DA_HUY.
      *
@@ -265,6 +291,7 @@ class CancellationService
         ?int $adminId = null,
         ?string $lyDoHienThi = null,
         bool $thongBao = true,
+        ?TrangThaiTamGiu $tamGiuSau = null,
     ): DonDatLich {
         $this->thanhToan->huyYeuCauDangCho($don);
         $this->escrow->chiaPhiHuy($don, $phi['phi_huy']);
@@ -275,7 +302,7 @@ class CancellationService
             'ben_huy' => $ben,
             'phi_huy' => $phi['phi_huy'],
             'so_tien_hoan' => $phi['so_tien_hoan'],
-            'trang_thai_tam_giu' => $don->so_tien_da_tra > 0 ? TrangThaiTamGiu::DA_XU_LY_HUY : $don->trang_thai_tam_giu,
+            'trang_thai_tam_giu' => $tamGiuSau ?? ($don->so_tien_da_tra > 0 ? TrangThaiTamGiu::DA_XU_LY_HUY : $don->trang_thai_tam_giu),
         ]);
 
         if ($thongBao) {

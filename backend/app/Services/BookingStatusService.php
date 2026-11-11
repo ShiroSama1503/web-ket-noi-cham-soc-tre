@@ -278,6 +278,19 @@ class BookingStatusService
         });
     }
 
+    /**
+     * Admin quyết định khiếu nại "giải ngân toàn bộ / một phần": DISPUTED → COMPLETED (ADMIN) + giải ngân (09 §8).
+     * Gọi trong transaction với đơn đã khóa.
+     */
+    public function hoanTatDoKhieuNai(DonDatLich $don, int $adminId, string $lyDo, int $hoanChoPhuHuynh = 0): void
+    {
+        $this->lichSu->chuyen($don, TrangThaiDon::COMPLETED, LoaiTacNhan::ADMIN, adminId: $adminId, lyDo: $lyDo, capNhatThem: [
+            'thoi_diem_xac_nhan_hoan_tat' => now(),
+        ]);
+        $this->escrow->giaiNgan($don, $hoanChoPhuHuynh);
+        $this->dongChuoiNeuHoanThanh($don);
+    }
+
     /** nguoi_dung_id (người ghi) không mass-assign được — luôn lấy từ người đang thao tác. */
     private function ghiNhatKy(DonDatLich $don, NguoiDung $nguoiGhi, string $loai, string $noiDung): void
     {
@@ -412,6 +425,7 @@ class BookingStatusService
                     'cancel',
                     ...($sauGioBatDau30 ? ['report-no-show'] : []),
                 ],
+                TrangThaiDon::IN_PROGRESS => ['dispute'], // chỉ loại AN_TOAN (khẩn cấp) — 09 §8
                 TrangThaiDon::WAITING_PARENT_CONFIRMATION => ['confirm-completion', 'dispute'],
                 TrangThaiDon::COMPLETED => ['review'],
                 default => [],
@@ -426,7 +440,8 @@ class BookingStatusService
                     'caregiver-cancel',
                     ...($sauGioBatDau30 ? ['report-no-show'] : []),
                 ],
-                TrangThaiDon::IN_PROGRESS => ['finish', ...($sauGioBatDau30 ? ['report-no-show'] : [])],
+                TrangThaiDon::IN_PROGRESS => ['finish', 'dispute', ...($sauGioBatDau30 ? ['report-no-show'] : [])],
+                TrangThaiDon::WAITING_PARENT_CONFIRMATION => ['dispute'],
                 TrangThaiDon::COMPLETED => ['review'],
                 default => [],
             };

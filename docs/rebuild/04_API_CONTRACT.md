@@ -195,9 +195,9 @@ Tên phụ huynh trong đánh giá rút gọn (họ + chữ cái đầu tên) đ
 | GET | `/bookings/{id}/cancel-preview` | PH,GT (bên của đơn) | `{bac, phi_huy, so_tien_hoan, noi_nhan_hoan_tien, giai_thich}` — PH xem phí; GT xem "phụ huynh được hoàn 100%" và cảnh báo vi phạm nếu < 24 giờ | 09 §5.4 |
 | PATCH | `/bookings/{id}/cancel` | PH | `reason?` (≤500), `noi_nhan_hoan_tien?` (`VI\|NGAN_HANG`) — PENDING/ACCEPTED/CONFIRMED; phí theo 09 §5.1; trả `{phi_huy, so_tien_hoan, noi_nhan_hoan_tien}` | §8.6, 09 §5 |
 | PATCH | `/bookings/{id}/caregiver-cancel` | GT | `reason` (bắt buộc) — ACCEPTED/CONFIRMED; hoàn 100% cho phụ huynh | 09 §5.2 [MỚI] |
-| POST | `/bookings/{id}/report-no-show` | PH,GT | multipart: `mo_ta`, `anh[]?` (GT bắt buộc ≥1 ảnh check-in) — sau giờ bắt đầu ≥ 30 phút. PH báo người giữ trẻ không đến → hoàn 100% + khiếu nại; GT báo phụ huynh vắng mặt → phí bậc D | 09 §5 [MỚI] |
+| POST | `/bookings/{id}/report-no-show` | PH,GT | multipart: `mo_ta (≥20)`, `anh[]?` (GT bắt buộc ≥1 ảnh check-in) — sau giờ bắt đầu ≥ 30 phút. PH báo người giữ trẻ không đến (CONFIRMED) → hoàn 100% + khiếu nại `KHONG_DEN`; GT báo phụ huynh vắng mặt (CONFIRMED/IN_PROGRESS) → phí bậc D + khiếu nại `PHU_HUYNH_VANG_MAT` → 201 `{data:{khieu_nai, phi_huy, so_tien_hoan}}` | 09 §5 [MỚI] |
 | POST | `/bookings/{id}/pay` | PH | `khoan` (`COC\|CON_LAI\|TOAN_BO`), `dung_vi` (bool) → trả lại khoản sau khi trừ ví: `{da_tru_vi, con_phai_chuyen, noi_dung_chuyen_khoan, vietqr_url, han}`; ví đủ → thanh toán xong ngay | 09 §2.2 [MỚI] |
-| POST | `/bookings/{id}/disputes` | PH (GT với loại `THANH_TOAN`, `PHU_HUYNH_VANG_MAT`) | multipart: `loai, mo_ta, anh[]?` (≤4) → đơn DISPUTED | 09 §8 [MỚI] |
+| POST | `/bookings/{id}/disputes` | PH (GT với loại `THANH_TOAN`, `PHU_HUYNH_VANG_MAT`) | multipart: `loai, mo_ta (≥20), anh[]? (≤4, jpg/png/webp ≤5MB)` → 201 `{data: khieu_nai}`; đơn DISPUTED, escrow TRANH_CHAP; 409 `KHONG_THE_KHIEU_NAI` / `HET_HAN_KHIEU_NAI` / `DA_CO_KHIEU_NAI` | 09 §8 [MỚI] |
 | GET | `/recurring-bookings?status=` | PH,GT | danh sách chuỗi: `{id, goi, thu_text, gio, ngay_bat_dau, so_tuan, tong_so_buoi, so_buoi_hoan_thanh, trang_thai, tre, doi_phuong, dot_thanh_toan_hien_tai}` | §8.3 |
 | GET | `/recurring-bookings/{id}` | bên của chuỗi | chuỗi + `buoi[]` (booking rút gọn) + `dot_thanh_toan[]` `{dot, so_tien, han, trang_thai, noi_dung_chuyen_khoan}` | §8.3 |
 | PATCH | `/recurring-bookings/{id}/accept` | GT | → `{data, rejected_sessions:[{ngay, ly_do}]}` | §8.3 |
@@ -304,8 +304,8 @@ Response `GET /bookings/{id}/family-profile`:
 | POST | `/wallet/withdraw` | PH,GT | `amount` → 202 *"Đã tiếp nhận yêu cầu rút tiền, đang chờ xử lý."* | 09 §6.2 |
 | PATCH | `/wallet/bank-account` | PH,GT | `ten_ngan_hang, chu_tai_khoan, so_tai_khoan` (bắt buộc) → *"Đã lưu tài khoản ngân hàng."* | 09 §6.2 |
 | PATCH | `/wallet/refund-preference` | PH | `noi_nhan_hoan_tien` (`VI\|NGAN_HANG`; `NGAN_HANG` cần đã có tài khoản) | 09 §5.3 |
-| GET | `/disputes/{id}` | 2 bên của đơn | khiếu nại + phản hồi + quyết định (ảnh qua URL ký) | 09 §8 |
-| POST | `/disputes/{id}/response` | bên còn lại | `noi_dung`, `anh[]?` — trong 24 giờ | 09 §8 |
+| GET | `/disputes/{id}` | 2 bên của đơn | `khieu_nai`: `{id, don_dat_lich_id, loai, nhan_loai, mo_ta, la_nguoi_tao, minh_chung:[{url, ben}], phan_hoi_ben_kia, han_phan_hoi, muc_tieu_xu_ly, trang_thai, ket_qua, so_tien_hoan, ly_do_quyet_dinh, thoi_diem_giai_quyet, created_at}` (URL ảnh ký 10 phút) | 09 §8 |
+| POST | `/disputes/{id}/response` | bên còn lại | `noi_dung`, `anh[]?` — 1 lần, trong 24 giờ; tổng ảnh 2 bên ≤ 4 | 09 §8 |
 
 (Xác nhận tiền vào thủ công, duyệt rút tiền, hoàn về ngân hàng và quyết định khiếu nại thực hiện trong Filament — 06.)
 
@@ -329,7 +329,7 @@ Response `GET /bookings/{id}/family-profile`:
 | PUT | `/caregiver/services/{id}` | như POST + `dang_hoat_dong` (bắt buộc) → *"Đã cập nhật gói dịch vụ."*. Không có DELETE | §6 |
 | GET | `/caregiver/work-schedule` | `{data: work_schedule}` (như trên, kèm `nghi_giua_ca_phut`) | §7.1 |
 | PUT | `/caregiver/work-schedule` | `{khung_gio:[{thu:1..7, bat_dau:"HH:mm", ket_thuc:"HH:mm"}], ghi_chu_lich?, trang_thai_nhan_viec?, tam_ngung_den?, dat_truoc_toi_thieu_gio?, dat_truoc_toi_da_tuan?, nghi_giua_ca_phut?}` → *"Đã cập nhật thời gian làm việc."* + `{warning?, affected_bookings[]}` | §7.1 |
-| GET | `/caregiver/calendar?from=&to=` | lịch thực tế của mình theo ngày: `khung_gio`, `con_trong`, `don_da_nhan[]` (`{id, ten_tre, ten_phuong_xa, gio, trang_thai}`), `yeu_cau_cho[]`, `nghi[]` | §7.3 |
+| GET | `/caregiver/calendar?from=&to=` | lịch thực tế của mình theo ngày (mặc định tuần hiện tại T2–CN, tối đa 31 ngày): `{ngay, thu, khung_gio[], con_trong[], don_da_nhan[], yeu_cau_cho[], nghi[]}`; đơn: `{id, ten_tre, ten_phuong_xa, gio, trang_thai, lich_dinh_ky_id}` (không có dữ liệu y tế); nghỉ: `{id, ca_ngay, ly_do, thoi_gian_bat_dau, thoi_gian_ket_thuc}` | §7.3 |
 | GET | `/caregiver/blocked-times` | khoảng nghỉ chưa kết thúc | §7.5 |
 | POST | `/caregiver/blocked-times` | `thoi_gian_bat_dau, thoi_gian_ket_thuc (bỏ được khi ca_ngay), ly_do? (≤500), ca_ngay?` → 201 `{message, data:{id, thoi_gian_bat_dau, thoi_gian_ket_thuc, ly_do, ca_ngay}, auto_rejected_bookings:[id…]}`; trùng ca đã nhận → 422 `errors.thoi_gian_bat_dau` | §7.5 |
 | DELETE | `/caregiver/blocked-times/{id}` | *"Đã xóa khoảng nghỉ."* | §7.5 |

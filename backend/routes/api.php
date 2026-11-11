@@ -5,12 +5,14 @@ use App\Http\Controllers\Api\DonDatLichController;
 use App\Http\Controllers\Api\FileRiengTuController;
 use App\Http\Controllers\Api\HeThongController;
 use App\Http\Controllers\Api\HoSoController;
+use App\Http\Controllers\Api\KhieuNaiController;
 use App\Http\Controllers\Api\LichDinhKyController;
 use App\Http\Controllers\Api\NguoiGiuTre\BangGiaController;
 use App\Http\Controllers\Api\NguoiGiuTre\KycController;
 use App\Http\Controllers\Api\NguoiGiuTre\KyNangController;
 use App\Http\Controllers\Api\NguoiGiuTre\LichLamViecController;
 use App\Http\Controllers\Api\NguoiGiuTre\LichNghiController;
+use App\Http\Controllers\Api\NguoiGiuTre\LichThucTeController;
 use App\Http\Controllers\Api\NguoiGiuTreCongKhaiController;
 use App\Http\Controllers\Api\PhuHuynh\TreNhoController;
 use App\Http\Controllers\Api\ViController;
@@ -85,6 +87,10 @@ Route::middleware(['auth:sanctum', 'app.role:PHU_HUYNH,NGUOI_GIU_TRE'])->group(f
     Route::get('/recurring-bookings', [LichDinhKyController::class, 'index']);
     Route::get('/recurring-bookings/{id}', [LichDinhKyController::class, 'show'])->whereNumber('id');
     Route::get('/bookings/{id}/cancel-preview', [DonDatLichController::class, 'cancelPreview'])->whereNumber('id');
+    Route::post('/bookings/{id}/disputes', [KhieuNaiController::class, 'store'])->whereNumber('id');
+    Route::post('/bookings/{id}/report-no-show', [KhieuNaiController::class, 'reportNoShow'])->whereNumber('id');
+    Route::get('/disputes/{id}', [KhieuNaiController::class, 'show'])->whereNumber('id');
+    Route::post('/disputes/{id}/response', [KhieuNaiController::class, 'response'])->whereNumber('id');
 
     // ---- 2.7 Ví --------------------------------------------------------------
     Route::get('/wallet', [ViController::class, 'show']);
@@ -119,6 +125,8 @@ Route::middleware(['auth:sanctum', 'app.role:NGUOI_GIU_TRE'])->prefix('caregiver
 
     Route::get('/work-schedule', [LichLamViecController::class, 'show']);
     Route::put('/work-schedule', [LichLamViecController::class, 'update']);
+
+    Route::get('/calendar', LichThucTeController::class);
 
     Route::get('/blocked-times', [LichNghiController::class, 'index']);
     Route::post('/blocked-times', [LichNghiController::class, 'store']);

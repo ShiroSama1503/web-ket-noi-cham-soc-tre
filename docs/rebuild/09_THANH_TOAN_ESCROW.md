@@ -37,7 +37,7 @@ Yêu cầu thanh toán chỉ được tạo **sau khi người giữ trẻ chấ
 | Cọc (`COC`) hoặc toàn bộ (`TOAN_BO`) | `min(thời điểm chấp nhận + 24 giờ, giờ bắt đầu − 2 giờ)` (`BOOKING_DEPOSIT_DEADLINE_HOURS=24`, `BOOKING_BALANCE_DUE_HOURS=2`) | Đơn → CANCELLED (SYSTEM, *"Hệ thống tự hủy: quá hạn thanh toán."*), không mất phí (chưa có tiền) [GIỮ logic tự hủy] |
 | Phần còn lại (`COC`) | Giờ bắt đầu − **2 giờ** | Đơn → CANCELLED (SYSTEM), coi như **phụ huynh hủy sát giờ**: áp dụng biểu phí §5 (bậc < 4 giờ), phần còn lại của tiền đã trả được hoàn |
 
-Nhắc thanh toán: thông báo khi tạo yêu cầu, khi còn 6 giờ đến hạn, khi còn 1 giờ đến hạn.
+Nhắc thanh toán: thông báo khi tạo yêu cầu, khi còn 6 giờ đến hạn, khi còn 1 giờ đến hạn (`payments:remind`, mỗi mốc 1 lần / yêu cầu — đánh dấu qua `thong_bao.du_lieu {giao_dich_id, moc}`; nếu đã nhắc mốc 1 giờ thì không nhắc lại mốc 6 giờ).
 
 Yêu cầu chưa được chấp nhận cũng hết hạn: PENDING quá `min(tạo + 24 giờ, giờ bắt đầu − 2 giờ)` → CANCELLED (SYSTEM, *"Người giữ trẻ chưa phản hồi kịp."*), phụ huynh được gợi ý người khác phù hợp lịch. [MỚI]
 
@@ -197,6 +197,13 @@ phí hủy 54.000 đ → người giữ trẻ nhận 48.600 đ, nền tảng 5.4
 | Hoàn toàn bộ | 100% về phụ huynh | CANCELLED (ADMIN) |
 
 - Quyết định bắt buộc ghi lý do, lưu `admin_xu_ly_id`, gửi thông báo cả hai bên. Mục tiêu xử lý trong 72 giờ (hiển thị cho người dùng).
+
+Quy ước triển khai (`DisputeService`):
+- **Ai mở được khi nào:** phụ huynh — WAITING_PARENT_CONFIRMATION trong 24 giờ sau "Kết thúc ca" (loại `KHONG_DEN, DEN_TRE, CHAT_LUONG, AN_TOAN, THANH_TOAN, KHAC`), hoặc IN_PROGRESS chỉ với `AN_TOAN`; người giữ trẻ — IN_PROGRESS / WAITING với `THANH_TOAN`, `PHU_HUYNH_VANG_MAT`. Mỗi đơn tối đa 1 khiếu nại chưa giải quyết.
+- **Ảnh:** `minh_chung = [{duong_dan, ben: NGUOI_TAO|BEN_KIA}]`, tối đa 4 ảnh **tính chung cả hai bên**, disk private `khieu-nai/{don_id}/…`, xem qua URL ký 10 phút. Bên kia phản hồi **một lần** trong 24 giờ.
+- **Thông báo admin:** chuông Filament cho SUPER_ADMIN/ADMIN/MODERATOR; `AN_TOAN` có tiêu đề "🚨 KHẨN". Thông báo Filament đi qua queue → cần chạy `php artisan queue:work`.
+- **Admin:** `nhanXuLy()` (MO → DANG_XU_LY), `quyetDinh()` cho đơn DISPUTED (bảng trên), `dong()` cho bản ghi vắng mặt.
+- **Báo vắng mặt** (`POST /bookings/{id}/report-no-show`, sau giờ bắt đầu ≥ 30 phút): phụ huynh báo người giữ trẻ không đến (chỉ khi CONFIRMED) → CANCELLED, hoàn 100%, `ben_huy = NGUOI_GIU_TRE`, lịch sử ghi dấu `[VI_PHAM_KHONG_DEN]`; người giữ trẻ báo phụ huynh vắng mặt (CONFIRMED / IN_PROGRESS, **bắt buộc ≥ 1 ảnh check-in**) → CANCELLED, phí bậc D, `ben_huy = PHU_HUYNH`. Cả hai tạo 1 khiếu nại (`KHONG_DEN` / `PHU_HUYNH_VANG_MAT`, trạng thái MO) lưu minh chứng để admin xem xét — tiền đã xử lý ngay nên admin chỉ **đóng** kèm lý do.
 
 ---
 
