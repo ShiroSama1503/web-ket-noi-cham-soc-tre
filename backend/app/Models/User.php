@@ -2,31 +2,50 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\VaiTroAdmin;
+use App\Models\Concerns\LuuThoiGianUtc;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+/**
+ * Tài khoản quản trị Filament (02 §5.1). Guard `web`, không dùng chung với nguoi_dung.
+ */
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, LuuThoiGianUtc, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $fillable = ['name', 'email', 'password', 'role', 'is_active'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected $attributes = [
+        'role' => 'ADMIN',
+        'is_active' => true,
+    ];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => VaiTroAdmin::class,
+            'is_active' => 'boolean',
         ];
+    }
+
+    /** 01 §4.2: đang hoạt động và có vai trò quản trị hợp lệ. */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->is_active && $this->role instanceof VaiTroAdmin;
+    }
+
+    public function laVaiTro(VaiTroAdmin ...$vaiTro): bool
+    {
+        return in_array($this->role, $vaiTro, true);
     }
 }

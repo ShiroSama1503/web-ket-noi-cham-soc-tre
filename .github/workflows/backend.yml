@@ -1,0 +1,49 @@
+# CI backend (07 §5): Pint + php artisan test trên PostgreSQL 16 thật (08: không dùng SQLite).
+name: backend
+
+on:
+  push:
+    branches: [main, develop, rebuild]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: carenest
+          POSTGRES_PASSWORD: carenest_dev
+          POSTGRES_DB: carenest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U carenest" --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql, intl, mbstring, fileinfo, zip, gd
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: ./vendor/bin/pint --test
+      - run: php artisan test
+        env:
+          DB_HOST: 127.0.0.1

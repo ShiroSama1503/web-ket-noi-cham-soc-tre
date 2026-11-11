@@ -26,9 +26,9 @@ return new class extends Migration
         });
 
         foreach ([
-            'loai'      => "loai IN ('NAP_TU_CHUYEN_KHOAN','THANH_TOAN_DON','HOAN_TIEN','THU_NHAP_CA_LAM',"
-                         . "'BOI_THUONG_HUY','RUT_TIEN','HOAN_RUT_TIEN','DIEU_CHINH_ADMIN')",
-            'so_tien'   => 'so_tien <> 0',
+            'loai' => "loai IN ('NAP_TU_CHUYEN_KHOAN','THANH_TOAN_DON','HOAN_TIEN','THU_NHAP_CA_LAM',"
+                         ."'BOI_THUONG_HUY','RUT_TIEN','HOAN_RUT_TIEN','DIEU_CHINH_ADMIN')",
+            'so_tien' => 'so_tien <> 0',
             'so_du_sau' => 'so_du_sau >= 0',
             'dieu_chinh_admin' => "loai <> 'DIEU_CHINH_ADMIN' OR (admin_id IS NOT NULL AND ghi_chu IS NOT NULL)",
         ] as $name => $expr) {

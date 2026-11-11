@@ -39,7 +39,7 @@ return new class extends Migration
         });
 
         foreach ([
-            'loai_tep'   => "loai_tep IN ('IMAGE','VIDEO','FILE')",
+            'loai_tep' => "loai_tep IN ('IMAGE','VIDEO','FILE')",
             'dung_luong' => 'dung_luong_byte > 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE nhat_ky_tep ADD CONSTRAINT nhat_ky_tep_{$name}_check CHECK ({$expr})");

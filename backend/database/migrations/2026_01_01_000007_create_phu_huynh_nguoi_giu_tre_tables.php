@@ -30,7 +30,7 @@ return new class extends Migration
         });
 
         foreach ([
-            'phuong_xa_tinh'     => 'phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL',
+            'phuong_xa_tinh' => 'phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL',
             'noi_nhan_hoan_tien' => "noi_nhan_hoan_tien IN ('VI','NGAN_HANG')",
         ] as $name => $expr) {
             DB::statement("ALTER TABLE phu_huynh ADD CONSTRAINT phu_huynh_{$name}_check CHECK ({$expr})");
@@ -64,15 +64,15 @@ return new class extends Migration
         });
 
         foreach ([
-            'phuong_xa_tinh'          => 'phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL',
-            'kinh_nghiem_nam'         => 'kinh_nghiem_nam >= 0',
-            'trang_thai_kyc'          => "trang_thai_kyc IN ('NOT_SUBMITTED','PENDING','VERIFIED','REJECTED')",
-            'diem_danh_gia_tb'        => 'diem_danh_gia_tb BETWEEN 0 AND 5',
-            'so_luot_danh_gia'        => 'so_luot_danh_gia >= 0',
-            'trang_thai_nhan_viec'    => "trang_thai_nhan_viec IN ('DANG_NHAN','TAM_NGUNG')",
+            'phuong_xa_tinh' => 'phuong_xa_id IS NULL OR tinh_thanh_id IS NOT NULL',
+            'kinh_nghiem_nam' => 'kinh_nghiem_nam >= 0',
+            'trang_thai_kyc' => "trang_thai_kyc IN ('NOT_SUBMITTED','PENDING','VERIFIED','REJECTED')",
+            'diem_danh_gia_tb' => 'diem_danh_gia_tb BETWEEN 0 AND 5',
+            'so_luot_danh_gia' => 'so_luot_danh_gia >= 0',
+            'trang_thai_nhan_viec' => "trang_thai_nhan_viec IN ('DANG_NHAN','TAM_NGUNG')",
             'dat_truoc_toi_thieu_gio' => 'dat_truoc_toi_thieu_gio BETWEEN 0 AND 72',
-            'dat_truoc_toi_da_tuan'   => 'dat_truoc_toi_da_tuan BETWEEN 1 AND 12',
-            'nghi_giua_ca_phut'       => 'nghi_giua_ca_phut BETWEEN 0 AND 120 AND nghi_giua_ca_phut % 15 = 0',
+            'dat_truoc_toi_da_tuan' => 'dat_truoc_toi_da_tuan BETWEEN 1 AND 12',
+            'nghi_giua_ca_phut' => 'nghi_giua_ca_phut BETWEEN 0 AND 120 AND nghi_giua_ca_phut % 15 = 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE nguoi_giu_tre ADD CONSTRAINT nguoi_giu_tre_{$name}_check CHECK ({$expr})");
         }

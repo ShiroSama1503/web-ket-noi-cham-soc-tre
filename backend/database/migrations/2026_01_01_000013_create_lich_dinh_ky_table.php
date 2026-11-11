@@ -39,10 +39,10 @@ return new class extends Migration
 
         foreach ([
             'thu_trong_tuan' => 'thu_trong_tuan BETWEEN 1 AND 7',
-            'so_tuan'        => 'so_tuan BETWEEN 2 AND 12',
-            'khung_gio'      => 'gio_bat_dau < gio_ket_thuc',
-            'trang_thai'     => "trang_thai IN ('CHO_XAC_NHAN','DANG_HIEU_LUC','DA_TU_CHOI','DA_HUY','DA_DUNG','HOAN_THANH')",
-            'tong_so_buoi'   => 'tong_so_buoi >= 0',
+            'so_tuan' => 'so_tuan BETWEEN 2 AND 12',
+            'khung_gio' => 'gio_bat_dau < gio_ket_thuc',
+            'trang_thai' => "trang_thai IN ('CHO_XAC_NHAN','DANG_HIEU_LUC','DA_TU_CHOI','DA_HUY','DA_DUNG','HOAN_THANH')",
+            'tong_so_buoi' => 'tong_so_buoi >= 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE lich_dinh_ky ADD CONSTRAINT lich_dinh_ky_{$name}_check CHECK ({$expr})");
         }

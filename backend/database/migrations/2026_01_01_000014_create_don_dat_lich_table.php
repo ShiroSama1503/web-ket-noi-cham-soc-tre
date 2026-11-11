@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const TRANG_THAI = "'PENDING','ACCEPTED','CONFIRMED','REJECTED','IN_PROGRESS',"
-        . "'WAITING_PARENT_CONFIRMATION','DISPUTED','COMPLETED','CANCELLED'";
+        ."'WAITING_PARENT_CONFIRMATION','DISPUTED','COMPLETED','CANCELLED'";
 
     public function up(): void
     {
@@ -80,27 +80,27 @@ return new class extends Migration
             ON don_dat_lich (phu_huynh_id, thoi_gian_bat_dau DESC)');
 
         foreach ([
-            'trang_thai'          => 'trang_thai IN (' . self::TRANG_THAI . ')',
-            'khoang_thoi_gian'    => 'thoi_gian_bat_dau < thoi_gian_ket_thuc',
-            'dia_chi'             => "BTRIM(dia_chi_cham_soc) <> ''",
-            'loai_dich_vu'        => "loai_dich_vu_snapshot IN ('CHAM_SOC','GIA_SU','KY_NANG','KET_HOP')",
-            'don_vi_tinh'         => "don_vi_tinh_snapshot IN ('THEO_GIO','THEO_NGAY','THEO_BUOI')",
-            'don_gia'             => 'don_gia_snapshot > 0',
-            'so_luong'            => 'so_luong_tinh_tien > 0',
-            'tong_tien'           => 'tong_tien >= 0',
-            'ty_le_coc'           => 'ty_le_coc BETWEEN 20 AND 30',
-            'tien_coc'            => 'tien_coc >= 0',
-            'phuong_thuc'         => "phuong_thuc_thanh_toan IN ('COC','TOAN_BO')",
-            'trang_thai_tam_giu'  => "trang_thai_tam_giu IN ('CHUA_THANH_TOAN','DA_COC','DA_THANH_TOAN_DU','CHO_GIAI_NGAN',"
-                                   . "'TRANH_CHAP','DA_GIAI_NGAN','GIAI_NGAN_MOT_PHAN','DA_HOAN_TIEN','DA_XU_LY_HUY')",
-            'so_tien_da_tra'      => 'so_tien_da_tra BETWEEN 0 AND tong_tien',
-            'ty_le_phi'           => 'ty_le_phi_nen_tang BETWEEN 0 AND 30',
-            'phi_nen_tang'        => 'phi_nen_tang >= 0 AND tien_nguoi_giu_tre_nhan >= 0',
-            'phi_huy'             => 'phi_huy IS NULL OR phi_huy >= 0',
-            'so_tien_hoan'        => 'so_tien_hoan IS NULL OR so_tien_hoan >= 0',
-            'ben_huy'             => "ben_huy IN ('PHU_HUYNH','NGUOI_GIU_TRE','SYSTEM','ADMIN')",
-            'thuc_te'             => 'thoi_diem_bat_dau_thuc_te <= thoi_diem_ket_thuc_thuc_te',
-            'dinh_ky'             => '(lich_dinh_ky_id IS NULL) = (so_thu_tu_buoi IS NULL)',
+            'trang_thai' => 'trang_thai IN ('.self::TRANG_THAI.')',
+            'khoang_thoi_gian' => 'thoi_gian_bat_dau < thoi_gian_ket_thuc',
+            'dia_chi' => "BTRIM(dia_chi_cham_soc) <> ''",
+            'loai_dich_vu' => "loai_dich_vu_snapshot IN ('CHAM_SOC','GIA_SU','KY_NANG','KET_HOP')",
+            'don_vi_tinh' => "don_vi_tinh_snapshot IN ('THEO_GIO','THEO_NGAY','THEO_BUOI')",
+            'don_gia' => 'don_gia_snapshot > 0',
+            'so_luong' => 'so_luong_tinh_tien > 0',
+            'tong_tien' => 'tong_tien >= 0',
+            'ty_le_coc' => 'ty_le_coc BETWEEN 20 AND 30',
+            'tien_coc' => 'tien_coc >= 0',
+            'phuong_thuc' => "phuong_thuc_thanh_toan IN ('COC','TOAN_BO')",
+            'trang_thai_tam_giu' => "trang_thai_tam_giu IN ('CHUA_THANH_TOAN','DA_COC','DA_THANH_TOAN_DU','CHO_GIAI_NGAN',"
+                                   ."'TRANH_CHAP','DA_GIAI_NGAN','GIAI_NGAN_MOT_PHAN','DA_HOAN_TIEN','DA_XU_LY_HUY')",
+            'so_tien_da_tra' => 'so_tien_da_tra BETWEEN 0 AND tong_tien',
+            'ty_le_phi' => 'ty_le_phi_nen_tang BETWEEN 0 AND 30',
+            'phi_nen_tang' => 'phi_nen_tang >= 0 AND tien_nguoi_giu_tre_nhan >= 0',
+            'phi_huy' => 'phi_huy IS NULL OR phi_huy >= 0',
+            'so_tien_hoan' => 'so_tien_hoan IS NULL OR so_tien_hoan >= 0',
+            'ben_huy' => "ben_huy IN ('PHU_HUYNH','NGUOI_GIU_TRE','SYSTEM','ADMIN')",
+            'thuc_te' => 'thoi_diem_bat_dau_thuc_te <= thoi_diem_ket_thuc_thuc_te',
+            'dinh_ky' => '(lich_dinh_ky_id IS NULL) = (so_thu_tu_buoi IS NULL)',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE don_dat_lich ADD CONSTRAINT don_dat_lich_{$name}_check CHECK ({$expr})");
         }

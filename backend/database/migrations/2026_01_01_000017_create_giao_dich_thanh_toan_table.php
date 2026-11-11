@@ -38,13 +38,13 @@ return new class extends Migration
             ON giao_dich_thanh_toan (created_at DESC)');
 
         foreach ([
-            'loai'         => "loai_giao_dich IN ('DAT_COC','THANH_TOAN_CON_LAI','THANH_TOAN_TOAN_BO','HOAN_TIEN',"
-                            . "'GIAI_NGAN','PHI_NEN_TANG','BOI_THUONG_HUY','RUT_TIEN','NAP_VI')",
+            'loai' => "loai_giao_dich IN ('DAT_COC','THANH_TOAN_CON_LAI','THANH_TOAN_TOAN_BO','HOAN_TIEN',"
+                            ."'GIAI_NGAN','PHI_NEN_TANG','BOI_THUONG_HUY','RUT_TIEN','NAP_VI')",
             'nha_cung_cap' => "nha_cung_cap IN ('QR_WEBHOOK','BANK_TRANSFER','VI_CARENEST','NOI_BO','MANUAL')",
-            'so_tien'      => 'so_tien > 0',
-            'don_vi_tien'  => "don_vi_tien = 'VND'",
-            'trang_thai'   => "trang_thai IN ('PENDING','SUCCEEDED','FAILED','REFUNDED','CANCELLED','CHUA_XAC_DINH')",
-            'doi_tuong'    => 'don_dat_lich_id IS NOT NULL OR (lich_dinh_ky_id IS NOT NULL AND dot_thanh_toan IS NOT NULL)',
+            'so_tien' => 'so_tien > 0',
+            'don_vi_tien' => "don_vi_tien = 'VND'",
+            'trang_thai' => "trang_thai IN ('PENDING','SUCCEEDED','FAILED','REFUNDED','CANCELLED','CHUA_XAC_DINH')",
+            'doi_tuong' => 'don_dat_lich_id IS NOT NULL OR (lich_dinh_ky_id IS NOT NULL AND dot_thanh_toan IS NOT NULL)',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE giao_dich_thanh_toan ADD CONSTRAINT giao_dich_thanh_toan_{$name}_check CHECK ({$expr})");
         }

@@ -32,9 +32,9 @@ return new class extends Migration
 
         foreach ([
             'email_lower' => 'email = lower(email)',
-            'vai_tro'     => "vai_tro IN ('PHU_HUYNH','NGUOI_GIU_TRE')",
-            'trang_thai'  => "trang_thai IN ('ACTIVE','SUSPENDED','INACTIVE')",
-            'so_du_vi'    => 'so_du_vi >= 0',
+            'vai_tro' => "vai_tro IN ('PHU_HUYNH','NGUOI_GIU_TRE')",
+            'trang_thai' => "trang_thai IN ('ACTIVE','SUSPENDED','INACTIVE')",
+            'so_du_vi' => 'so_du_vi >= 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE nguoi_dung ADD CONSTRAINT nguoi_dung_{$name}_check CHECK ({$expr})");
         }

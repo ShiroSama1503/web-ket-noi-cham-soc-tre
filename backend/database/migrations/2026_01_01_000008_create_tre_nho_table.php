@@ -32,7 +32,7 @@ return new class extends Migration
 
         foreach ([
             'gioi_tinh' => "gioi_tinh IN ('NAM','NU','KHAC','CHUA_RO')",
-            'nhom_mau'  => "nhom_mau IN ('A','B','AB','O','CHUA_RO')",
+            'nhom_mau' => "nhom_mau IN ('A','B','AB','O','CHUA_RO')",
         ] as $name => $expr) {
             DB::statement("ALTER TABLE tre_nho ADD CONSTRAINT tre_nho_{$name}_check CHECK ({$expr})");
         }

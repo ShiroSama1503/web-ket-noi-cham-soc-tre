@@ -33,7 +33,17 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
+        // File riêng tư: KYC, nhật ký ca, chat, minh chứng khiếu nại (01 §2).
+        // Không tự phục vụ; chỉ đọc qua GET /api/files/private/{path} với URL ký có hạn (04 §2.14).
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

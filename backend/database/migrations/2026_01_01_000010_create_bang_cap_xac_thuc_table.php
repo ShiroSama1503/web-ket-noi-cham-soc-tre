@@ -32,7 +32,7 @@ return new class extends Migration
         });
 
         foreach ([
-            'loai_giay_to'     => "loai_giay_to IN ('CCCD_MAT_TRUOC','CCCD_MAT_SAU','BANG_CAP','CHUNG_CHI','LY_LICH','KHAC')",
+            'loai_giay_to' => "loai_giay_to IN ('CCCD_MAT_TRUOC','CCCD_MAT_SAU','BANG_CAP','CHUNG_CHI','LY_LICH','KHAC')",
             'trang_thai_duyet' => "trang_thai_duyet IN ('PENDING','APPROVED','REJECTED')",
         ] as $name => $expr) {
             DB::statement("ALTER TABLE bang_cap_xac_thuc ADD CONSTRAINT bang_cap_xac_thuc_{$name}_check CHECK ({$expr})");

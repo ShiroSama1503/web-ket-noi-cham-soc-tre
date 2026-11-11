@@ -2,24 +2,22 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
+/**
+ * Dữ liệu mẫu (02 §7) — chỉ dữ liệu giả. Chạy: php artisan migrate:fresh --seed
+ * DemoBookingSeeder sẽ được thêm khi có BookingService (tuần 3).
+ */
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            AdminUserSeeder::class,
+            LocationSeeder::class,
+            SkillCategorySeeder::class,
+            DemoAccountSeeder::class,
+            WorkScheduleSeeder::class,
         ]);
     }
 }

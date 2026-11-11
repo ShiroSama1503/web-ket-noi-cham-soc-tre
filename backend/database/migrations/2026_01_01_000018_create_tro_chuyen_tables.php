@@ -34,7 +34,7 @@ return new class extends Migration
         });
 
         foreach ([
-            'loai'     => "loai_tin_nhan IN ('TEXT','IMAGE','VIDEO','FILE','SYSTEM')",
+            'loai' => "loai_tin_nhan IN ('TEXT','IMAGE','VIDEO','FILE','SYSTEM')",
             'noi_dung' => "NULLIF(BTRIM(noi_dung), '') IS NOT NULL OR duong_dan_storage IS NOT NULL OR loai_tin_nhan = 'SYSTEM'",
         ] as $name => $expr) {
             DB::statement("ALTER TABLE tin_nhan ADD CONSTRAINT tin_nhan_{$name}_check CHECK ({$expr})");

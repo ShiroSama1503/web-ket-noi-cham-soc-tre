@@ -31,8 +31,8 @@ return new class extends Migration
 
         foreach ([
             'loai_dich_vu' => "loai_dich_vu IN ('CHAM_SOC','GIA_SU','KY_NANG','KET_HOP')",
-            'don_vi_tinh'  => "don_vi_tinh IN ('THEO_GIO','THEO_NGAY','THEO_BUOI')",
-            'don_gia'      => 'don_gia > 0',
+            'don_vi_tinh' => "don_vi_tinh IN ('THEO_GIO','THEO_NGAY','THEO_BUOI')",
+            'don_gia' => 'don_gia > 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE bang_gia_dich_vu ADD CONSTRAINT bang_gia_dich_vu_{$name}_check CHECK ({$expr})");
         }

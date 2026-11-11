@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\NguoiDung;
 use App\Models\User;
 
 return [
@@ -38,9 +39,16 @@ return [
     */
 
     'guards' => [
+        // Admin Filament (bảng users)
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+        ],
+
+        // Người dùng ứng dụng (bảng nguoi_dung), Bearer token Sanctum — 01 §4.1
+        'sanctum' => [
+            'driver' => 'sanctum',
+            'provider' => 'nguoi_dung',
         ],
     ],
 
@@ -65,6 +73,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'nguoi_dung' => [
+            'driver' => 'eloquent',
+            'model' => NguoiDung::class,
         ],
 
         // 'users' => [
@@ -95,6 +108,13 @@ return [
     'passwords' => [
         'users' => [
             'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'nguoi_dung' => [
+            'provider' => 'nguoi_dung',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,

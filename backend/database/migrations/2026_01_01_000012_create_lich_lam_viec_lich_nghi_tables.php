@@ -29,9 +29,9 @@ return new class extends Migration
 
         foreach ([
             'thu_trong_tuan' => 'thu_trong_tuan BETWEEN 1 AND 7',
-            'khung_gio'      => 'gio_bat_dau < gio_ket_thuc',
-            'buoc_30_phut'   => "EXTRACT(MINUTE FROM gio_bat_dau) IN (0, 30) AND EXTRACT(SECOND FROM gio_bat_dau) = 0
-                                 AND EXTRACT(MINUTE FROM gio_ket_thuc) IN (0, 30) AND EXTRACT(SECOND FROM gio_ket_thuc) = 0",
+            'khung_gio' => 'gio_bat_dau < gio_ket_thuc',
+            'buoc_30_phut' => 'EXTRACT(MINUTE FROM gio_bat_dau) IN (0, 30) AND EXTRACT(SECOND FROM gio_bat_dau) = 0
+                                 AND EXTRACT(MINUTE FROM gio_ket_thuc) IN (0, 30) AND EXTRACT(SECOND FROM gio_ket_thuc) = 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE lich_lam_viec ADD CONSTRAINT lich_lam_viec_{$name}_check CHECK ({$expr})");
         }

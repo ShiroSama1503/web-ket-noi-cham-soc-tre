@@ -41,7 +41,7 @@ return new class extends Migration
         });
 
         foreach ([
-            'muc_do'          => "muc_do IN ('CO_BAN','TRUNG_CAP','NANG_CAO','CHUYEN_NGHIEP')",
+            'muc_do' => "muc_do IN ('CO_BAN','TRUNG_CAP','NANG_CAO','CHUYEN_NGHIEP')",
             'kinh_nghiem_nam' => 'kinh_nghiem_nam >= 0',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE ky_nang_nguoi_giu_tre ADD CONSTRAINT ky_nang_nguoi_giu_tre_{$name}_check CHECK ({$expr})");

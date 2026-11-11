@@ -28,11 +28,11 @@ return new class extends Migration
         });
 
         foreach ([
-            'khac_nguoi'      => 'nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id',
-            'diem_tong'       => 'diem_tong BETWEEN 1 AND 5',
-            'diem_an_toan'    => 'diem_an_toan BETWEEN 1 AND 5',
+            'khac_nguoi' => 'nguoi_danh_gia_id <> nguoi_duoc_danh_gia_id',
+            'diem_tong' => 'diem_tong BETWEEN 1 AND 5',
+            'diem_an_toan' => 'diem_an_toan BETWEEN 1 AND 5',
             'diem_chuyen_mon' => 'diem_chuyen_mon BETWEEN 1 AND 5',
-            'diem_thai_do'    => 'diem_thai_do BETWEEN 1 AND 5',
+            'diem_thai_do' => 'diem_thai_do BETWEEN 1 AND 5',
         ] as $name => $expr) {
             DB::statement("ALTER TABLE danh_gia_phan_hoi ADD CONSTRAINT danh_gia_phan_hoi_{$name}_check CHECK ({$expr})");
         }
