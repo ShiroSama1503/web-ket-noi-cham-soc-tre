@@ -109,6 +109,8 @@ CI GitHub Actions ([`.github/workflows/backend.yml`](.github/workflows/backend.y
 | `composer require "pkg:^5.0"` thành yêu cầu đúng bản `5.0` | Trên Windows dấu `^` bị cmd nuốt — dùng `~5.0` hoặc không ghi phiên bản |
 | `could not find driver` | Bật `extension=pdo_pgsql` và `extension=pgsql` trong `php.ini` (`php --ini` để biết file), mở terminal mới |
 | Admin không thấy thông báo ở chuông | Chưa chạy `php artisan queue:work` |
+| Trang `/admin` mất giao diện (chữ trần, nút trống) sau khi pull | File CSS/JS của Filament không có trên git — trong `backend/` chạy `composer install`, `php artisan filament:assets`, `php artisan optimize:clear`, rồi Ctrl + F5 |
+| Admin hiện tiếng Anh ("Email address", "Remember me") | Trong `backend/.env` đặt `APP_LOCALE=vi`, rồi `php artisan optimize:clear` |
 | Mất kết nối VS Code Remote khi chạy việc dài | Thêm `ServerAliveInterval 15` vào `~/.ssh/config`; chạy việc dài trong `tmux` |
 
 ## Quy trình làm việc
