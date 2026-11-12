@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\DangNhap;
 use App\Filament\Widgets\AdminBookingsChart;
 use App\Filament\Widgets\AdminReconciliationOverview;
 use App\Filament\Widgets\AdminStatsOverview;
@@ -19,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Tables\Table;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -51,7 +53,10 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(DangNhap::class)
+            // Trang đăng nhập 2 cột: khung thương hiệu + CSS riêng, chỉ gắn vào DangNhap.
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.admin.login-styles'), scopes: DangNhap::class)
+            ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => view('filament.admin.login-aside'), scopes: DangNhap::class)
             ->brandName('Kết Nối Chăm Sóc Trẻ')
             ->brandLogo(fn () => new HtmlString(
                 '<span style="display:inline-flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.05rem">'
@@ -65,7 +70,13 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->databaseNotificationsPolling('60s')
             ->colors([
-                'primary' => Color::Teal,
+                // Teal lùi 1 bậc từ 400: Filament chọn chữ trắng/đen theo độ tương phản; teal-600 gốc
+                // không đạt 4.5:1 với chữ trắng nên nút bị đổi sang nền teal sáng + chữ tối, khó đọc.
+                'primary' => [
+                    50 => Color::Teal[50], 100 => Color::Teal[100], 200 => Color::Teal[200], 300 => Color::Teal[300],
+                    400 => Color::Teal[500], 500 => Color::Teal[600], 600 => Color::Teal[700], 700 => Color::Teal[800],
+                    800 => Color::Teal[900], 900 => Color::Teal[950], 950 => Color::Teal[950],
+                ],
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
