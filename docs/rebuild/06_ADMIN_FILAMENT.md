@@ -132,7 +132,7 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 ### 3.6d. Cài đặt thanh toán — trang `PaymentSettings` (SUPER_ADMIN) [MỚI]
 - Cài đặt tỷ lệ cọc (20–30%), phí nền tảng (10–15%), các mốc/biểu phí hủy và thời gian khiếu nại (1–168 giờ); dữ liệu lưu ở bản ghi singleton `cai_dat_thanh_toan`.
 - Thông số được snapshot vào đơn khi tạo; sửa cấu hình chỉ ảnh hưởng đơn mới, không thay đổi chính sách của đơn đã đặt.
-- Mọi lần lưu ghi admin, thời điểm và thông số vào log kênh `admin`; không xóa cứng cấu hình.
+- Mỗi lần lưu có thay đổi thêm 1 dòng vào `lich_su_cai_dat_thanh_toan` (02 thay đổi #24) và ghi log kênh `admin`; bảng "Lịch sử thay đổi" hiện dưới form (thời điểm, người sửa, toàn bộ thông số). Không xóa cứng cấu hình.
 
 ### 3.7. Đánh giá — `ReviewResource`
 - Bảng: Hợp đồng (đơn `#id` hoặc chuỗi `DK id`), Phụ huynh → Người giữ trẻ, Điểm tổng (sao), 3 điểm tiêu chí, Nhận xét (rút gọn), Ngày. Lọc "Dưới 3 sao". (Chỉ phụ huynh đánh giá, theo hợp đồng — 03 §11.)

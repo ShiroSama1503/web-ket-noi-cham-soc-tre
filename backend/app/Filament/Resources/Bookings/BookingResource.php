@@ -7,6 +7,7 @@ use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDon;
 use App\Enums\TrangThaiTamGiu;
 use App\Models\DonDatLich;
+use App\Services\BusinessTime;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -77,7 +78,7 @@ class BookingResource extends Resource
             Section::make('Lịch sử trạng thái')
                 ->schema([
                     TextEntry::make('lich_su_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (DonDatLich $record): array => $record->lichSuTrangThai
                             ->map(fn ($history): string => implode(' → ', [
                                 $history->trang_thai_cu?->label() ?? '—',
@@ -85,7 +86,7 @@ class BookingResource extends Resource
                             ]).' · '.($history->loai_tac_nhan?->label() ?? '—')
                                 .' · '.($history->admin?->name ?? $history->nguoiDung?->ho_ten ?? 'Hệ thống')
                                 .' · '.($history->ly_do ?? 'Không có lý do')
-                                .' · '.$history->created_at?->format('d/m/Y H:i'))
+                                .' · '.($history->created_at ? BusinessTime::toLocal($history->created_at)->format('d/m/Y H:i') : ''))
                             ->all())
                         ->listWithLineBreaks()
                         ->placeholder('Chưa có lịch sử'),
@@ -93,9 +94,9 @@ class BookingResource extends Resource
             Section::make('Nhật ký ca')
                 ->schema([
                     TextEntry::make('nhat_ky_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (DonDatLich $record): array => $record->nhatKy
-                            ->map(fn ($entry): string => $entry->thoi_diem?->format('d/m/Y H:i').' · '.$entry->nguoiDung?->ho_ten.': '.$entry->noi_dung)
+                            ->map(fn ($entry): string => ($entry->thoi_diem ? BusinessTime::toLocal($entry->thoi_diem)->format('d/m/Y H:i') : '').' · '.$entry->nguoiDung?->ho_ten.': '.$entry->noi_dung)
                             ->all())
                         ->listWithLineBreaks()
                         ->placeholder('Chưa có nhật ký'),
@@ -103,7 +104,7 @@ class BookingResource extends Resource
             Section::make('Đánh giá')
                 ->schema([
                     TextEntry::make('danh_gia_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (DonDatLich $record): array => $record->danhGia
                             ->map(fn ($review): string => $review->diem_tong.'/5 · '.($review->nhan_xet ?: 'Không có nhận xét'))
                             ->all())

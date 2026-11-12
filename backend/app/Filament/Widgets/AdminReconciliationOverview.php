@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\QuyenAdmin;
 use App\Models\KetQuaDoiSoat;
 use App\Models\User;
+use App\Services\BusinessTime;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -34,7 +35,7 @@ class AdminReconciliationOverview extends StatsOverviewWidget
                 'Đối soát gần nhất',
                 $result->khop ? 'Khớp' : 'Lệch '.$result->so_lech.' điểm',
             )
-                ->description($result->thoi_diem->format('d/m/Y H:i').' · Tiền giữ: '.number_format($result->tien_dang_tam_giu, 0, ',', '.').' ₫')
+                ->description(BusinessTime::toLocal($result->thoi_diem)->format('d/m/Y H:i').' · Tiền giữ: '.number_format($result->tien_dang_tam_giu, 0, ',', '.').' ₫')
                 ->color($result->khop ? 'success' : 'danger')
                 ->url('/admin/reconciliation-runs'),
         ];

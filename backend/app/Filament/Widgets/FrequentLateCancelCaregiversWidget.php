@@ -14,6 +14,11 @@ class FrequentLateCancelCaregiversWidget extends TableWidget
 {
     protected static ?string $heading = 'Người giữ trẻ hủy sát giờ nhiều · 30 ngày';
 
+    protected function getTableEmptyStateHeading(): ?string
+    {
+        return 'Không có người giữ trẻ hủy sát giờ nhiều';
+    }
+
     protected function getTableQuery(): Builder
     {
         $recentViolations = DonDatLich::query()

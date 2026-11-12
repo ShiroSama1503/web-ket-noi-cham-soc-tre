@@ -63,6 +63,8 @@ class DanhGiaController extends Controller
         $nguoiDung = $request->user();
         $trang = DanhGiaPhanHoi::query()
             ->where($nguoiDung->laPhuHuynh() ? 'nguoi_danh_gia_id' : 'nguoi_duoc_danh_gia_id', $nguoiDung->id)
+            // Người giữ trẻ không thấy đánh giá admin đã ẩn (06 §3.7); phụ huynh vẫn thấy bài mình viết.
+            ->when(! $nguoiDung->laPhuHuynh(), fn ($q) => $q->where('bi_an', false))
             ->with(['nguoiDanhGia:id,ho_ten', 'nguoiDuocDanhGia:id,ho_ten'])
             ->latest('id')
             ->paginate(20);

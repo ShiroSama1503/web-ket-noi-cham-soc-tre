@@ -14,6 +14,11 @@ class UpcomingAutoCancelBookingsWidget extends TableWidget
 {
     protected static ?string $heading = 'Đơn sắp tự hủy';
 
+    protected function getTableEmptyStateHeading(): ?string
+    {
+        return 'Không có đơn sắp tự hủy';
+    }
+
     protected function getTableQuery(): Builder
     {
         $now = now();

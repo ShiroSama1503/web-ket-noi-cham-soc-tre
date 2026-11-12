@@ -5,6 +5,7 @@ namespace App\Filament\Resources\RecurringBookings;
 use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiLichDinhKy;
 use App\Models\LichDinhKy;
+use App\Services\BusinessTime;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -55,9 +56,9 @@ class RecurringBookingResource extends Resource
             Section::make('Các buổi')
                 ->schema([
                     TextEntry::make('buoi_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (LichDinhKy $record): array => $record->buoi
-                            ->map(fn ($booking): string => '#'.$booking->id.' · '.$booking->thoi_gian_bat_dau?->format('d/m/Y H:i')
+                            ->map(fn ($booking): string => '#'.$booking->id.' · '.($booking->thoi_gian_bat_dau ? BusinessTime::toLocal($booking->thoi_gian_bat_dau)->format('d/m/Y H:i') : '')
                                 .' · '.$booking->trang_thai->label())
                             ->all())
                         ->listWithLineBreaks()
@@ -67,7 +68,7 @@ class RecurringBookingResource extends Resource
                 ->visible(fn (): bool => auth()->user()?->coQuyen(QuyenAdmin::DASHBOARD_TAI_CHINH) ?? false)
                 ->schema([
                     TextEntry::make('giao_dich_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (LichDinhKy $record): array => $record->giaoDich
                             ->map(fn ($transaction): string => 'Đợt '.$transaction->dot_thanh_toan.' · '
                                 .$transaction->loai_giao_dich->label().' · '.number_format($transaction->so_tien).' ₫ · '

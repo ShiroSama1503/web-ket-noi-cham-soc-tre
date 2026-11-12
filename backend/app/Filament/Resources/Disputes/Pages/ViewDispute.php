@@ -10,6 +10,7 @@ use App\Filament\Resources\Disputes\DisputeResource;
 use App\Models\CuocTroChuyen;
 use App\Models\KhieuNai;
 use App\Models\User;
+use App\Services\BusinessTime;
 use App\Services\DisputeService;
 use App\Services\NotificationService;
 use Filament\Actions\Action;
@@ -80,9 +81,9 @@ class ViewDispute extends ViewRecord
             Section::make('Nhật ký ca')
                 ->schema([
                     TextEntry::make('nhat_ky')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (KhieuNai $record): array => $record->donDatLich->nhatKy
-                            ->map(fn ($entry): string => $entry->thoi_diem?->format('d/m/Y H:i').' · '.$entry->nguoiDung?->ho_ten.': '.$entry->noi_dung)
+                            ->map(fn ($entry): string => ($entry->thoi_diem ? BusinessTime::toLocal($entry->thoi_diem)->format('d/m/Y H:i') : '').' · '.$entry->nguoiDung?->ho_ten.': '.$entry->noi_dung)
                             ->all())
                         ->listWithLineBreaks()
                         ->placeholder('Chưa có nhật ký'),
@@ -90,18 +91,18 @@ class ViewDispute extends ViewRecord
             Section::make('Lịch sử trạng thái đơn')
                 ->schema([
                     TextEntry::make('lich_su')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (KhieuNai $record): array => $record->donDatLich->lichSuTrangThai
                             ->map(fn ($history): string => ($history->trang_thai_cu?->label() ?? '—').' → '.$history->trang_thai_moi->label()
                                 .' · '.($history->admin?->name ?? $history->nguoiDung?->ho_ten ?? 'Hệ thống')
-                                .' · '.$history->created_at?->format('d/m/Y H:i'))
+                                .' · '.($history->created_at ? BusinessTime::toLocal($history->created_at)->format('d/m/Y H:i') : ''))
                             ->all())
                         ->listWithLineBreaks(),
                 ]),
             Section::make('Tin nhắn trong thời gian ca')
                 ->schema([
                     TextEntry::make('tin_nhan')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (KhieuNai $record): array => CuocTroChuyen::query()
                             ->where('don_dat_lich_id', $record->don_dat_lich_id)
                             ->with(['tinNhan' => fn ($query) => $query
@@ -113,7 +114,7 @@ class ViewDispute extends ViewRecord
                                 ->oldest('created_at')])
                             ->first()
                             ?->tinNhan
-                            ->map(fn ($message): string => $message->created_at?->format('d/m/Y H:i').' · '.$message->nguoiGui?->ho_ten.': '.$message->noi_dung)
+                            ->map(fn ($message): string => ($message->created_at ? BusinessTime::toLocal($message->created_at)->format('d/m/Y H:i') : '').' · '.$message->nguoiGui?->ho_ten.': '.$message->noi_dung)
                             ->all() ?? [])
                         ->listWithLineBreaks()
                         ->placeholder('Không có tin nhắn trong khoảng thời gian ca'),

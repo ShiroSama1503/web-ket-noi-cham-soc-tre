@@ -146,9 +146,10 @@ Tổng cộng **25 bảng nghiệp vụ** (22 bảng V2, trong đó `lich_ranh_h
 | 18 | CHECK `giao_dich_thanh_toan_doi_tuong_check` cho phép `RUT_TIEN`, `NAP_VI` không gắn đơn/chuỗi (migration `2026_11_11_000002`) | Rút ví về ngân hàng và tiền vào không nhận diện được (`CHUA_XAC_DINH`) không thuộc đơn nào (09 §2.3, §6.2) |
 | 19 | Bảng `ket_qua_doi_soat` (`thoi_diem, khop, so_lech, chi_tiet jsonb, tien_dang_tam_giu`) + bảng chuẩn Laravel `notifications` (migration `2026_11_11_000003`, chốt 11/11/2026) | Lưu kết quả `payments:reconcile` cho dashboard admin; chuông thông báo Filament cho tài khoản `users` (`thong_bao` chỉ dành cho `nguoi_dung`) |
 | 20 | `danh_gia_phan_hoi`: `don_dat_lich_id` cho phép null, thêm `lich_dinh_ky_id`; CHECK đúng một trong hai; bỏ `UNIQUE (don, người đánh giá)`, thay bằng unique riêng theo đơn và theo chuỗi (migration `2026_11_11_000004`, chốt 11/11/2026) | Đánh giá theo hợp đồng: 1 đơn lẻ hoặc cả 1 chuỗi định kỳ, chỉ phụ huynh đánh giá, 1 lần (03 §11) |
-| 21 | `danh_gia_phan_hoi` thêm `bi_an boolean default false` và `ly_do_an text nullable` (migration `2026_11_11_000006`) | Admin ẩn/hiện đánh giá vi phạm; đánh giá ẩn không tính điểm |
 | 21 | Chuyển `notifications.data` sang `jsonb` (migration `2026_11_11_000005`) | Tương thích truy vấn `data->format` của chuông thông báo Filament trên PostgreSQL |
-| 22 | Bảng singleton `cai_dat_thanh_toan` lưu tỷ lệ cọc/phí, bậc phí hủy và thời gian khiếu nại (migration `2026_11_11_000007`); `don_dat_lich` thêm snapshot phí hủy và thời gian khiếu nại (migration `2026_11_11_000008`) | Thay đổi cài đặt chỉ tác động lên đơn tạo sau đó; đơn cũ giữ đúng chính sách tại thời điểm đặt |
+| 22 | `danh_gia_phan_hoi` thêm `bi_an boolean default false` và `ly_do_an text nullable` (migration `2026_11_11_000006`) | Admin ẩn/hiện đánh giá vi phạm; đánh giá ẩn không tính điểm |
+| 23 | Bảng singleton `cai_dat_thanh_toan` lưu tỷ lệ cọc/phí, bậc phí hủy và thời gian khiếu nại (migration `2026_11_11_000007`); `don_dat_lich` thêm snapshot phí hủy và thời gian khiếu nại (migration `2026_11_11_000008`) | Thay đổi cài đặt chỉ tác động lên đơn tạo sau đó; đơn cũ giữ đúng chính sách tại thời điểm đặt |
+| 24 | Bảng `lich_su_cai_dat_thanh_toan` (`admin_id` FK→users null, 7 cột thông số như `cai_dat_thanh_toan`, `created_at`) — chỉ INSERT, mỗi lần lưu có thay đổi thêm 1 dòng; migration ghi giá trị đang dùng làm dòng đầu (migration `2026_11_12_000001`) | 06 §3.6d yêu cầu hiển thị lịch sử thay đổi cài đặt thanh toán |
 
 ---
 
@@ -572,9 +573,10 @@ Index `(trang_thai, created_at)`, `(don_dat_lich_id)`. Mỗi đơn tối đa 1 k
 2026_11_11_000003_create_ket_qua_doi_soat_and_notifications_tables (thay đổi #19)
 2026_11_11_000004_danh_gia_theo_hop_dong               (thay đổi #20)
 2026_11_11_000005_convert_notifications_data_to_jsonb   (thay đổi #21)
-2026_11_11_000006_add_admin_moderation_to_reviews       (thay đổi #21)
-2026_11_11_000007_create_cai_dat_thanh_toan_table       (thay đổi #22)
-2026_11_11_000008_add_payment_settings_snapshots_to_bookings (thay đổi #22)
+2026_11_11_000006_add_admin_moderation_to_reviews       (thay đổi #22)
+2026_11_11_000007_create_cai_dat_thanh_toan_table       (thay đổi #23)
+2026_11_11_000008_add_payment_settings_snapshots_to_bookings (thay đổi #23)
+2026_11_12_000001_create_lich_su_cai_dat_thanh_toan_table (thay đổi #24)
 ```
 
 Tên file thực tế: `2026_01_01_0000NN_*` cho bộ ban đầu; thay đổi sau đặt tên theo ngày tạo. Không sửa migration đã được nhóm chạy — luôn thêm migration mới.

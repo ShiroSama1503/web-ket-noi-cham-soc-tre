@@ -6,6 +6,7 @@ use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiTaiKhoan;
 use App\Enums\VaiTro;
 use App\Models\NguoiDung;
+use App\Services\BusinessTime;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -45,13 +46,13 @@ class WalletResource extends Resource
             Section::make('Lịch sử biến động ví (50 giao dịch gần nhất)')
                 ->schema([
                     TextEntry::make('bien_dong_tom_tat')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (NguoiDung $record): array => $record->bienDongVi()
                             ->with('admin')
                             ->latest('created_at')
                             ->limit(50)
                             ->get()
-                            ->map(fn ($entry): string => $entry->created_at->format('d/m/Y H:i')
+                            ->map(fn ($entry): string => BusinessTime::toLocal($entry->created_at)->format('d/m/Y H:i')
                                 .' · '.$entry->loai->label()
                                 .' · '.number_format($entry->so_tien).' ₫'
                                 .' · số dư '.number_format($entry->so_du_sau).' ₫'

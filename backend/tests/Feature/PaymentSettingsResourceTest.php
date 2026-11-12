@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\PhuongThucThanhToan;
+use App\Filament\Resources\PaymentSettings\Pages\EditPaymentSettings;
+use App\Filament\Resources\PaymentSettings\Widgets\PaymentSettingsHistory;
 use App\Models\CaiDatThanhToan;
+use App\Models\LichSuCaiDatThanhToan;
 use App\Models\User;
 use App\Services\CancellationService;
 use App\Services\PricingService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\Concerns\TaoDuLieuMau;
 use Tests\TestCase;
 
@@ -89,5 +93,30 @@ class PaymentSettingsResourceTest extends TestCase
         $this->assertSame('C', $cancellation['bac']);
         $this->assertSame(20.0, $cancellation['phan_tram']);
         $this->assertSame(48000, $cancellation['phi_huy']);
+    }
+
+    public function test_luu_cai_dat_ghi_lich_su_khi_co_thay_doi(): void
+    {
+        $admin = User::factory()->create(['role' => 'SUPER_ADMIN']);
+        $this->actingAs($admin);
+        $truoc = LichSuCaiDatThanhToan::count();
+
+        Livewire::test(EditPaymentSettings::class, ['record' => 1])
+            ->fillForm(['ty_le_phi_nen_tang' => 12])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($truoc + 1, LichSuCaiDatThanhToan::count());
+        $moi = LichSuCaiDatThanhToan::latest('id')->first();
+        $this->assertSame($admin->id, $moi->admin_id);
+        $this->assertSame(12.0, $moi->ty_le_phi_nen_tang);
+
+        // Lưu lại mà không đổi gì → không thêm dòng lịch sử.
+        Livewire::test(EditPaymentSettings::class, ['record' => 1])->call('save')->assertHasNoFormErrors();
+        $this->assertSame($truoc + 1, LichSuCaiDatThanhToan::count());
+
+        Livewire::test(PaymentSettingsHistory::class)->loadTable()
+            ->assertSee('Lịch sử thay đổi')
+            ->assertCanSeeTableRecords([$moi]);
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\TrangThaiKyc;
 use App\Enums\TrangThaiTaiKhoan;
 use App\Enums\VaiTro;
 use App\Models\NguoiDung;
+use App\Services\BusinessTime;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -116,12 +117,12 @@ class ApplicationUserResource extends Resource
             Section::make('Đơn gần đây')
                 ->schema([
                     TextEntry::make('don_gan_day')
-                        ->label('')
+                        ->hiddenLabel()
                         ->state(fn (NguoiDung $record): array => ($record->vai_tro === VaiTro::PHU_HUYNH
                             ? $record->phuHuynh?->donDatLich
                             : $record->nguoiGiuTre?->donDatLich)
                             ?->take(5)
-                            ->map(fn ($booking): string => '#'.$booking->id.' · '.$booking->trang_thai->label().' · '.$booking->thoi_gian_bat_dau?->format('d/m/Y H:i'))
+                            ->map(fn ($booking): string => '#'.$booking->id.' · '.$booking->trang_thai->label().' · '.($booking->thoi_gian_bat_dau ? BusinessTime::toLocal($booking->thoi_gian_bat_dau)->format('d/m/Y H:i') : ''))
                             ->all() ?? [])
                         ->listWithLineBreaks()
                         ->placeholder('Chưa có đơn'),

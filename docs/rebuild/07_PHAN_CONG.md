@@ -126,22 +126,22 @@
 ### 2.4. Hoàng Việt Trung — Filament Admin & QA
 
 **A. Thiết lập (tuần 1)**
-- [ ] Panel `/admin`: theme Teal, font, brand, tiếng Việt; `User::canAccessPanel()`.
-- [ ] Policy admin theo ma trận 06 §1.
+- [x] Panel `/admin`: theme Teal, font, brand, tiếng Việt; `User::canAccessPanel()`.
+- [x] Policy admin theo ma trận 06 §1.
 - [ ] Viết **kế hoạch kiểm thử** (08) và mẫu báo lỗi; tạo GitHub Project/Issues.
 
 **B. Quản lý cơ bản (tuần 2)**
-- [ ] `UserResource`, `ApplicationUserResource` (khóa/mở khóa, gửi thông báo), `SkillCategoryResource`, địa giới.
-- [ ] Dashboard thẻ số liệu (06 §2.1).
+- [x] `UserResource`, `ApplicationUserResource` (khóa/mở khóa, gửi thông báo), `SkillCategoryResource`, địa giới.
+- [x] Dashboard thẻ số liệu (06 §2.1).
 
 **C. KYC & đơn (tuần 3)**
-- [ ] `KycDocumentResource` + trang Split View duyệt theo người giữ trẻ (dùng `KycService`).
-- [ ] `BookingResource` chỉ đọc + timeline lịch sử + khối tiền của đơn + hủy đơn & hoàn 100%; `RecurringBookingResource` (chỉ đọc); hiển thị thời gian làm việc trong trang xem người giữ trẻ.
+- [x] `KycDocumentResource` + trang Split View duyệt theo người giữ trẻ (dùng `KycService`).
+- [x] `BookingResource` chỉ đọc + timeline lịch sử + khối tiền của đơn + hủy đơn & hoàn 100%; `RecurringBookingResource` (chỉ đọc); hiển thị thời gian làm việc trong trang xem người giữ trẻ.
 
 **D. Tài chính & nội dung (tuần 4)**
-- [ ] `PaymentTransactionResource` (xác nhận tiền vào, gán tiền không xác định, duyệt rút tiền, hoàn về ngân hàng), `WalletResource`, **`DisputeResource`** (split view, giải ngân toàn bộ / một phần / hoàn toàn bộ), trang `PaymentSettings` — đều gọi Service ở 09, không viết lại logic.
-- [ ] Widget tài chính: tiền đang tạm giữ, doanh thu phí, phí hủy, số dư ví, hàng chờ hoàn/rút, kết quả đối soát.
-- [ ] `ReviewResource` (ẩn/hiện), widget biểu đồ và bảng "Ca cần chú ý".
+- [x] `PaymentTransactionResource` (xác nhận tiền vào, gán tiền không xác định, duyệt rút tiền, hoàn về ngân hàng), `WalletResource`, **`DisputeResource`** (split view, giải ngân toàn bộ / một phần / hoàn toàn bộ), trang `PaymentSettings` — đều gọi Service ở 09, không viết lại logic.
+- [x] Widget tài chính: tiền đang tạm giữ, doanh thu phí, phí hủy, số dư ví, hàng chờ hoàn/rút, kết quả đối soát.
+- [x] `ReviewResource` (ẩn/hiện), widget biểu đồ và bảng "Ca cần chú ý".
 
 **E. QA toàn hệ thống (tuần 5–6)**
 - [ ] Chạy checklist quyền admin (06 §5) và 10 kịch bản tích hợp (08 §3).

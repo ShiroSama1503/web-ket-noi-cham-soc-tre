@@ -51,6 +51,10 @@ class ReviewResourceTest extends TestCase
         $this->assertCount(0, app(CaregiverSearchService::class)->danhGia($caregiverUser->nguoiGiuTre));
         $this->assertTrue($review->fresh()->bi_an);
 
+        // Người giữ trẻ không thấy đánh giá đã ẩn; phụ huynh vẫn thấy bài mình viết.
+        $this->actingAs($caregiverUser, 'sanctum')->getJson('/api/reviews/mine')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($parent, 'sanctum')->getJson('/api/reviews/mine')->assertOk()->assertJsonCount(1, 'data');
+
         app(ReviewModerationService::class)->hien($review->fresh(), $admin);
 
         $this->assertSame(2.0, $caregiverUser->nguoiGiuTre->fresh()->diem_danh_gia_tb);

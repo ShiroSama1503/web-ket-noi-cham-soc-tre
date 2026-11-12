@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Enums\PhuongThucThanhToan;
 use App\Models\BangGiaDichVu;
 use App\Services\BookingAddress;
+use App\Services\PaymentSettingsService;
 use App\Services\PricingService;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
@@ -52,7 +53,10 @@ class PricingAddressTest extends TestCase
 
     public function test_ty_le_coc_ngoai_20_30_bi_tu_choi(): void
     {
-        config(['carenest.booking.deposit_percent' => 40]);
+        // Giá trị lấy từ PaymentSettingsService (bảng cai_dat_thanh_toan) — giả lập cài đặt sai.
+        $settings = $this->createMock(PaymentSettingsService::class);
+        $settings->method('hienTai')->willReturn(['deposit_percent' => 40.0]);
+        $this->app->instance(PaymentSettingsService::class, $settings);
 
         $this->expectException(\RuntimeException::class);
         app(PricingService::class)->tyLeCoc();

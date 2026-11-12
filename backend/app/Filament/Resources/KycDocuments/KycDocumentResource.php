@@ -64,36 +64,12 @@ class KycDocumentResource extends Resource
                         ImageEntry::make('duong_dan_storage')
                             ->label('Ảnh giấy tờ đang xem')
                             ->state(fn (BangCapXacThuc $record): ?string => self::imageUrl($record))
-                            ->imageHeight(440)
+                            ->imageHeight('auto')
+                            ->extraImgAttributes(['style' => 'width:100%;max-height:440px;height:auto;object-fit:contain'])
                             ->visible(fn (BangCapXacThuc $record): bool => self::isImage($record)),
                         TextEntry::make('ten_giay_to')
                             ->label('Mở tệp gốc')
                             ->url(fn (BangCapXacThuc $record): string => app(KycService::class)->urlXemGiayTo($record, self::currentAdmin()), true),
-                        RepeatableEntry::make('nguoiGiuTre.bangCap')
-                            ->label('Toàn bộ giấy tờ của ứng viên')
-                            ->table([
-                                RepeatableEntry\TableColumn::make('Loại'),
-                                RepeatableEntry\TableColumn::make('Tệp'),
-                                RepeatableEntry\TableColumn::make('Trạng thái'),
-                                RepeatableEntry\TableColumn::make('Ngày gửi'),
-                            ])
-                            ->schema([
-                                TextEntry::make('loai_giay_to')
-                                    ->label('Loại')
-                                    ->formatStateUsing(fn (LoaiGiayTo $state): string => $state->label()),
-                                TextEntry::make('ten_giay_to')
-                                    ->label('Tệp')
-                                    ->url(fn (BangCapXacThuc $record): string => app(KycService::class)->urlXemGiayTo($record, self::currentAdmin()), true),
-                                TextEntry::make('trang_thai_duyet')
-                                    ->label('Trạng thái')
-                                    ->badge()
-                                    ->formatStateUsing(fn (TrangThaiDuyet $state): string => $state->label())
-                                    ->color(fn (TrangThaiDuyet $state): string => self::statusColor($state)),
-                                TextEntry::make('created_at')
-                                    ->label('Ngày gửi')
-                                    ->dateTime('d/m/Y H:i'),
-                            ])
-                            ->columnSpanFull(),
                     ])
                     ->columns(2),
                 Section::make('Thông tin ứng viên')
@@ -126,6 +102,35 @@ class KycDocumentResource extends Resource
                             ->visible(fn (BangCapXacThuc $record): bool => $record->nguoiGiuTre->thoi_diem_huy_xac_minh !== null),
                     ])
                     ->columns(2),
+                Section::make('Toàn bộ giấy tờ của ứng viên')
+                    ->columnSpanFull()
+                    ->schema([
+                        RepeatableEntry::make('nguoiGiuTre.bangCap')
+                            ->hiddenLabel()
+                            ->table([
+                                RepeatableEntry\TableColumn::make('Loại'),
+                                RepeatableEntry\TableColumn::make('Tệp'),
+                                RepeatableEntry\TableColumn::make('Trạng thái'),
+                                RepeatableEntry\TableColumn::make('Ngày gửi'),
+                            ])
+                            ->schema([
+                                TextEntry::make('loai_giay_to')
+                                    ->label('Loại')
+                                    ->formatStateUsing(fn (LoaiGiayTo $state): string => $state->label()),
+                                TextEntry::make('ten_giay_to')
+                                    ->label('Tệp')
+                                    ->url(fn (BangCapXacThuc $record): string => app(KycService::class)->urlXemGiayTo($record, self::currentAdmin()), true),
+                                TextEntry::make('trang_thai_duyet')
+                                    ->label('Trạng thái')
+                                    ->badge()
+                                    ->formatStateUsing(fn (TrangThaiDuyet $state): string => $state->label())
+                                    ->color(fn (TrangThaiDuyet $state): string => self::statusColor($state)),
+                                TextEntry::make('created_at')
+                                    ->label('Ngày gửi')
+                                    ->dateTime('d/m/Y H:i'),
+                            ])
+                            ->columnSpanFull(),
+                    ]),
             ])
             ->columns(2);
     }

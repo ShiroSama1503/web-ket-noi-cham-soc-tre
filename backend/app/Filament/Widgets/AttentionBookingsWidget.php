@@ -17,6 +17,11 @@ class AttentionBookingsWidget extends TableWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    protected function getTableEmptyStateHeading(): ?string
+    {
+        return 'Không có ca nào bị đánh giá dưới 3 sao';
+    }
+
     protected function getTableQuery(): Builder
     {
         return DanhGiaPhanHoi::query()
