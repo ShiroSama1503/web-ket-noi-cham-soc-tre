@@ -20,7 +20,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Tables\Table;
-use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -54,9 +53,6 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(DangNhap::class)
-            // Trang đăng nhập 2 cột: khung thương hiệu + CSS riêng, chỉ gắn vào DangNhap.
-            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.admin.login-styles'), scopes: DangNhap::class)
-            ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => view('filament.admin.login-aside'), scopes: DangNhap::class)
             ->brandName('Kết Nối Chăm Sóc Trẻ')
             ->brandLogo(fn () => new HtmlString(
                 '<span style="display:inline-flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.05rem">'

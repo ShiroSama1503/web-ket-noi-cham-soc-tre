@@ -110,6 +110,7 @@ Không ai tự xóa hoặc tự hạ quyền chính mình. Không xóa cứng t�
 ### 3.6. Giao dịch — `PaymentTransactionResource` (`giao_dich_thanh_toan`)
 - Banner cố định: **"Thanh toán đang ở chế độ mô phỏng / chuyển khoản thủ công."**
 - Bảng: Mã nội bộ, Đơn / Chuỗi (DK id — Đợt n), Loại (Đặt cọc / Thanh toán còn lại / Thanh toán toàn bộ / Hoàn tiền / Giải ngân / Phí nền tảng / Bồi thường hủy / Rút tiền / Nạp ví), Nguồn (Chuyển khoản / Ví / Nội bộ), Số tiền, Trạng thái, Mã đối soát ngân hàng, Thời điểm. Lọc loại, trạng thái, ngày, cần xử lý.
+- Với lệnh `RUT_TIEN`, FINANCE/SUPER_ADMIN xem được họ tên, email, số điện thoại người nhận cùng ngân hàng, chủ tài khoản, số tài khoản đã lưu trên hồ sơ (số tài khoản hỗ trợ sao chép). Thông tin này chỉ hiện trong Resource giao dịch có quyền xem tài chính; không ghi vào log.
 - Hành động (FINANCE, SUPER_ADMIN) — đều gọi Service ở 09:
   - Khoản chờ thanh toán: **"Xác nhận đã nhận tiền"** — nhập mã đối soát (unique), số tiền thực nhận → `PaymentService::nhanChuyenKhoan(noiDung, soTien, maDoiSoat)` (09 §2.3; thiếu/dư tự vào ví).
   - `CHUA_XAC_DINH`: **"Gán cho đơn / người dùng"** (chọn đơn hoặc ví phụ huynh) hoặc **"Hoàn lại người chuyển"**.

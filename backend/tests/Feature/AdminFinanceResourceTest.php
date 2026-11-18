@@ -6,6 +6,7 @@ use App\Enums\LoaiGiaoDich;
 use App\Enums\NhaCungCap;
 use App\Enums\TrangThaiGiaoDich;
 use App\Exceptions\LoiNghiepVu;
+use App\Filament\Resources\PaymentTransactions\Pages\ListPaymentTransactions;
 use App\Models\GiaoDichThanhToan;
 use App\Models\NguoiDung;
 use App\Models\User;
@@ -14,6 +15,7 @@ use App\Services\WalletService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 use Tests\Concerns\TaoDuLieuMau;
 use Tests\TestCase;
 
@@ -38,6 +40,32 @@ class AdminFinanceResourceTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'MODERATOR']))
             ->get('/admin/payment-transactions')
             ->assertForbidden();
+    }
+
+    public function test_finance_xem_duoc_thong_tin_nguoi_nhan_va_tai_khoan_cho_lenh_rut_tien(): void
+    {
+        $caregiver = $this->nguoiGiuTre();
+        $caregiver->nguoiGiuTre->forceFill([
+            'ten_ngan_hang' => 'Vietcombank',
+            'chu_tai_khoan' => 'Nguyen Thi Ha',
+            'so_tai_khoan_ma_hoa' => '0123456789',
+        ])->save();
+        $caregiver->forceFill(['so_du_vi' => 50000])->save();
+        $payout = app(WalletService::class)->rutTien($caregiver, 25000);
+
+        $this->actingAs(User::factory()->create(['role' => 'FINANCE']))
+            ->get('/admin/payment-transactions')
+            ->assertOk()
+            ->assertSee($caregiver->ho_ten)
+            ->assertSee($caregiver->email)
+            ->assertSee('Vietcombank')
+            ->assertSee('Nguyen Thi Ha')
+            ->assertSee('0123456789');
+
+        Livewire::test(ListPaymentTransactions::class)
+            ->assertTableActionVisible('viewRecipient', $payout)
+            ->mountTableAction('viewRecipient', $payout)
+            ->assertSet('mountedActions.0.name', 'viewRecipient');
     }
 
     public function test_finance_gan_tien_chua_xac_dinh_vao_vi_phu_huynh(): void

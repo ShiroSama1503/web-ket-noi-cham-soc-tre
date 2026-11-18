@@ -156,4 +156,13 @@ class DangNhapTest extends TestCase
 
         $this->actingAs($admin, 'web')->getJson('/api/auth/me')->assertUnauthorized();
     }
+
+    public function test_trang_dang_nhap_admin_chi_hien_form_khong_co_khung_gioi_thieu_ben_trai(): void
+    {
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('Đăng nhập quản trị')
+            ->assertDontSee('An toàn của bé bắt đầu từ khâu kiểm duyệt.')
+            ->assertDontSee('cn-login-aside');
+    }
 }

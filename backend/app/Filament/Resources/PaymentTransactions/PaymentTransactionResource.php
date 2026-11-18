@@ -9,16 +9,21 @@ use App\Enums\TrangThaiGiaoDich;
 use App\Filament\Resources\PaymentTransactions\Pages\ListPaymentTransactions;
 use App\Models\GiaoDichThanhToan;
 use App\Models\NguoiDung;
+use App\Models\NguoiGiuTre;
+use App\Models\PhuHuynh;
 use App\Models\User;
 use App\Services\EscrowService;
 use App\Services\PaymentService;
 use App\Services\WalletService;
 use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -51,6 +56,29 @@ class PaymentTransactionResource extends Resource
                         ? 'DK '.$record->lich_dinh_ky_id.' — Đợt '.$record->dot_thanh_toan
                         : ($state ? '#'.$state : '—'))
                     ->searchable(),
+                TextColumn::make('withdrawal_recipient')
+                    ->label('Người nhận rút tiền')
+                    ->state(fn (GiaoDichThanhToan $record): ?string => self::isWithdrawal($record)
+                        ? ($record->nguoiNhan?->ho_ten ?? 'Không tìm thấy người nhận')
+                        : null)
+                    ->description(fn (GiaoDichThanhToan $record): ?string => self::withdrawalContact($record))
+                    ->visible(fn (): bool => self::canFinance()),
+                TextColumn::make('withdrawal_bank')
+                    ->label('Ngân hàng nhận')
+                    ->state(fn (GiaoDichThanhToan $record): ?string => self::withdrawalProfile($record)?->ten_ngan_hang)
+                    ->placeholder(fn (GiaoDichThanhToan $record): string => self::isWithdrawal($record) ? 'Chưa có thông tin' : '—')
+                    ->visible(fn (): bool => self::canFinance()),
+                TextColumn::make('withdrawal_account_holder')
+                    ->label('Chủ tài khoản')
+                    ->state(fn (GiaoDichThanhToan $record): ?string => self::withdrawalProfile($record)?->chu_tai_khoan)
+                    ->placeholder(fn (GiaoDichThanhToan $record): string => self::isWithdrawal($record) ? 'Chưa có thông tin' : '—')
+                    ->visible(fn (): bool => self::canFinance()),
+                TextColumn::make('withdrawal_account_number')
+                    ->label('Số tài khoản')
+                    ->state(fn (GiaoDichThanhToan $record): ?string => self::withdrawalProfile($record)?->so_tai_khoan_ma_hoa)
+                    ->placeholder(fn (GiaoDichThanhToan $record): string => self::isWithdrawal($record) ? 'Chưa có thông tin' : '—')
+                    ->copyable()
+                    ->visible(fn (): bool => self::canFinance()),
                 TextColumn::make('loai_giao_dich')->label('Loại')->badge()
                     ->formatStateUsing(fn (LoaiGiaoDich $state): string => $state->label())
                     ->sortable(),
@@ -78,6 +106,53 @@ class PaymentTransactionResource extends Resource
     private static function actions(): array
     {
         return [
+            ViewAction::make('viewRecipient')
+                ->label('Thông tin người nhận')
+                ->modalHeading('Thông tin người nhận rút tiền')
+                ->modalWidth('lg')
+                ->infolist([
+                    Section::make('Thông tin người dùng')
+                        ->columns(2)
+                        ->schema([
+                            TextEntry::make('recipient_name')
+                                ->label('Họ tên')
+                                ->state(fn (GiaoDichThanhToan $record): string => $record->nguoiNhan?->ho_ten ?? 'Không tìm thấy người nhận'),
+                            TextEntry::make('recipient_role')
+                                ->label('Vai trò')
+                                ->state(fn (GiaoDichThanhToan $record): string => $record->nguoiNhan?->vai_tro->label() ?? '—'),
+                            TextEntry::make('recipient_email')
+                                ->label('Email')
+                                ->state(fn (GiaoDichThanhToan $record): string => $record->nguoiNhan?->email ?? '—'),
+                            TextEntry::make('recipient_phone')
+                                ->label('Số điện thoại')
+                                ->state(fn (GiaoDichThanhToan $record): string => $record->nguoiNhan?->so_dien_thoai ?: 'Chưa cập nhật'),
+                        ]),
+                    Section::make('Thông tin chuyển khoản')
+                        ->columns(2)
+                        ->schema([
+                            TextEntry::make('withdrawal_bank')
+                                ->label('Ngân hàng')
+                                ->state(fn (GiaoDichThanhToan $record): string => self::withdrawalProfile($record)?->ten_ngan_hang ?: 'Chưa cập nhật'),
+                            TextEntry::make('withdrawal_account_holder')
+                                ->label('Chủ tài khoản')
+                                ->state(fn (GiaoDichThanhToan $record): string => self::withdrawalProfile($record)?->chu_tai_khoan ?: 'Chưa cập nhật'),
+                            TextEntry::make('withdrawal_account_number')
+                                ->label('Số tài khoản')
+                                ->state(fn (GiaoDichThanhToan $record): string => self::withdrawalProfile($record)?->so_tai_khoan_ma_hoa ?: 'Chưa cập nhật')
+                                ->copyable()
+                                ->columnSpanFull(),
+                            TextEntry::make('withdrawal_amount')
+                                ->label('Số tiền rút')
+                                ->money('VND', locale: 'vi')
+                                ->state(fn (GiaoDichThanhToan $record): int => $record->so_tien),
+                            TextEntry::make('withdrawal_status')
+                                ->label('Trạng thái')
+                                ->state(fn (GiaoDichThanhToan $record): string => $record->trang_thai->label()),
+                        ]),
+                ])
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Đóng')
+                ->visible(fn (GiaoDichThanhToan $record): bool => self::canFinance() && self::isWithdrawal($record)),
             Action::make('confirmIncoming')
                 ->label('Xác nhận đã nhận tiền')
                 ->color('success')
@@ -222,7 +297,13 @@ class PaymentTransactionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['donDatLich', 'lichDinhKy', 'nguoiThanhToan', 'nguoiNhan']);
+        return parent::getEloquentQuery()->with([
+            'donDatLich',
+            'lichDinhKy',
+            'nguoiThanhToan',
+            'nguoiNhan.phuHuynh',
+            'nguoiNhan.nguoiGiuTre',
+        ]);
     }
 
     public static function getPages(): array
@@ -258,6 +339,27 @@ class PaymentTransactionResource extends Resource
     private static function canFinance(): bool
     {
         return auth()->user()?->coQuyen(QuyenAdmin::XEM_GIAO_DICH) ?? false;
+    }
+
+    private static function isWithdrawal(GiaoDichThanhToan $record): bool
+    {
+        return $record->loai_giao_dich === LoaiGiaoDich::RUT_TIEN;
+    }
+
+    private static function withdrawalProfile(GiaoDichThanhToan $record): PhuHuynh|NguoiGiuTre|null
+    {
+        return self::isWithdrawal($record) ? $record->nguoiNhan?->hoSo() : null;
+    }
+
+    private static function withdrawalContact(GiaoDichThanhToan $record): ?string
+    {
+        if (! self::isWithdrawal($record) || ! $record->nguoiNhan) {
+            return null;
+        }
+
+        return collect([$record->nguoiNhan->email, $record->nguoiNhan->so_dien_thoai])
+            ->filter()
+            ->implode(' · ');
     }
 
     private static function currentAdmin(): User

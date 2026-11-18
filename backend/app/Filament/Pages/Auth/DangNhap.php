@@ -6,10 +6,7 @@ use Filament\Auth\Pages\Login;
 use Filament\Schemas\Components\Component;
 use Illuminate\Contracts\Support\Htmlable;
 
-/**
- * Trang đăng nhập admin (06): bố cục 2 cột — khung thương hiệu bên trái
- * (view filament/admin/login-aside, gắn qua render hook trong AdminPanelProvider), form bên phải.
- */
+/** Trang đăng nhập admin (06). */
 class DangNhap extends Login
 {
     public function getHeading(): string|Htmlable|null
