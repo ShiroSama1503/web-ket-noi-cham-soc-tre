@@ -1,7 +1,7 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
 > **Cập nhật:** 25/11/2026
-> **Nhánh:** `rebuild` — gồm commit sửa lỗi ngày 25/11/2026 chứa chính file này (commit liền trước: `ea7a7e5`, ngày 18/11/2026)
+> **Nhánh:** `rebuild` — số liệu tính đến commit `6dcb201` (25/11/2026)
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -26,7 +26,7 @@ Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. 
 
 | Thành viên | Thay đổi so với `ea7a7e5` | Tình trạng đầu việc còn mở |
 |---|---|---|
-| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa lỗi cấu hình test, thêm test, kiểm tra lazy load, thêm CI frontend, sửa tài liệu lệch code | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
+| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa cấu hình test và CI backend, thêm test, kiểm tra lazy load, thêm CI frontend, cập nhật thư viện có lỗ hổng, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
 | Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
 | Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
 | Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 1 làm một phần, 2 chưa có bằng chứng |
@@ -46,8 +46,12 @@ Cột "Thay đổi" xếp theo phạm vi công việc, không xác định ngư�
 | Frontend — Vitest | ✅ 32/32 test |
 | Frontend — build production | ✅ Đạt |
 | E2E — Playwright | ⏸ Chưa chạy |
+| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`) |
+| CI GitHub — frontend | ✅ Xanh, gồm cả sau khi nâng `vitest` 5 (`6dcb201`) |
+| `composer audit` | ✅ Không còn lỗ hổng được báo (sau khi vá `league/csv`) |
+| `npm audit` | ✅ 0 lỗ hổng được báo (sau khi nâng `vitest` 5) |
 
-**Ghi chú:** kết quả chạy trên một máy sau khi sửa. Máy cần bật extension PHP `gd` và đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` trong `.env` (file này không nằm trong git). `phpunit.xml` đã cố định múi giờ và locale cho test. CI trên GitHub chưa chạy cho bản sửa này.
+**Ghi chú:** trạng thái CI ghi theo xác nhận của người kiểm tra trên tab Actions. Muốn chạy trên máy cá nhân cần: extension PHP `gd`; `.env` đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` (file này không nằm trong git); Node.js ≥ 22.12. Kết quả `composer audit` và `npm audit` đúng tại thời điểm 25/11/2026.
 
 ---
 
@@ -106,9 +110,9 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 | Đầu việc | Trạng thái | Hiện trạng trong repo |
 |---|:-:|---|
-| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã đối chiếu danh sách truy cập chéo 08 §2.2 với test và bổ sung trường hợp còn thiếu; đã bật phát hiện lazy load (chỉ bắt được ở luồng có test chạy qua). Chưa chạy `composer audit`, chưa rà log lỗi 500 khi chạy thử. Lịch sử git chỉ thấy 1 PR được merge |
+| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã đối chiếu truy cập chéo 08 §2.2 với test và bổ sung trường hợp thiếu; đã bật phát hiện lazy load (chỉ bắt được ở luồng có chạy qua); đã xử lý cảnh báo thư viện. Chưa rà dữ liệu nhạy cảm 08 §2.7 và log lỗi 500 khi chạy thử. Lịch sử git chỉ thấy 1 PR được merge |
 | Feature test cho toàn bộ API | 🟡 | Đã thêm test `refund-preference`. Suite đạt toàn bộ. Chưa rà đủ từng endpoint theo 08 §2 |
-| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main`. `origin/develop` có 1 commit cũ gây conflict khi merge |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main` (hơn 86 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
 
 **Đã làm ngày 25/11/2026:**
 - [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
@@ -116,13 +120,17 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 - [x] Thêm test `refund-preference` và test đặt lịch bằng gói giá của người giữ trẻ khác
 - [x] Thêm CI frontend (`frontend.yml`)
 - [x] Sửa tài liệu lệch code (tên service lịch định kỳ, lệnh đóng chuỗi, số kịch bản)
-- [x] `npm audit --omit=dev`: không có lỗ hổng ở thư viện production
+- [x] Sửa CI backend: thiếu `RefreshDatabase` ở `PricingAddressTest`; thứ tự tỉnh thành khác nhau giữa hai bản PostgreSQL (tỉnh, phường/xã nay sắp xếp theo `vi-x-icu`)
+- [x] Vá `league/csv` 9.29.1; chạy `npm audit fix`
+- [x] Nâng `vitest` 5 và `@types/node` 22; đổi yêu cầu thành Node.js ≥ 22.12 trong tài liệu cài đặt
+- [x] Push và xác nhận CI backend, frontend đều xanh
 
 **Việc còn lại:**
-- [ ] Chạy `composer audit`; xử lý 10 cảnh báo ở thư viện phát triển frontend (có 2 mức critical, một phần cần nâng `vitest` lên bản lớn)
 - [ ] Rà log lỗi 500 và cảnh báo `Lazy load` khi chạy thử
+- [ ] Rà dữ liệu nhạy cảm theo 08 §2.7
+- [ ] Review PR của đồng đội
+- [ ] Kiểm tra thứ tự sắp xếp tiếng Việt ở danh mục kỹ năng và trang admin (chưa sửa)
 - [ ] Rà độ phủ test từng endpoint theo 08 §2
-- [ ] Push, xác nhận hai CI xanh
 - [ ] Viết kịch bản demo
 - [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
 
@@ -225,11 +233,11 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 | Thứ tự | Việc | Phụ trách |
 |:-:|---|---|
-| 1 | Mỗi người bật `gd`, kiểm tra `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` | Cả nhóm |
+| 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`) | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
 | 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
-| 4 | Chạy `composer audit`, rà log lỗi 500, rà độ phủ từng endpoint | Trưởng nhóm |
-| 5 | Push và xác nhận CI backend, frontend đều xanh | Trưởng nhóm |
+| 4 | Rà log lỗi 500, lazy load, dữ liệu nhạy cảm và độ phủ test từng endpoint | Trưởng nhóm |
+| 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
 | 6 | Viết kịch bản demo | Trưởng nhóm |
 | 7 | Sửa lỗi Blocker/Critical, merge vào `develop` → `main`, gắn tag `v1.0.0` | Trưởng nhóm |
 
@@ -237,13 +245,25 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 ## 5. Đối chiếu với lịch sử Git
 
-Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` từ sau commit `6f57de7` (bắt đầu làm lại) đến `ea7a7e5`, chưa tính commit sửa lỗi ngày 25/11/2026.
+Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` từ sau commit `6f57de7` (bắt đầu làm lại) đến `ea7a7e5`.
 
 | Tài khoản Git | Số commit | Nội dung chính |
 |---|:-:|---|
 | `Fr1eren` | 30 | Phần lớn backend và frontend (cả phụ huynh và người giữ trẻ), một số sửa lỗi admin |
 | `trungzzw` | 4 | Phần Filament Admin, merge nhánh `AD`, popup giao dịch và đăng nhập admin |
 | `Phuc` | 1 | Smoke E2E cho phân hệ người giữ trẻ |
+
+### Commit ngày 25/11/2026 (sau `ea7a7e5`)
+
+Cả 5 commit đứng tên tài khoản `jovee112`.
+
+| Commit | Nội dung |
+|---|---|
+| `92c26eb` | Cấu hình test, phát hiện lazy load, bổ sung test, CI frontend, file tiến độ |
+| `515c320` | Thêm tài liệu danh sách chức năng và slide báo cáo |
+| `cb4ddf4` | Sửa CI backend |
+| `3506582` | Vá `league/csv`, `npm audit fix` |
+| `6dcb201` | Nâng `vitest` 5, yêu cầu Node.js ≥ 22.12 |
 
 **Lưu ý:**
 - Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
