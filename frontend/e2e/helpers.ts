@@ -30,9 +30,9 @@ export async function nganHangBaoCo(noiDung: string, soTien: number) {
  * trong số các ngày còn trống CÓ khung bắt đầu 18:00 (T7/CN của caregiver1 không làm buổi tối).
  * `soTuan` → lịch định kỳ. Trả về chữ "Mã lịch hẹn #id" / "Lịch định kỳ #DKid".
  */
-export async function datLich(page: Page, opts: { thuTuNgay: number; soTuan?: number; coc?: boolean }) {
+export async function datLich(page: Page, opts: { thuTuNgay: number; soTuan?: number; coc?: boolean; tenTre?: string }) {
   await page.goto("/parent/booking?caregiverId=1");
-  await page.getByRole("radio", { name: /Trần Minh Khang/ }).click();
+  await page.getByRole("radio", { name: new RegExp(opts.tenTre ?? "Trần Minh Khang") }).click();
   const ngay = page.locator('button[aria-label*="còn trống"]');
   await expect(ngay.first()).toBeVisible(); // lịch trống (free-time) đã tải
   const thangSau = page.getByRole("button", { name: /Tháng sau/ });

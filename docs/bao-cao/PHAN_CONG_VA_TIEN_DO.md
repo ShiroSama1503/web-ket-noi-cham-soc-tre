@@ -16,9 +16,9 @@
 |---|---|:-:|:-:|:-:|:-:|
 | Thành viên 1 — Trưởng nhóm | Kiến trúc, Backend, Database, tích hợp & phát hành | 24 | 21 | 3 | 88% |
 | Nguyễn Lại Trung Cần | Frontend Phụ huynh + UI dùng chung | 19 | 19 | 0 | 100% |
-| Dương Hồng Phúc | Frontend Người giữ trẻ / Gia sư, cập nhật trực tiếp | 14 | 13 | 1 | 93% |
+| Dương Hồng Phúc | Frontend Người giữ trẻ / Gia sư, cập nhật trực tiếp | 14 | 14 | 0 | 100% |
 | Hoàng Việt Trung | Filament Admin & QA | 12 | 9 | 3 | 75% |
-| **Cả nhóm** | | **69** | **62** | **7** | **90%** |
+| **Cả nhóm** | | **69** | **63** | **6** | **91%** |
 
 Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. Phần còn mở chủ yếu là kiểm thử, QA và phát hành (tuần 5–6).
 
@@ -184,7 +184,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 - **Phạm vi sở hữu:** toàn bộ `/caregiver/*`, cơ chế polling (chat, thông báo, nhật ký), component chat dùng chung.
 - **Nhánh Git theo kế hoạch:** `feature/frontend-caregiver-*`, `feature/frontend-chat`
-- **Tiến độ:** 13/14
+- **Tiến độ:** 14/14
 
 | Nhóm | Đầu việc | Trạng thái |
 |---|---|:-:|
@@ -200,13 +200,13 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | | Thu nhập, ví, rút tiền, trạng thái thanh toán, phản hồi khiếu nại | ✅ |
 | | Chat dùng chung, trang chat, trang đánh giá | ✅ |
 | E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chạy đạt ngày 25/11) |
-| | E2E nghiệp vụ người giữ trẻ | 🟡 |
+| | E2E nghiệp vụ người giữ trẻ | ✅ (3/3 trường hợp; chạy đạt ngày 25/11) |
 | | Ghi rõ phần dùng polling: chuông 60s, danh sách chat 15s, tin nhắn 5s, nhật ký 60s | ✅ |
 
-**Việc còn lại** — bổ sung E2E trong `frontend/e2e/`. `caregiver.spec.ts` hiện đã có vòng đời ca làm, còn thiếu:
-- [ ] Trường hợp KYC chưa được duyệt
-- [ ] Trường hợp đơn bị hủy giữa chừng
-- [ ] Trường hợp lịch trùng
+**Đã hoàn thành ngày 25/11/2026** — bổ sung E2E trong `frontend/e2e/caregiver.spec.ts`:
+- [x] Trường hợp KYC chưa được duyệt
+- [x] Trường hợp đơn bị hủy sau khi người giữ trẻ chấp nhận, trước khi thanh toán
+- [x] Trường hợp lịch trùng: tự từ chối yêu cầu còn lại khi chấp nhận đơn
 
 ---
 
@@ -247,7 +247,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 |:-:|---|---|
 | 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`); cập nhật `BOOKING_PAYMENT_*` theo `.env.example`, để trống `PAYMENT_WEBHOOK_SECRET`, rồi `php artisan optimize:clear` | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
-| 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
+| 3 | ✅ Bổ sung 3 trường hợp E2E người giữ trẻ, các test mục tiêu đều đạt ngày 25/11 | Hồng Phúc |
 | 4 | Thử các thao tác admin còn lại (KYC, hủy đơn, hoàn tiền, khóa tài khoản); bổ sung test dữ liệu sai còn thiếu | Trưởng nhóm |
 | 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
 | 6 | Tự tập kịch bản demo | Trưởng nhóm điều phối, cả nhóm |

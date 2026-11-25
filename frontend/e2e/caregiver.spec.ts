@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dangNhap, hopThoai } from "./helpers";
+import { dangNhap, datLich, hopThoai } from "./helpers";
 
 /** 08 §4 caregiver.spec: khai báo thời gian làm việc → chấp nhận đơn → ghi nhật ký → kết thúc ca. */
 test("người giữ trẻ: thời gian làm việc, nhận đơn, nhật ký, kết thúc ca", async ({ page }) => {
@@ -38,4 +38,68 @@ test("người giữ trẻ: thời gian làm việc, nhận đơn, nhật ký, k
   await page.locator("#don-14").getByRole("button", { name: "Xác nhận đã hoàn tất ca" }).click();
   await hopThoai(page).getByRole("button", { name: "Xác nhận hoàn tất" }).click();
   await expect(page.getByText(/Cảm ơn bạn đã xác nhận/).first()).toBeVisible();
+});
+
+test("người giữ trẻ: KYC đang chờ duyệt", async ({ page }) => {
+  await dangNhap(page, "caregiver3@demo.local");
+  await page.goto("/caregiver/kyc");
+
+  await expect(page.getByText("Hồ sơ đang chờ Admin duyệt")).toBeVisible();
+  await expect(page.getByText("Giấy tờ đã nộp")).toBeVisible();
+  await expect(page.getByText("Chờ duyệt", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Gửi hồ sơ xác thực" })).toHaveCount(0);
+});
+
+test("người giữ trẻ: đơn đã nhận bị phụ huynh hủy trước khi thanh toán", async ({ page }) => {
+  await dangNhap(page, "parent1@demo.local");
+  const maLich = await datLich(page, { thuTuNgay: 0 });
+  const id = Number(maLich.match(/\d+/)?.[0]);
+  expect(id).toBeGreaterThan(0);
+
+  await dangNhap(page, "caregiver1@demo.local");
+  await page.goto("/caregiver/bookings");
+  const donNguoiGiuTre = page.locator(`#don-${id}`);
+  await expect(donNguoiGiuTre).toBeVisible();
+  await donNguoiGiuTre.getByRole("button", { name: "Chấp nhận ca làm" }).click();
+  await hopThoai(page).getByRole("button", { name: "Chấp nhận", exact: true }).click();
+  await expect(page.getByText("Đã chấp nhận yêu cầu.").first()).toBeVisible();
+
+  await dangNhap(page, "parent1@demo.local");
+  await page.goto(`/parent/bookings?id=${id}`);
+  await page.locator(`#don-${id}`).getByRole("button", { name: "Hủy đơn" }).click();
+  await expect(hopThoai(page).getByText(/chưa thanh toán nên không mất phí/i)).toBeVisible();
+  await hopThoai(page).getByRole("button", { name: "Đồng ý hủy" }).click();
+
+  await dangNhap(page, "caregiver1@demo.local");
+  await page.goto("/caregiver/bookings?tab=lich-su");
+  const donDaHuy = page.locator(`#don-${id}`);
+  await expect(donDaHuy).toBeVisible();
+  await expect(donDaHuy.getByText("Đã hủy", { exact: true })).toBeVisible();
+});
+
+test("người giữ trẻ: tự từ chối yêu cầu trùng giờ khi chấp nhận đơn", async ({ page }) => {
+  await dangNhap(page, "parent1@demo.local");
+  const don1 = await datLich(page, { thuTuNgay: 0 });
+  const id1 = Number(don1.match(/#(\d+)/)?.[1]);
+  expect(id1).toBeGreaterThan(0);
+
+  await dangNhap(page, "parent2@demo.local");
+  const don2 = await datLich(page, { thuTuNgay: 0, tenTre: "Lê Bảo Ngọc" });
+  const id2 = Number(don2.match(/#(\d+)/)?.[1]);
+  expect(id2).toBeGreaterThan(0);
+
+  await dangNhap(page, "caregiver1@demo.local");
+  await page.goto("/caregiver/bookings?tab=cho");
+  const donChoChapNhan = page.locator(`#don-${id1}`);
+  await expect(donChoChapNhan).toBeVisible();
+  await donChoChapNhan.getByRole("button", { name: "Chấp nhận ca làm" }).click();
+  await expect(hopThoai(page).getByText(/1 yêu cầu khác cùng khung giờ sẽ được từ chối tự động/)).toBeVisible();
+  await hopThoai(page).getByRole("button", { name: "Chấp nhận", exact: true }).click();
+  await expect(page.getByText("Đã chấp nhận yêu cầu.").first()).toBeVisible();
+
+  await page.goto("/caregiver/bookings?tab=lich-su");
+  const donTuChoi = page.locator(`#don-${id2}`);
+  await expect(donTuChoi).toBeVisible();
+  await expect(donTuChoi.getByText("Đã từ chối", { exact: true })).toBeVisible();
+  await expect(donTuChoi.getByText(/Khung giờ đã được nhận cho yêu cầu khác/)).toBeVisible();
 });
