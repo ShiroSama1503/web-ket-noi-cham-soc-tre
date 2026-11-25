@@ -136,7 +136,7 @@ class ViewDispute extends ViewRecord
                     app(DisputeService::class)->nhanXuLy($record, $admin);
                     self::logAction($admin, $record, 'nhan_xu_ly_khieu_nai');
                     Notification::make()->success()->title('Đã nhận xử lý khiếu nại')->send();
-                    $this->record->refresh();
+                    $this->lamMoiBanGhi();
                 }),
             Action::make('requestInformation')
                 ->label('Yêu cầu bổ sung thông tin')
@@ -177,6 +177,7 @@ class ViewDispute extends ViewRecord
                         ->label('Kết quả')
                         ->options(collect(KetQuaKhieuNai::cases())
                             ->mapWithKeys(fn (KetQuaKhieuNai $result): array => [$result->value => $result->label()]))
+                        ->live() // ô số tiền hoàn ẩn/hiện theo lựa chọn này
                         ->required(),
                     TextInput::make('so_tien_hoan')
                         ->label('Số tiền hoàn cho phụ huynh (₫)')
@@ -197,7 +198,7 @@ class ViewDispute extends ViewRecord
                     app(DisputeService::class)->quyetDinh($record, $admin, $result, $data['ly_do'], (int) ($data['so_tien_hoan'] ?? 0));
                     self::logAction($admin, $record, 'quyet_dinh_khieu_nai');
                     Notification::make()->success()->title('Đã xử lý khiếu nại và tiền của đơn')->send();
-                    $this->record->refresh();
+                    $this->lamMoiBanGhi();
                 }),
             Action::make('close')
                 ->label('Đóng khiếu nại')
@@ -213,9 +214,15 @@ class ViewDispute extends ViewRecord
                     app(DisputeService::class)->dong($record, $admin, $data['ly_do']);
                     self::logAction($admin, $record, 'dong_khieu_nai');
                     Notification::make()->success()->title('Đã đóng khiếu nại')->send();
-                    $this->record->refresh();
+                    $this->lamMoiBanGhi();
                 }),
         ];
+    }
+
+    /** refresh() chỉ nạp lại quan hệ cấp đầu, nên nạp lại cả quan hệ lồng nhau để không phát sinh N+1. */
+    private function lamMoiBanGhi(): void
+    {
+        $this->record->refresh()->load(DisputeResource::QUAN_HE);
     }
 
     private static function canDecide(): bool

@@ -15,6 +15,18 @@ use Illuminate\Database\Eloquent\Model;
 
 class DisputeResource extends Resource
 {
+    /** Quan hệ mà bảng và trang chi tiết cần; trang chi tiết nạp lại sau mỗi thao tác. */
+    public const QUAN_HE = [
+        'nguoiTao',
+        'adminXuLy',
+        'donDatLich.phuHuynh.nguoiDung',
+        'donDatLich.nguoiGiuTre.nguoiDung',
+        'donDatLich.giaoDich',
+        'donDatLich.nhatKy.nguoiDung',
+        'donDatLich.lichSuTrangThai.admin',
+        'donDatLich.lichSuTrangThai.nguoiDung',
+    ];
+
     protected static ?string $model = KhieuNai::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedExclamationTriangle;
@@ -65,16 +77,7 @@ class DisputeResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with([
-            'nguoiTao',
-            'adminXuLy',
-            'donDatLich.phuHuynh.nguoiDung',
-            'donDatLich.nguoiGiuTre.nguoiDung',
-            'donDatLich.giaoDich',
-            'donDatLich.nhatKy.nguoiDung',
-            'donDatLich.lichSuTrangThai.admin',
-            'donDatLich.lichSuTrangThai.nguoiDung',
-        ]);
+        return parent::getEloquentQuery()->with(self::QUAN_HE);
     }
 
     public static function getPages(): array

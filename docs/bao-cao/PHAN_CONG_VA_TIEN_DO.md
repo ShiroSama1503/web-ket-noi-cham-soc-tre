@@ -1,7 +1,7 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
 > **Cập nhật:** 25/11/2026
-> **Nhánh:** `rebuild` — số liệu tính đến commit `3e5d184` (25/11/2026)
+> **Nhánh:** `rebuild` — số liệu tính đến commit `1d326f9` và bản sửa trang khiếu nại ngày 25/11/2026 (commit chứa lần cập nhật này)
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -40,7 +40,7 @@ Cột "Thay đổi" xếp theo phạm vi công việc, không xác định ngư�
 | Kiểm tra | Kết quả |
 |---|---|
 | Backend — Pint (định dạng code) | ✅ Đạt |
-| Backend — PHPUnit | ✅ 245/245 test, 1.711 assertion (xem ghi chú) |
+| Backend — PHPUnit | ✅ 247/247 test, 1.738 assertion (xem ghi chú) |
 | Frontend — ESLint | ✅ Đạt |
 | Frontend — TypeScript typecheck | ✅ Đạt |
 | Frontend — Vitest | ✅ 32/32 test |
@@ -112,7 +112,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 |---|:-:|---|
 | Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã rà truy cập chéo 08 §2.2, dữ liệu nhạy cảm 08 §2.7, cảnh báo thư viện; chạy thử và E2E không thấy lỗi ứng dụng hay lazy load ở luồng đã chạy. Chưa thử thao tác ghi trên trang admin. Chưa có PR của đợt này để review; lịch sử git chỉ thấy 1 PR được merge |
 | Feature test cho toàn bộ API | 🟡 | Theo request ghi lại khi chạy test: 85/85 route được gọi và có ca thành công; 69/69 route cần đăng nhập có ca bị từ chối; 35/49 route ghi dữ liệu có ca dữ liệu sai. Đây là độ phủ theo route và mã trả về, chưa đối chiếu hết từng yêu cầu ở 08 §2 |
-| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README và [KICH_BAN_DEMO.md](KICH_BAN_DEMO.md) (chưa tập thử). Chưa có tag, `rebuild` chưa merge vào `main` (hơn 91 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README và [KICH_BAN_DEMO.md](KICH_BAN_DEMO.md) (đã chạy thử bằng script; người trình bày chưa tự tập). Chưa có tag, `rebuild` chưa merge vào `main` (hơn 91 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
 
 **Đã làm ngày 25/11/2026:**
 - [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
@@ -131,13 +131,15 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 - [x] Bổ sung trạng thái `DISPUTED` vào 03 §3.5 cho khớp code
 - [x] Rà độ phủ test theo route; thêm test truy cập chéo và quét phân quyền toàn bộ route (đã thử tạo lỗ hổng giả lập, test phát hiện được)
 - [x] Soạn kịch bản demo
+- [x] Chạy thử kịch bản bằng script trên trình duyệt: các bước thao tác của phần A, B, C hoàn thành (có chạy tiếp từ bước script lỗi); đối soát tiền lệch 0
+- [x] Sửa 2 lỗi mức Minor trên trang khiếu nại của admin: ô số tiền hoàn không hiện ngay khi chọn giải ngân một phần; lazy load sau thao tác. Thêm 2 test, chạy lại phần C: không còn cảnh báo
 
 **Việc còn lại:**
-- [ ] Thử trên giao diện admin luồng "Xác nhận đã nhận tiền" và các thao tác duyệt, hủy, giải ngân; xem lại log
+- [ ] Thử trên giao diện admin các thao tác chưa chạy thử: duyệt KYC, hủy đơn, hoàn tiền, khóa tài khoản; xem lại log (đã thử: xác nhận tiền vào, duyệt rút tiền, giải ngân một phần)
 - [ ] Review PR của đồng đội
 - [ ] Kiểm tra thứ tự sắp xếp tiếng Việt ở danh mục kỹ năng và trang admin (chưa sửa)
 - [ ] Bổ sung ca dữ liệu sai cho 14 route ghi còn thiếu (ưu tiên `PATCH /wallet/bank-account`); đối chiếu chi tiết với 08 §2
-- [ ] Tập thử trọn kịch bản demo trên giao diện và sửa lại nếu lệch
+- [ ] Người trình bày tự tập kịch bản demo
 - [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
 
 **Quyết định ngày 25/11/2026:**
@@ -246,9 +248,9 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`); cập nhật `BOOKING_PAYMENT_*` theo `.env.example`, để trống `PAYMENT_WEBHOOK_SECRET`, rồi `php artisan optimize:clear` | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
 | 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
-| 4 | Thử thao tác ghi trên trang admin (gồm xác nhận thanh toán); bổ sung test dữ liệu sai còn thiếu | Trưởng nhóm |
+| 4 | Thử các thao tác admin còn lại (KYC, hủy đơn, hoàn tiền, khóa tài khoản); bổ sung test dữ liệu sai còn thiếu | Trưởng nhóm |
 | 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
-| 6 | Tập thử kịch bản demo | Trưởng nhóm điều phối, cả nhóm |
+| 6 | Tự tập kịch bản demo | Trưởng nhóm điều phối, cả nhóm |
 | 7 | Sửa lỗi Blocker/Critical, merge vào `develop` → `main`, gắn tag `v1.0.0` | Trưởng nhóm |
 
 ---
