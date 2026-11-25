@@ -1,7 +1,7 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
 > **Cập nhật:** 25/11/2026
-> **Nhánh:** `rebuild` — số liệu tính đến commit `2eb9295` (25/11/2026)
+> **Nhánh:** `rebuild` — số liệu tính đến commit `3e5d184` (25/11/2026)
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -26,7 +26,7 @@ Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. 
 
 | Thành viên | Thay đổi so với `ea7a7e5` | Tình trạng đầu việc còn mở |
 |---|---|---|
-| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
+| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, bổ sung test phân quyền, soạn kịch bản demo, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
 | Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
 | Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
 | Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 1 làm một phần, 2 chưa có bằng chứng |
@@ -40,13 +40,13 @@ Cột "Thay đổi" xếp theo phạm vi công việc, không xác định ngư�
 | Kiểm tra | Kết quả |
 |---|---|
 | Backend — Pint (định dạng code) | ✅ Đạt |
-| Backend — PHPUnit | ✅ 238/238 test, 1.492 assertion (xem ghi chú) |
+| Backend — PHPUnit | ✅ 245/245 test, 1.711 assertion (xem ghi chú) |
 | Frontend — ESLint | ✅ Đạt |
 | Frontend — TypeScript typecheck | ✅ Đạt |
 | Frontend — Vitest | ✅ 32/32 test |
 | Frontend — build production | ✅ Đạt |
 | E2E — Playwright (chạy trên máy, không nằm trong CI) | ✅ 13/13 đạt, 1 bỏ qua (test chụp màn hình), chạy với khóa webhook tạm |
-| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`, gồm cả `2eb9295`) |
+| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`, gồm cả `3e5d184`) |
 | CI GitHub — frontend | ✅ Xanh |
 | `composer audit` | ✅ Không còn lỗ hổng được báo (sau khi vá `league/csv`) |
 | `npm audit` | ✅ 0 lỗ hổng được báo (sau khi nâng `vitest` 5) |
@@ -111,8 +111,8 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | Đầu việc | Trạng thái | Hiện trạng trong repo |
 |---|:-:|---|
 | Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã rà truy cập chéo 08 §2.2, dữ liệu nhạy cảm 08 §2.7, cảnh báo thư viện; chạy thử và E2E không thấy lỗi ứng dụng hay lazy load ở luồng đã chạy. Chưa thử thao tác ghi trên trang admin. Chưa có PR của đợt này để review; lịch sử git chỉ thấy 1 PR được merge |
-| Feature test cho toàn bộ API | 🟡 | Đã thêm test `refund-preference`. Suite đạt toàn bộ. Chưa rà đủ từng endpoint theo 08 §2 |
-| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main` (hơn 89 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
+| Feature test cho toàn bộ API | 🟡 | Theo request ghi lại khi chạy test: 85/85 route được gọi và có ca thành công; 69/69 route cần đăng nhập có ca bị từ chối; 35/49 route ghi dữ liệu có ca dữ liệu sai. Đây là độ phủ theo route và mã trả về, chưa đối chiếu hết từng yêu cầu ở 08 §2 |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README và [KICH_BAN_DEMO.md](KICH_BAN_DEMO.md) (chưa tập thử). Chưa có tag, `rebuild` chưa merge vào `main` (hơn 91 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
 
 **Đã làm ngày 25/11/2026:**
 - [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
@@ -129,13 +129,15 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 - [x] Thanh toán: ảnh QR tĩnh của tài khoản trung gian, quản trị viên xác nhận thủ công, webhook mặc định tắt; cập nhật tài liệu và báo cáo
 - [x] Rà dữ liệu nhạy cảm theo 08 §2.7: 103/103 điểm kiểm tra đạt trên dữ liệu demo
 - [x] Bổ sung trạng thái `DISPUTED` vào 03 §3.5 cho khớp code
+- [x] Rà độ phủ test theo route; thêm test truy cập chéo và quét phân quyền toàn bộ route (đã thử tạo lỗ hổng giả lập, test phát hiện được)
+- [x] Soạn kịch bản demo
 
 **Việc còn lại:**
 - [ ] Thử trên giao diện admin luồng "Xác nhận đã nhận tiền" và các thao tác duyệt, hủy, giải ngân; xem lại log
 - [ ] Review PR của đồng đội
 - [ ] Kiểm tra thứ tự sắp xếp tiếng Việt ở danh mục kỹ năng và trang admin (chưa sửa)
-- [ ] Rà độ phủ test từng endpoint theo 08 §2
-- [ ] Viết kịch bản demo
+- [ ] Bổ sung ca dữ liệu sai cho 14 route ghi còn thiếu (ưu tiên `PATCH /wallet/bank-account`); đối chiếu chi tiết với 08 §2
+- [ ] Tập thử trọn kịch bản demo trên giao diện và sửa lại nếu lệch
 - [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
 
 **Quyết định ngày 25/11/2026:**
@@ -244,9 +246,9 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`); cập nhật `BOOKING_PAYMENT_*` theo `.env.example`, để trống `PAYMENT_WEBHOOK_SECRET`, rồi `php artisan optimize:clear` | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
 | 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
-| 4 | Thử thao tác ghi trên trang admin (gồm xác nhận thanh toán) và rà độ phủ test từng endpoint | Trưởng nhóm |
+| 4 | Thử thao tác ghi trên trang admin (gồm xác nhận thanh toán); bổ sung test dữ liệu sai còn thiếu | Trưởng nhóm |
 | 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
-| 6 | Viết kịch bản demo | Trưởng nhóm |
+| 6 | Tập thử kịch bản demo | Trưởng nhóm điều phối, cả nhóm |
 | 7 | Sửa lỗi Blocker/Critical, merge vào `develop` → `main`, gắn tag `v1.0.0` | Trưởng nhóm |
 
 ---
@@ -263,7 +265,7 @@ Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` 
 
 ### Commit ngày 25/11/2026 (sau `ea7a7e5`)
 
-Cả 8 commit đứng tên tài khoản `jovee112`.
+Cả 10 commit đứng tên tài khoản `jovee112`.
 
 | Commit | Nội dung |
 |---|---|
@@ -275,6 +277,8 @@ Cả 8 commit đứng tên tài khoản `jovee112`.
 | `17ff7b3` | Cập nhật tiến độ |
 | `304aec1` | Sửa helper E2E |
 | `2eb9295` | QR tĩnh, xác nhận thanh toán thủ công, tắt webhook mặc định |
+| `4592c64` | Cập nhật tiến độ, tài liệu §3.5 |
+| `3e5d184` | Test truy cập chéo và quét phân quyền |
 
 **Lưu ý:**
 - Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
