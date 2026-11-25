@@ -778,7 +778,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 php artisan queue:work
 php artisan schedule:work
 
-# 4. Frontend (Node.js ≥ 20)
+# 4. Frontend (Node.js ≥ 22.12)
 cd frontend
 npm install
 cp .env.example .env.local

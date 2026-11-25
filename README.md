@@ -18,7 +18,7 @@ Phụ huynh tìm người giữ trẻ / gia sư đã xác minh KYC, xem và so s
 | Docker Desktop | mới nhất, bật WSL 2 | <https://www.docker.com/products/docker-desktop/> — cài xong mở app, chờ "Engine running" | `docker version` (phải có cả phần **Server**) |
 | PHP | ≥ 8.3 | <https://windows.php.net/download/> bản **VS17 x64 Thread Safe** (zip) → giải nén `C:\php` → thêm `C:\php` vào biến môi trường `Path` | `php -v` |
 | Composer | 2.x | <https://getcomposer.org/Composer-Setup.exe> (tự tìm `C:\php\php.exe`) | `composer -V` |
-| Node.js | ≥ 20 (khuyên 22 LTS) | <https://nodejs.org/> bản LTS | `node -v` |
+| Node.js | ≥ 22.12 (hoặc 24 LTS) | <https://nodejs.org/> bản LTS | `node -v` |
 
 PostgreSQL và Mailpit **không cần cài** — chạy bằng Docker (`docker compose up -d`).
 
@@ -58,7 +58,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 php artisan queue:work       # email xác nhận / đặt lại mật khẩu, thông báo chuông admin
 php artisan schedule:work    # tự hủy đơn quá hạn, tự hoàn tất & giải ngân, nhắc thanh toán, đối soát...
 
-# 4. Frontend (Node.js ≥ 20)
+# 4. Frontend (Node.js ≥ 22.12)
 cd frontend
 npm install
 cp .env.example .env.local      # Windows PowerShell: copy .env.example .env.local
