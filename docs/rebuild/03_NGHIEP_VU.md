@@ -422,7 +422,7 @@ Chỉ người giữ trẻ của đơn. Trả: thông tin phụ huynh (tên, SĐ
 | `payments:reconcile` | hằng ngày 01:00 | [MỚI] Kiểm tra bất biến tiền (09 §9.2), báo lệch cho SUPER_ADMIN/FINANCE |
 | `bookings:remind-upcoming` | 15 phút | [MỚI] Thông báo cho 2 bên trước giờ bắt đầu 2 giờ (1 lần/đơn) |
 | `bookings:series-next-payment` | 1 giờ | [MỚI] Chuỗi `DANG_HIEU_LUC`: còn 7 ngày đến buổi đầu của đợt kế tiếp → tạo yêu cầu thanh toán đợt đó (09 §7), thông báo phụ huynh. Idempotent theo `(lich_dinh_ky_id, dot_thanh_toan)` |
-| `bookings:series-close` | 1 giờ | [MỚI] Đóng chuỗi `HOAN_THANH` / `DA_DUNG` theo §8.3 |
+| *(không có lệnh riêng)* | ngay khi buổi cuối kết thúc | Đóng chuỗi `HOAN_THANH` / `DA_DUNG` theo §8.3, xử lý trong `BookingStatusService` |
 
 `bookings:expire-unpaid` với buổi của chuỗi: quá hạn đợt k → hủy buổi của đợt k và mọi buổi sau, chuỗi → `DA_DUNG` (§8.3).
 

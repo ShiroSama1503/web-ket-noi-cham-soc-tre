@@ -26,7 +26,7 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 | `WorkScheduleService` (lưu) | gộp 07:00–09:00 + 08:30–11:00 → 07:00–11:00; nối 07:00–09:00 + 09:00–11:00 → 1 khung; giờ lẻ 07:15 → 422; lưu lịch mới không đổi đơn đã nhận, trả `affected_bookings` đúng |
 | `WorkScheduleService` (tính) | tóm tắt gộp thứ giống nhau đúng câu chữ; buổi SANG/CHIEU/TOI đúng ranh giới; `freeRanges` trừ đúng ca đã nhận ± `nghi_giua_ca_phut`, ngày nghỉ, đặt trước tối thiểu; ngoài `dat_truoc_toi_da_tuan` → rỗng; `TAM_NGUNG` → rỗng; múi giờ quanh nửa đêm |
 | `schedule_match` | cần "T3, T5 · Tối": người có T3 18–22, T5 18–22 → 2/2; chỉ T3 → 1/2; cần 18:00–19:30 mà khung 18:30–22:00 → không đáp ứng |
-| `RecurringBookingService` | 8 tuần với 1 ngày nghỉ → 7 buổi + 1 `skipped`; < 2 buổi hợp lệ → 422; `dot_thanh_toan` = ceil(k/4); số tiền đợt = Σ `tong_tien` buổi chưa hủy; tiền đợt chia đúng về từng buổi |
+| Lịch định kỳ (`BookingService`, `PaymentService`) | 8 tuần với 1 ngày nghỉ → 7 buổi + 1 `skipped`; < 2 buổi hợp lệ → 422; `dot_thanh_toan` = ceil(k/4); số tiền đợt = Σ `tong_tien` buổi chưa hủy; tiền đợt chia đúng về từng buổi |
 | `KycService` | duyệt hết + đủ 2 mặt CCCD → VERIFIED; 1 giấy REJECTED → REJECTED; thiếu mặt sau → PENDING; xử lý giấy không PENDING → lỗi |
 | `EscrowService` | giải ngân 360.000 đ phí 10% → ví người giữ trẻ +324.000, `PHI_NEN_TANG` 36.000; gọi 2 lần không cộng 2 lần; đơn `TRANH_CHAP` không tự giải ngân |
 | `CancellationService` | bậc theo giờ còn lại: 25h → B (0%), 23h59 → C (15%), 3h59 → D (30%); phí không vượt số đã trả (đã cọc 30% hủy bậc D → mất đúng cọc); chia phí hủy cho người giữ trẻ sau phí nền tảng; người giữ trẻ hủy → hoàn 100% + vi phạm khi < 24h |

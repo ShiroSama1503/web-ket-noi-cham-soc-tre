@@ -47,7 +47,7 @@
 
 **C. Đặt lịch — trọng tâm (tuần 3)**
 - [x] `PricingService`, `BookingService::create` (03 §8.2, kiểm tra nằm trong thời gian làm việc + nghỉ giữa ca), `/bookings/quote`.
-- [x] `RecurringBookingService`: tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
+- [x] Lịch định kỳ (nằm trong `BookingService`, `BookingStatusService`, `CancellationService`, `PaymentService`): tạo chuỗi, bỏ buổi không khả dụng, chấp nhận/từ chối cả chuỗi, hủy các buổi còn lại, thanh toán toàn bộ theo đợt 4 buổi (09 §7).
 - [x] `BookingStatusService` với bảng chuyển trạng thái 03 §8.6 (accept/reject/cancel/caregiver-cancel/no-show/start/finish/confirm/dispute/admin cancel, **tự từ chối yêu cầu trùng giờ**), lịch sử, bắt lỗi 23P01.
 - [x] Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái (03 §3.5), family-profile.
 - [x] **Tiền (09 — ưu tiên cao, làm cùng đặt lịch):** `PaymentService` (yêu cầu thanh toán, nhận chuyển khoản/webhook, trả bằng ví, thiếu/dư vào ví), `EscrowService` (giữ, giải ngân, phí nền tảng), `CancellationService` (biểu phí hủy, xem trước, hoàn về ví/ngân hàng), `WalletService` (ví + sổ biến động, rút tiền), `DisputeService`; lệnh `bookings:expire-unpaid`, `bookings:auto-complete`, `bookings:remind-upcoming`, `bookings:series-next-payment`, `bookings:series-close` (thay bằng đóng chuỗi ngay khi buổi cuối kết thúc — `BookingStatusService`), `payments:remind`, `payments:reconcile`.
@@ -144,7 +144,7 @@
 - [x] `ReviewResource` (ẩn/hiện), widget biểu đồ và bảng "Ca cần chú ý".
 
 **E. QA toàn hệ thống (tuần 5–6)**
-- [ ] Chạy checklist quyền admin (06 §5) và 10 kịch bản tích hợp (08 §3).
+- [ ] Chạy checklist quyền admin (06 §5) và 16 kịch bản tích hợp (08 §3).
 - [ ] Điều phối kiểm thử hồi quy sau mỗi lần merge lớn; báo cáo đạt/chưa đạt trước nghiệm thu.
 
 ---

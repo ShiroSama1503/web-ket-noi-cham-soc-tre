@@ -97,7 +97,7 @@ carenest/
 │   │   │   └── Middleware/EnsureAppRole.php
 │   │   ├── Policies/               # BookingPolicy, ChildPolicy, ConversationPolicy, ...
 │   │   ├── Services/               # BusinessTime, PhoneNumber, BookingAddress, WorkScheduleService,
-│   │   │                           # BookingService, RecurringBookingService, BookingStatusService, PricingService,
+│   │   │                           # BookingService, BookingStatusService, PricingService,
 │   │   │                           # PaymentService, EscrowService, CancellationService, WalletService, DisputeService,
 │   │   │                           # BookingExpiryService, KycService,
 │   │   │                           # CaregiverRatingService, NotificationService, PrivateFileService

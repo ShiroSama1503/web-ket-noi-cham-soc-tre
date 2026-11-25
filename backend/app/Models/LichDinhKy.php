@@ -12,7 +12,7 @@ class LichDinhKy extends Model
 {
     protected $table = 'lich_dinh_ky';
 
-    /** Các cột này chỉ do RecurringBookingService ghi, không nhận trực tiếp từ request. */
+    /** Các cột này chỉ do tầng Service ghi, không nhận trực tiếp từ request. */
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
     protected $attributes = ['trang_thai' => 'CHO_XAC_NHAN'];

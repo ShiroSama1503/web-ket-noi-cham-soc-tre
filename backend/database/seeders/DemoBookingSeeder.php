@@ -277,7 +277,7 @@ class DemoBookingSeeder extends Seeder
     private function lamCa(DonDatLich $don, array $nhatKy): void
     {
         $bd = BusinessTime::toLocal($don->thoi_gian_bat_dau);
-        $gt = $don->nguoiGiuTre->nguoiDung;
+        $gt = $don->loadMissing('nguoiGiuTre.nguoiDung')->nguoiGiuTre->nguoiDung;
 
         $this->luc($bd);
         app(BookingStatusService::class)->batDauCa($don, $gt);

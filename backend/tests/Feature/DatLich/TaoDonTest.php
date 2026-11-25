@@ -69,6 +69,7 @@ class TaoDonTest extends TestCase
             '#6 thiếu địa chỉ' => [['dia_chi_cham_soc' => '   '], fn () => $this->ph->phuHuynh->forceFill(['dia_chi_chi_tiet' => null])->save(), 422, 'Vui lòng nhập địa chỉ chăm sóc trẻ.'],
             '#7 bé của người khác' => [['tre_nho_id' => $treKhac->id], null, 404, 'Không tìm thấy hồ sơ trẻ thuộc tài khoản.'],
             '#8 gói ngừng' => [[], fn () => $this->goi->forceFill(['dang_hoat_dong' => false])->save(), 422, 'Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động.'],
+            '#8 gói của người giữ trẻ khác' => [['bang_gia_dich_vu_id' => $this->goiGia($gtChuaDuyet)->id], null, 422, 'Gói dịch vụ không hợp lệ hoặc đã ngừng hoạt động.'],
             '#9 ngoài giờ làm' => [['thoi_gian_bat_dau' => '2026-11-18T21:00', 'thoi_gian_ket_thuc' => '2026-11-18T23:00'], null, 422, 'Khung giờ này nằm ngoài thời gian làm việc của người giữ trẻ.'],
             '#10 trùng lịch nghỉ' => [[], fn () => $this->gt->lichNghi()->create(['thoi_gian_bat_dau' => $this->vn('2026-11-18 11:00'), 'thoi_gian_ket_thuc' => $this->vn('2026-11-18 13:00')]), 409, 'Khung giờ này đang nằm trong lịch nghỉ của người giữ trẻ.'],
             '#11 trùng ca đã nhận' => [[], fn () => $this->donDatLich($treKhac, $this->gt, 'CONFIRMED', ['thoi_gian_bat_dau' => $this->vn('2026-11-18 11:00'), 'thoi_gian_ket_thuc' => $this->vn('2026-11-18 13:00')]), 409, 'Khung giờ này đã có ca được xác nhận.'],

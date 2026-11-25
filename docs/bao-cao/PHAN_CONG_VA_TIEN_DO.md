@@ -1,0 +1,251 @@
+# CareNest — Phân công công việc & tiến độ từng thành viên
+
+> **Cập nhật:** 25/11/2026
+> **Nhánh:** `rebuild` — gồm commit sửa lỗi ngày 25/11/2026 chứa chính file này (commit liền trước: `ea7a7e5`, ngày 18/11/2026)
+> **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
+
+**Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
+
+**Cách đọc trạng thái:** ✅ là đầu việc đã được đánh dấu hoàn thành trong file phân công. Chúng tôi không nghiệm thu lại từng đầu việc. Kết quả kiểm tra tự động nằm ở mục 2. Riêng các đầu việc còn mở được đối chiếu thêm với repo.
+
+---
+
+## 1. Tổng quan
+
+| Thành viên | Vai trò | Tổng đầu việc | Xong | Còn mở | Tỉ lệ |
+|---|---|:-:|:-:|:-:|:-:|
+| Thành viên 1 — Trưởng nhóm | Kiến trúc, Backend, Database, tích hợp & phát hành | 24 | 21 | 3 | 88% |
+| Nguyễn Lại Trung Cần | Frontend Phụ huynh + UI dùng chung | 19 | 19 | 0 | 100% |
+| Dương Hồng Phúc | Frontend Người giữ trẻ / Gia sư, cập nhật trực tiếp | 14 | 13 | 1 | 93% |
+| Hoàng Việt Trung | Filament Admin & QA | 12 | 9 | 3 | 75% |
+| **Cả nhóm** | | **69** | **62** | **7** | **90%** |
+
+Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. Phần còn mở chủ yếu là kiểm thử, QA và phát hành (tuần 5–6).
+
+### Thay đổi trong đợt cập nhật 25/11/2026
+
+| Thành viên | Thay đổi so với `ea7a7e5` | Tình trạng đầu việc còn mở |
+|---|---|---|
+| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa lỗi cấu hình test, thêm test, kiểm tra lazy load, thêm CI frontend, sửa tài liệu lệch code | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
+| Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
+| Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
+| Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 1 làm một phần, 2 chưa có bằng chứng |
+
+Cột "Thay đổi" xếp theo phạm vi công việc, không xác định người trực tiếp thực hiện. Công việc chưa commit hoặc chưa push của từng thành viên không được tính.
+
+---
+
+## 2. Kết quả kiểm tra tự động (25/11/2026)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Backend — Pint (định dạng code) | ✅ Đạt |
+| Backend — PHPUnit | ✅ 238/238 test, 1.492 assertion (xem ghi chú) |
+| Frontend — ESLint | ✅ Đạt |
+| Frontend — TypeScript typecheck | ✅ Đạt |
+| Frontend — Vitest | ✅ 32/32 test |
+| Frontend — build production | ✅ Đạt |
+| E2E — Playwright | ⏸ Chưa chạy |
+
+**Ghi chú:** kết quả chạy trên một máy sau khi sửa. Máy cần bật extension PHP `gd` và đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` trong `.env` (file này không nằm trong git). `phpunit.xml` đã cố định múi giờ và locale cho test. CI trên GitHub chưa chạy cho bản sửa này.
+
+---
+
+## 3. Chi tiết từng thành viên
+
+### 3.1. Thành viên 1 — Trưởng nhóm
+
+- **Phạm vi sở hữu:** Docker/PostgreSQL, migrations, seeders, xác thực Sanctum, toàn bộ API và Service nghiệp vụ, lưu file, scheduler, review PR, release.
+- **Nhánh Git theo kế hoạch:** `feature/backend-*`
+- **Trách nhiệm riêng:** chịu trách nhiệm cuối về kiến trúc, schema, API contract và bản tích hợp. Là người duy nhất merge vào `develop`/`main`.
+
+#### A. Nền tảng (tuần 1) — 8/8
+
+| Đầu việc | Trạng thái |
+|---|:-:|
+| Tạo nhánh `rebuild`, cấu trúc `backend/`, `frontend/`, `docs/`, `docker-compose.yml` | ✅ |
+| Cài Laravel 13, Sanctum, Filament v5; cấu hình pgsql, CORS, rate limit, `lang/vi` | ✅ |
+| Migration 25 bảng và hạ tầng theo 02_DATABASE (EXCLUDE, CHECK, FK kép) | ✅ |
+| Seeder dữ liệu demo | ✅ |
+| Enum PHP, Model và quan hệ, `JsonResource` cơ bản | ✅ |
+| `/health`, danh mục, địa giới | ✅ |
+| Xác thực: đăng ký, xác nhận email, đăng nhập, đăng xuất, quên/đặt lại/đổi mật khẩu, middleware `app.role` | ✅ |
+| Bàn giao tài khoản demo cho frontend | ✅ |
+
+#### B. Hồ sơ & tìm kiếm (tuần 2) — 5/5
+
+| Đầu việc | Trạng thái |
+|---|:-:|
+| Hồ sơ phụ huynh/người giữ trẻ, avatar, kỹ năng, hồ sơ trẻ (xóa mềm, chặn xóa) | ✅ |
+| Tìm kiếm phía server đủ bộ lọc và phân trang; chi tiết công khai, giờ trống, so sánh | ✅ |
+| Bảng giá, thời gian làm việc (`WorkScheduleService`), lịch nghỉ (tự từ chối đơn chờ) | ✅ |
+| `freeRanges()`, bộ lọc "Tôi cần người vào…", `schedule_match`, lịch thực tế | ✅ |
+| Nộp KYC, `KycService`, `PrivateFileService` (URL ký) | ✅ |
+
+#### C. Đặt lịch & thanh toán (tuần 3) — 5/5
+
+| Đầu việc | Trạng thái |
+|---|:-:|
+| `PricingService`, tạo đơn, API báo giá | ✅ |
+| Lịch định kỳ: tạo chuỗi, chấp nhận/từ chối, hủy, thanh toán theo đợt 4 buổi | ✅ |
+| `BookingStatusService`: máy trạng thái, tự từ chối yêu cầu trùng giờ, bắt lỗi trùng lịch | ✅ |
+| Danh sách/chi tiết đơn có ẩn dữ liệu theo trạng thái, hồ sơ gia đình | ✅ |
+| Thanh toán, escrow, hủy/hoàn tiền, ví, khiếu nại và các lệnh chạy định kỳ | ✅ |
+
+Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `BookingStatusService`, `CancellationService` và `PaymentService` (tài liệu đã sửa cho khớp code).
+
+#### D. Vận hành (tuần 4) — 3/3
+
+| Đầu việc | Trạng thái |
+|---|:-:|
+| Nhật ký ca kèm ảnh, API thu nhập và ví, tài khoản ngân hàng mã hóa, khiếu nại | ✅ |
+| Đánh giá, `CaregiverRatingService`, lệnh `ratings:recalculate` | ✅ |
+| Hội thoại, tin nhắn, thông báo gắn vào các sự kiện nghiệp vụ | ✅ |
+
+#### E. Tích hợp & phát hành (tuần 5–6) — 0/3
+
+| Đầu việc | Trạng thái | Hiện trạng trong repo |
+|---|:-:|---|
+| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã đối chiếu danh sách truy cập chéo 08 §2.2 với test và bổ sung trường hợp còn thiếu; đã bật phát hiện lazy load (chỉ bắt được ở luồng có test chạy qua). Chưa chạy `composer audit`, chưa rà log lỗi 500 khi chạy thử. Lịch sử git chỉ thấy 1 PR được merge |
+| Feature test cho toàn bộ API | 🟡 | Đã thêm test `refund-preference`. Suite đạt toàn bộ. Chưa rà đủ từng endpoint theo 08 §2 |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main`. `origin/develop` có 1 commit cũ gây conflict khi merge |
+
+**Đã làm ngày 25/11/2026:**
+- [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
+- [x] Bật phát hiện lazy load, sửa lỗi lazy load trong seeder demo
+- [x] Thêm test `refund-preference` và test đặt lịch bằng gói giá của người giữ trẻ khác
+- [x] Thêm CI frontend (`frontend.yml`)
+- [x] Sửa tài liệu lệch code (tên service lịch định kỳ, lệnh đóng chuỗi, số kịch bản)
+- [x] `npm audit --omit=dev`: không có lỗ hổng ở thư viện production
+
+**Việc còn lại:**
+- [ ] Chạy `composer audit`; xử lý 10 cảnh báo ở thư viện phát triển frontend (có 2 mức critical, một phần cần nâng `vitest` lên bản lớn)
+- [ ] Rà log lỗi 500 và cảnh báo `Lazy load` khi chạy thử
+- [ ] Rà độ phủ test từng endpoint theo 08 §2
+- [ ] Push, xác nhận hai CI xanh
+- [ ] Viết kịch bản demo
+- [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
+
+---
+
+### 3.2. Nguyễn Lại Trung Cần — Frontend Phụ huynh
+
+- **Phạm vi sở hữu:** UI dùng chung (design system, layout, AppTaskbar, Footer), trang chủ, `/auth/*`, toàn bộ `/parent/*`.
+- **Nhánh Git theo kế hoạch:** `feature/frontend-foundation`, `feature/frontend-parent-*`
+- **Tiến độ:** 19/19 ✅
+
+| Nhóm | Đầu việc | Trạng thái |
+|---|---|:-:|
+| A. Nền tảng UI | Next.js 16, TypeScript strict, Tailwind v4, design tokens, font | ✅ |
+| | Bộ component `ui/` dùng chung | ✅ |
+| | `lib/api.ts`, `format.ts`, `labels.ts`, `types.ts` | ✅ |
+| | `/api/session`, proxy `/api/backend/*`, `proxy.ts` bảo vệ route | ✅ |
+| | Layout: thanh điều hướng desktop và mobile, Footer, giao diện chuông thông báo | ✅ |
+| B. Công khai & xác thực | Trang chủ 3 phần với dữ liệu thật | ✅ |
+| | Đăng nhập, đăng ký 2 bước, quên/đặt lại mật khẩu | ✅ |
+| C. Hồ sơ & tìm kiếm | Hồ sơ phụ huynh, hồ sơ bé (cảnh báo dị ứng) | ✅ |
+| | Tìm kiếm (bộ lọc đồng bộ URL), chi tiết người giữ trẻ, so sánh lịch | ✅ |
+| D. Đặt lịch | Wizard 3 bước, đặt lịch lặp hàng tuần, báo giá, VietQR | ✅ |
+| | Cọc 30% hoặc trả toàn bộ, chính sách hủy, component thanh toán và escrow | ✅ |
+| | Đơn của tôi: 2 tab, lịch định kỳ, thanh toán, hủy, báo sự cố, đặt lại | ✅ |
+| | Ví phụ huynh, trang chính sách hủy | ✅ |
+| E. Sau đặt lịch | Nhật ký của bé (timeline, ảnh, gọi khẩn cấp) | ✅ |
+| | Đánh giá 3 tiêu chí | ✅ |
+| | Chat (dùng component chung) | ✅ |
+| F. Kiểm thử & bàn giao | Unit test Vitest | ✅ |
+| | E2E luồng phụ huynh, responsive 375/768/1280 | ✅ (E2E chưa chạy lại ở mục 2) |
+| | Ảnh chụp màn hình và mô tả chức năng trong `docs/bao-cao/` | ✅ |
+
+**Việc còn lại:** không có đầu việc riêng còn mở. Vẫn tham gia kiểm thử tích hợp và sửa lỗi phần mình.
+
+---
+
+### 3.3. Dương Hồng Phúc — Frontend Người giữ trẻ / Gia sư
+
+- **Phạm vi sở hữu:** toàn bộ `/caregiver/*`, cơ chế polling (chat, thông báo, nhật ký), component chat dùng chung.
+- **Nhánh Git theo kế hoạch:** `feature/frontend-caregiver-*`, `feature/frontend-chat`
+- **Tiến độ:** 13/14
+
+| Nhóm | Đầu việc | Trạng thái |
+|---|---|:-:|
+| A. Nền tảng | Review `lib/*`, component chung; layout phân hệ người giữ trẻ | ✅ |
+| | Hook `usePolling` (dừng khi tab ẩn hoặc khi rời trang) | ✅ |
+| | Chuông thông báo: số chưa đọc, danh sách, đánh dấu đã đọc | ✅ |
+| B. Hồ sơ chuyên môn | Tổng quan, checklist, hồ sơ và kỹ năng | ✅ |
+| | Nộp KYC (kiểm tra file, tiến trình tải lên, trạng thái giấy tờ) | ✅ |
+| | Bảng giá; lịch 3 tab (thời gian làm việc, lịch thực tế, ngày nghỉ) — chưa có kéo chọn vùng giờ | ✅ |
+| C. Xử lý đơn | Danh sách đơn 4 tab, chấp nhận/từ chối, lịch định kỳ, bắt đầu/kết thúc ca | ✅ |
+| | Hồ sơ gia đình và bé (dị ứng, Google Maps, gọi khẩn cấp) | ✅ |
+| D. Ca làm & thu nhập | Nhật ký ca (mobile, chụp và nén ảnh, timeline) | ✅ |
+| | Thu nhập, ví, rút tiền, trạng thái thanh toán, phản hồi khiếu nại | ✅ |
+| | Chat dùng chung, trang chat, trang đánh giá | ✅ |
+| E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chưa chạy lại ở mục 2) |
+| | E2E nghiệp vụ người giữ trẻ | 🟡 |
+| | Ghi rõ phần dùng polling: chuông 60s, danh sách chat 15s, tin nhắn 5s, nhật ký 60s | ✅ |
+
+**Việc còn lại** — bổ sung E2E trong `frontend/e2e/`. `caregiver.spec.ts` hiện đã có vòng đời ca làm, còn thiếu:
+- [ ] Trường hợp KYC chưa được duyệt
+- [ ] Trường hợp đơn bị hủy giữa chừng
+- [ ] Trường hợp lịch trùng
+
+---
+
+### 3.4. Hoàng Việt Trung — Filament Admin & QA
+
+- **Phạm vi sở hữu:** panel `/admin`, Policy admin, dashboard, mọi Resource, kế hoạch và thực thi kiểm thử, quản lý lỗi.
+- **Nhánh Git theo kế hoạch:** `feature/admin-*`, `test/*`
+- **Tiến độ:** 9/12 (phần xây dựng Admin 9/9; phần kiểm thử & QA: 1 mục làm một phần, 2 mục chưa có bằng chứng)
+
+| Nhóm | Đầu việc | Trạng thái |
+|---|---|:-:|
+| A. Thiết lập | Panel `/admin`: theme, font, thương hiệu, tiếng Việt, kiểm soát truy cập | ✅ |
+| | Policy admin theo ma trận quyền | ✅ |
+| | Kế hoạch kiểm thử, mẫu báo lỗi, GitHub Project/Issues | 🟡 |
+| B. Quản lý cơ bản | Quản lý tài khoản, người dùng ứng dụng (khóa/mở), danh mục kỹ năng, địa giới | ✅ |
+| | Dashboard thẻ số liệu | ✅ |
+| C. KYC & đơn | Duyệt KYC dạng Split View | ✅ |
+| | Xem đơn và lịch định kỳ, lịch sử trạng thái, hủy đơn hoàn 100% | ✅ |
+| D. Tài chính & nội dung | Giao dịch, ví, khiếu nại, cài đặt thanh toán | ✅ |
+| | Widget tài chính và kết quả đối soát | ✅ |
+| | Ẩn/hiện đánh giá, biểu đồ, bảng "Ca cần chú ý" | ✅ |
+| E. QA toàn hệ thống | Checklist quyền admin (06 §5) và kịch bản tích hợp (08 §3) | ❌ |
+| | Kiểm thử hồi quy sau mỗi lần merge lớn, báo cáo đạt/chưa đạt | ❌ |
+
+**Việc còn lại:**
+- [ ] Tạo GitHub Project/Issues (kế hoạch và mẫu báo lỗi đã có trong [08_KIEM_THU.md](../rebuild/08_KIEM_THU.md); chưa kiểm tra trực tiếp trên GitHub)
+- [ ] Chạy checklist quyền admin 06 §5
+- [ ] Chạy 16 kịch bản tích hợp 08 §3 (1–13, 7b, 11b, 11c) và ghi kết quả
+- [ ] Lập báo cáo kiểm thử hồi quy trước nghiệm thu
+
+08 §7 đã ghi kết quả kiểm thử tự động cho một số phần Admin. Đây không thay thế checklist thủ công.
+
+---
+
+## 4. Việc cần làm trước nghiệm thu
+
+| Thứ tự | Việc | Phụ trách |
+|:-:|---|---|
+| 1 | Mỗi người bật `gd`, kiểm tra `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` | Cả nhóm |
+| 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
+| 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
+| 4 | Chạy `composer audit`, rà log lỗi 500, rà độ phủ từng endpoint | Trưởng nhóm |
+| 5 | Push và xác nhận CI backend, frontend đều xanh | Trưởng nhóm |
+| 6 | Viết kịch bản demo | Trưởng nhóm |
+| 7 | Sửa lỗi Blocker/Critical, merge vào `develop` → `main`, gắn tag `v1.0.0` | Trưởng nhóm |
+
+---
+
+## 5. Đối chiếu với lịch sử Git
+
+Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` từ sau commit `6f57de7` (bắt đầu làm lại) đến `ea7a7e5`, chưa tính commit sửa lỗi ngày 25/11/2026.
+
+| Tài khoản Git | Số commit | Nội dung chính |
+|---|:-:|---|
+| `Fr1eren` | 30 | Phần lớn backend và frontend (cả phụ huynh và người giữ trẻ), một số sửa lỗi admin |
+| `trungzzw` | 4 | Phần Filament Admin, merge nhánh `AD`, popup giao dịch và đăng nhập admin |
+| `Phuc` | 1 | Smoke E2E cho phân hệ người giữ trẻ |
+
+**Lưu ý:**
+- Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
+- Số commit không phản ánh đầy đủ đóng góp (ví dụ làm chung máy, nhờ người khác commit). Nhóm nên xác nhận và ghi rõ ai làm phần nào, nhất là khi giảng viên chấm qua lịch sử Git.
+- Bảng xác nhận phân công ở 07 §10 còn để trống chữ ký.

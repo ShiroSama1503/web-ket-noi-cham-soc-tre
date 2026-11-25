@@ -27,8 +27,10 @@ use App\Policies\Admin\ReviewPolicy;
 use App\Policies\Admin\SkillCategoryPolicy;
 use App\Policies\Admin\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -41,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->configureLazyLoadingGuard();
+
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(NguoiDung::class, ApplicationUserPolicy::class);
         Gate::policy(GiaoDichThanhToan::class, PaymentTransactionPolicy::class);
@@ -55,6 +59,18 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(KetQuaDoiSoat::class, ReconciliationRunPolicy::class);
         Gate::policy(DanhMucKyNang::class, SkillCategoryPolicy::class);
         $this->configureRateLimiting();
+    }
+
+    /** Phát hiện N+1: test ném lỗi; local chỉ ghi log để không làm sập trang khi demo; production tắt. */
+    private function configureLazyLoadingGuard(): void
+    {
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        if ($this->app->isLocal()) {
+            Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+                Log::warning('Lazy load (nghi N+1): '.$model::class.'->'.$relation);
+            });
+        }
     }
 
     /**
