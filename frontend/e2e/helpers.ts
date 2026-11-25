@@ -35,15 +35,21 @@ export async function datLich(page: Page, opts: { thuTuNgay: number; soTuan?: nu
   await page.getByRole("radio", { name: /Trần Minh Khang/ }).click();
   const ngay = page.locator('button[aria-label*="còn trống"]');
   await expect(ngay.first()).toBeVisible(); // lịch trống (free-time) đã tải
+  const thangSau = page.getByRole("button", { name: /Tháng sau/ });
   let gap = -1;
-  for (let i = 0; i < (await ngay.count()); i++) {
-    await ngay.nth(i).click();
-    await expect(ngay.nth(i)).toHaveAttribute("aria-pressed", "true"); // chờ React vẽ khung giờ của ngày này
-    const toi = page.getByRole("button", { name: /^18:00 – / });
-    if ((await toi.count()) > 0 && ++gap === opts.thuTuNgay) {
-      await toi.click();
-      break;
+  // Lịch hiện từng tháng một: cuối tháng có thể không đủ ngày, phải đếm tiếp sang tháng sau.
+  for (;;) {
+    for (let i = 0; i < (await ngay.count()); i++) {
+      await ngay.nth(i).click();
+      await expect(ngay.nth(i)).toHaveAttribute("aria-pressed", "true"); // chờ React vẽ khung giờ của ngày này
+      const toi = page.getByRole("button", { name: /^18:00 – / });
+      if ((await toi.count()) > 0 && ++gap === opts.thuTuNgay) {
+        await toi.click();
+        break;
+      }
     }
+    if (gap === opts.thuTuNgay || (await thangSau.isDisabled())) break;
+    await thangSau.click();
   }
   expect(gap, "không đủ ngày có ca tối").toBe(opts.thuTuNgay);
   if (opts.soTuan) {
