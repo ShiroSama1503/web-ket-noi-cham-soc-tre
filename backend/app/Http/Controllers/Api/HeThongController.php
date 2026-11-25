@@ -15,6 +15,9 @@ use Throwable;
 /** Hệ thống & danh mục công khai — 04 §2.1, 03 §4.4. */
 class HeThongController extends Controller
 {
+    /** Sắp xếp theo tiếng Việt (Đ đứng sau D), không phụ thuộc collation mặc định của database. */
+    private const THEO_TEN = 'ten COLLATE "vi-x-icu"';
+
     public function health(): JsonResponse
     {
         try {
@@ -47,7 +50,7 @@ class HeThongController extends Controller
     public function provinces(): JsonResponse
     {
         return $this->danhSach(
-            TinhThanh::query()->dangHoatDong()->orderBy('ten')->get(['id', 'ten'])->toArray(),
+            TinhThanh::query()->dangHoatDong()->orderByRaw(self::THEO_TEN)->get(['id', 'ten'])->toArray(),
         );
     }
 
@@ -64,7 +67,7 @@ class HeThongController extends Controller
             PhuongXa::query()
                 ->dangHoatDong()
                 ->where('tinh_thanh_id', $request->integer('province_id'))
-                ->orderBy('ten')
+                ->orderByRaw(self::THEO_TEN)
                 ->get(['id', 'ten'])
                 ->toArray(),
         );

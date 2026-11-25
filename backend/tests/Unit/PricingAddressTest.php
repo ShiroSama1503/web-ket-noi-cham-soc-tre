@@ -8,11 +8,14 @@ use App\Services\BookingAddress;
 use App\Services\PaymentSettingsService;
 use App\Services\PricingService;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /** 08 §1 — PricingService, BookingAddress. */
 class PricingAddressTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function goi(string $donVi, int $donGia): BangGiaDichVu
     {
         return new BangGiaDichVu(['ten_goi_dich_vu' => 'Gói', 'loai_dich_vu' => 'CHAM_SOC', 'don_vi_tinh' => $donVi, 'don_gia' => $donGia]);

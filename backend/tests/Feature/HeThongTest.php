@@ -49,7 +49,7 @@ class HeThongTest extends TestCase
         $this->getJson('/api/locations/provinces')
             ->assertOk()
             ->assertJsonPath('count', 2)
-            ->assertJsonPath('data', [['id' => $hn->id, 'ten' => 'Hà Nội'], ['id' => $dn->id, 'ten' => 'Đà Nẵng']]);
+            ->assertJsonPath('data', [['id' => $dn->id, 'ten' => 'Đà Nẵng'], ['id' => $hn->id, 'ten' => 'Hà Nội']]);
 
         $this->getJson('/api/locations/wards?province_id='.$hn->id)
             ->assertOk()
