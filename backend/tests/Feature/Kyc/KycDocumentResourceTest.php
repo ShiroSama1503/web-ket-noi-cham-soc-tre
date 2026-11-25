@@ -10,7 +10,9 @@ use App\Models\BangCapXacThuc;
 use App\Models\NguoiDung;
 use App\Models\NguoiGiuTre;
 use App\Models\User;
+use App\Services\KycService;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -89,6 +91,25 @@ class KycDocumentResourceTest extends TestCase
             'admin_duyet_id' => $admin->id,
         ]);
         $this->assertSame(TrangThaiKyc::VERIFIED, $caregiver->fresh()->trang_thai_kyc);
+    }
+
+    public function test_ho_so_da_duyet_trong_phien_khac_hien_thong_bao_xung_dot(): void
+    {
+        $caregiver = NguoiDung::factory()->nguoiGiuTre()->create()->nguoiGiuTre;
+        $document = $this->document($caregiver, LoaiGiayTo::CCCD_MAT_TRUOC);
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $moderator = User::factory()->create(['role' => 'MODERATOR']);
+        $page = Livewire::actingAs($moderator)->test(ViewKycDocument::class, ['record' => $document->id]);
+
+        app(KycService::class)->duyet($document, $admin);
+        $page->callAction('approve');
+
+        Notification::assertNotified('Hồ sơ này đã được xử lý trước đó.');
+        $this->assertDatabaseHas('bang_cap_xac_thuc', [
+            'id' => $document->id,
+            'trang_thai_duyet' => TrangThaiDuyet::APPROVED->value,
+            'admin_duyet_id' => $admin->id,
+        ]);
     }
 
     public function test_admin_huy_xac_minh_tu_trang_ho_so_kyc(): void

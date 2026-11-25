@@ -13,8 +13,9 @@ test("phụ huynh: thêm bé, tìm, đặt lịch, thanh toán cọc, hủy", as
 
   await page.goto("/parent/search");
   await page.getByRole("button", { name: "T3", exact: true }).click();
+  await expect(page).toHaveURL(/need_days=2/);
   await page.getByRole("button", { name: /Tối/ }).click();
-  await expect(page).toHaveURL(/need_part=TOI/);
+  await expect(page).toHaveURL(/need_days=2.*need_part=TOI|need_part=TOI.*need_days=2/);
   await expect(page.getByText("✓ Phù hợp toàn bộ lịch bạn cần").first()).toBeVisible();
 
   // Bước 1 thiếu dữ liệu → không qua được

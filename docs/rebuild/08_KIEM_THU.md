@@ -125,6 +125,8 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 | 12 | Ví & rút tiền | GT rút tiền → ví trừ ngay → FINANCE "Thất bại" → ví được cộng lại → rút lại → "Đã chuyển khoản"; PH rút số dư hoàn tiền về ngân hàng |
 | 13 | Lỗi hệ thống | Tắt backend → FE hiện "Không kết nối được máy chủ…" (không hiện danh sách rỗng); token hết hạn → về login; mạng chậm (throttle) → nút loading, không gửi 2 lần |
 
+**Kết quả chạy bổ sung 25/11/2026:** trên DB `carenest_e2e` vừa migrate-fresh/seed, production Playwright đạt **13, bỏ qua 1**. Bộ feature test ánh xạ các luồng auth, tìm kiếm/ownership, đặt lịch/thanh toán, lịch làm việc, KYC, ca làm, khiếu nại và ví đạt **127 tests, 1.014 assertions**. Riêng #13 đã kiểm tra trên browser cả lỗi kết nối, request chậm (loading/khóa input, một request) và API trả 401 (xóa phiên, về login đúng URL). Đây là bằng chứng tự động/tích hợp theo các luồng, **không đồng nghĩa đã thao tác thủ công đầy đủ từng bước của cả 16 kịch bản**.
+
 ## 4. E2E (Playwright, tùy chọn nhưng khuyến khích)
 
 **Đã có** trong `frontend/e2e/` (`parent`, `recurring`, `caregiver`, `cancel`, `responsive` 375px). Cách chạy:
@@ -184,5 +186,7 @@ Các kiểm thử tự động đã chạy trong lúc triển khai Filament Admi
 | `tests/Feature/ReviewResourceTest.php` | 1 test, 9 assertions — đạt; ẩn/hiện đánh giá và tính lại điểm |
 | `tests/Feature/PaymentSettingsResourceTest.php` + `tests/Feature/DatLich/ThanhToanTest.php` + `tests/Feature/DatLich/XuLyDonTest.php` | 27 tests, 292 assertions — đạt; gồm snapshot cài đặt vào đơn |
 | Kiểm tra tổng hợp mục tiêu vừa chạy (Admin + địa giới + cài đặt + review + dashboard + thanh toán + xử lý đơn) | 43 tests, 348 assertions — đạt |
+
+**Kiểm tra hồi quy quyền Admin bổ sung (25/11/2026):** `php artisan test --filter='AdminUserResourceTest|AdminUserPolicyTest|DoiSoatTest|DisputeResourceTest|AdminFinanceResourceTest|KycDocumentResourceTest|KycServiceTest|ApplicationUserResourceTest|AdminStatsOverviewTest|GeographyResourceTest|BookingResourceTest'` — **52 tests, 194 assertions, đạt**. Bao gồm phân quyền tài khoản admin và ứng dụng, giao dịch trùng, điều chỉnh ví âm, phân quyền khiếu nại, KYC, dashboard và quyền xem/hủy đơn.
 
 Đây là kết quả kiểm thử mục tiêu, **không thay thế** việc chạy toàn bộ suite hoặc checklist thủ công ở §3. Trước khi nghiệm thu cần chạy lại các suite Admin/KYC/đặt lịch/thanh toán, `php artisan route:list --path=admin`, migrations trên DB sạch và xác nhận từng vai trò theo ma trận §1 của `06_ADMIN_FILAMENT.md`. Chưa xem các mục chưa chạy là đạt.

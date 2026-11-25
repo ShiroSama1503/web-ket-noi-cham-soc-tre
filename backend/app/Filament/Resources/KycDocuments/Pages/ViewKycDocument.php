@@ -5,6 +5,7 @@ namespace App\Filament\Resources\KycDocuments\Pages;
 use App\Enums\QuyenAdmin;
 use App\Enums\TrangThaiDuyet;
 use App\Enums\TrangThaiKyc;
+use App\Exceptions\LoiNghiepVu;
 use App\Filament\Resources\KycDocuments\KycDocumentResource;
 use App\Models\BangCapXacThuc;
 use App\Models\User;
@@ -27,9 +28,18 @@ class ViewKycDocument extends ViewRecord
                 ->requiresConfirmation()
                 ->modalHeading('Xác nhận duyệt giấy tờ')
                 ->visible(fn (): bool => $this->canReview()
-                    && $this->getRecord()->trang_thai_duyet === TrangThaiDuyet::PENDING)
+                    && ($this->getRecord()->trang_thai_duyet === TrangThaiDuyet::PENDING
+                        || $this->isReviewActionMounted('approve')))
                 ->action(function (): void {
-                    app(KycService::class)->duyet($this->getRecord(), $this->currentAdmin());
+                    try {
+                        app(KycService::class)->duyet($this->getRecord(), $this->currentAdmin());
+                    } catch (LoiNghiepVu $e) {
+                        $this->getRecord()->refresh();
+                        Notification::make()->danger()->title($e->getMessage())->send();
+
+                        return;
+                    }
+
                     Notification::make()->success()->title('Đã duyệt giấy tờ')->send();
                 }),
             Action::make('reject')
@@ -58,10 +68,19 @@ class ViewKycDocument extends ViewRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->visible(fn (): bool => $this->canReview()
-                    && $this->getRecord()->nguoiGiuTre->bangCap
-                        ->contains(fn (BangCapXacThuc $document): bool => $document->trang_thai_duyet === TrangThaiDuyet::PENDING))
+                    && ($this->getRecord()->nguoiGiuTre->bangCap
+                        ->contains(fn (BangCapXacThuc $document): bool => $document->trang_thai_duyet === TrangThaiDuyet::PENDING)
+                        || $this->isReviewActionMounted('approveAll')))
                 ->action(function (): void {
-                    app(KycService::class)->duyetTatCa($this->getRecord()->nguoiGiuTre, $this->currentAdmin());
+                    try {
+                        app(KycService::class)->duyetTatCa($this->getRecord()->nguoiGiuTre, $this->currentAdmin());
+                    } catch (LoiNghiepVu $e) {
+                        $this->getRecord()->refresh();
+                        Notification::make()->danger()->title($e->getMessage())->send();
+
+                        return;
+                    }
+
                     Notification::make()->success()->title('Đã duyệt toàn bộ giấy tờ đang chờ')->send();
                 }),
             Action::make('revokeVerification')
@@ -89,6 +108,12 @@ class ViewKycDocument extends ViewRecord
     private function canReview(): bool
     {
         return $this->currentAdmin()->coQuyen(QuyenAdmin::KIEM_DUYET_KYC);
+    }
+
+    private function isReviewActionMounted(string $name): bool
+    {
+        return collect($this->mountedActions ?? [])
+            ->contains(fn (array $action): bool => ($action['name'] ?? null) === $name);
     }
 
     private function canRevoke(): bool

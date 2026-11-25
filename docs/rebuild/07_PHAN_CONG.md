@@ -147,6 +147,8 @@
 - [ ] Chạy checklist quyền admin (06 §5) và 16 kịch bản tích hợp (08 §3).
 - [ ] Điều phối kiểm thử hồi quy sau mỗi lần merge lớn; báo cáo đạt/chưa đạt trước nghiệm thu.
 
+**Cập nhật QA 25/11/2026:** đã chạy một phần checklist trực tiếp; PHPUnit đạt 239/239, 52 test mục tiêu Admin và 127 test feature theo các luồng tích hợp đều đạt; production Playwright trên DB E2E sạch đạt 13, bỏ qua 1. Đã kiểm tra browser cả ba nhánh lỗi của kịch bản #13. Chưa đánh dấu hoàn tất vì chưa nghiệm thu thủ công đầy đủ từng bước 06 §5 và 16 kịch bản 08 §3. Chi tiết tại [báo cáo tiến độ và QA](../bao-cao/PHAN_CONG_VA_TIEN_DO.md).
+
 ---
 
 ## 3. Kế hoạch theo giai đoạn

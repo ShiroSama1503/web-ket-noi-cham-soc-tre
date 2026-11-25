@@ -1,7 +1,11 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
 > **Cập nhật:** 25/11/2026
+<<<<<<< HEAD
 > **Nhánh:** `rebuild` — số liệu tính đến commit `1d326f9` và bản sửa trang khiếu nại ngày 25/11/2026 (commit chứa lần cập nhật này)
+=======
+> **Nhánh:** `rebuild` — CI theo commit `304aec1` (25/11/2026); kết quả QA bổ sung gồm thay đổi chưa commit trong phiên kiểm thử
+>>>>>>> 4f24d88 (Check AD)
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -29,7 +33,7 @@ Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. 
 | Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, bổ sung test phân quyền, soạn kịch bản demo, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
 | Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
 | Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
-| Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 1 làm một phần, 2 chưa có bằng chứng |
+| Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 2 làm một phần, 1 chưa có bằng chứng |
 
 Cột "Thay đổi" xếp theo phạm vi công việc, không xác định người trực tiếp thực hiện. Công việc chưa commit hoặc chưa push của từng thành viên không được tính.
 
@@ -40,18 +44,28 @@ Cột "Thay đổi" xếp theo phạm vi công việc, không xác định ngư�
 | Kiểm tra | Kết quả |
 |---|---|
 | Backend — Pint (định dạng code) | ✅ Đạt |
+<<<<<<< HEAD
 | Backend — PHPUnit | ✅ 247/247 test, 1.738 assertion (xem ghi chú) |
+=======
+| Backend — PHPUnit | ✅ 239/239 test, 1.498 assertion |
+>>>>>>> 4f24d88 (Check AD)
 | Frontend — ESLint | ✅ Đạt |
 | Frontend — TypeScript typecheck | ✅ Đạt |
-| Frontend — Vitest | ✅ 32/32 test |
+| Frontend — Vitest | ✅ 32/32 test trên CI; máy này cần Node.js ≥ 22.12 (hiện Node 20.11.0) |
 | Frontend — build production | ✅ Đạt |
+<<<<<<< HEAD
 | E2E — Playwright (chạy trên máy, không nằm trong CI) | ✅ 13/13 đạt, 1 bỏ qua (test chụp màn hình), chạy với khóa webhook tạm |
 | CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`, gồm cả `3e5d184`) |
 | CI GitHub — frontend | ✅ Xanh |
+=======
+| E2E — Playwright | ✅ 13 đạt, 1 skip trên production build; dùng DB `carenest_e2e` |
+| CI GitHub — backend | ✅ Xanh tại `3506582` (Pint và PHPUnit đều thành công); commit hiện tại `304aec1` chỉ đổi helper E2E frontend |
+| CI GitHub — frontend | ✅ Xanh tại commit hiện tại `304aec1` (ESLint, typecheck, Vitest, build) |
+>>>>>>> 4f24d88 (Check AD)
 | `composer audit` | ✅ Không còn lỗ hổng được báo (sau khi vá `league/csv`) |
 | `npm audit` | ✅ 0 lỗ hổng được báo (sau khi nâng `vitest` 5) |
 
-**Ghi chú:** trạng thái CI ghi theo xác nhận của người kiểm tra trên tab Actions. Muốn chạy trên máy cá nhân cần: extension PHP `gd`; `.env` đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` (file này không nằm trong git); Node.js ≥ 22.12. Kết quả `composer audit` và `npm audit` đúng tại thời điểm 25/11/2026.
+**Ghi chú:** trạng thái CI được đối chiếu trực tiếp trên GitHub Actions. Sau khi bổ sung hồi quy cho duyệt KYC đồng thời, PHPUnit đạt 239/239 test với 1.498 assertions; `vendor/bin/pint --test` đạt. `php artisan route:list --path=admin` có 32 route. Playwright chạy ở chế độ production trên DB riêng `carenest_e2e`; 13 test đạt, 1 test skip. Vitest local không chạy được do Node 20.11.0 thấp hơn yêu cầu ≥ 22.12; kết quả 32/32 được xác nhận trên CI. Muốn chạy đầy đủ trên máy cá nhân cần extension PHP `gd`, `.env` đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` (file này không nằm trong git) và Node.js ≥ 22.12. Kết quả `composer audit` và `npm audit` đúng tại thời điểm 25/11/2026.
 
 ---
 
@@ -214,7 +228,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 - **Phạm vi sở hữu:** panel `/admin`, Policy admin, dashboard, mọi Resource, kế hoạch và thực thi kiểm thử, quản lý lỗi.
 - **Nhánh Git theo kế hoạch:** `feature/admin-*`, `test/*`
-- **Tiến độ:** 9/12 (phần xây dựng Admin 9/9; phần kiểm thử & QA: 1 mục làm một phần, 2 mục chưa có bằng chứng)
+- **Tiến độ:** 9/12 (phần xây dựng Admin 9/9; phần kiểm thử & QA: 3 mục đang làm một phần)
 
 | Nhóm | Đầu việc | Trạng thái |
 |---|---|:-:|
@@ -228,16 +242,35 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | D. Tài chính & nội dung | Giao dịch, ví, khiếu nại, cài đặt thanh toán | ✅ |
 | | Widget tài chính và kết quả đối soát | ✅ |
 | | Ẩn/hiện đánh giá, biểu đồ, bảng "Ca cần chú ý" | ✅ |
-| E. QA toàn hệ thống | Checklist quyền admin (06 §5) và kịch bản tích hợp (08 §3) | ❌ |
-| | Kiểm thử hồi quy sau mỗi lần merge lớn, báo cáo đạt/chưa đạt | ❌ |
+| E. QA toàn hệ thống | Checklist quyền admin (06 §5) và kịch bản tích hợp (08 §3) | 🟡 |
+| | Kiểm thử hồi quy sau mỗi lần merge lớn, báo cáo đạt/chưa đạt | 🟡 |
 
 **Việc còn lại:**
-- [ ] Tạo GitHub Project/Issues (kế hoạch và mẫu báo lỗi đã có trong [08_KIEM_THU.md](../rebuild/08_KIEM_THU.md); chưa kiểm tra trực tiếp trên GitHub)
-- [ ] Chạy checklist quyền admin 06 §5
-- [ ] Chạy 16 kịch bản tích hợp 08 §3 (1–13, 7b, 11b, 11c) và ghi kết quả
-- [ ] Lập báo cáo kiểm thử hồi quy trước nghiệm thu
+- [ ] Tạo GitHub Project và issue theo dõi (kế hoạch/mẫu đã có trong [08_KIEM_THU.md](../rebuild/08_KIEM_THU.md); đã kiểm tra và hiện repository chưa có issue; trạng thái Project chưa xác minh được)
+- [ ] Hoàn tất các mục còn thiếu trong checklist quyền admin 06 §5
+- [ ] Hoàn tất 16 kịch bản tích hợp 08 §3 (1–13, 7b, 11b, 11c); hiện mới xác minh một phần, chưa nghiệm thu toàn bộ
+- [ ] Hoàn thiện báo cáo kiểm thử hồi quy sau khi chạy các kiểm tra thủ công
 
 08 §7 đã ghi kết quả kiểm thử tự động cho một số phần Admin. Đây không thay thế checklist thủ công.
+
+**Đối chiếu QA sau pull ngày 25/11/2026:**
+
+| Hạng mục | Kết quả |
+|---|---|
+| Tuyến Admin | ✅ 32 route đăng ký được |
+| Định dạng PHP | ✅ Pint đạt |
+| CI backend | ✅ `3506582`: bước Pint và PHPUnit thành công |
+| CI frontend | ✅ `304aec1`: lint, typecheck, Vitest và build thành công |
+| PHPUnit trên máy này | ✅ 239/239 test, 1.498 assertions |
+| PHPUnit mục tiêu Admin bổ sung | ✅ 52/52 test, 194 assertions: users/policies, ứng dụng, đối soát, tranh chấp, ví, KYC, dashboard, địa giới và đơn |
+| Playwright E2E chạy lại trên DB E2E vừa seed sạch | ✅ 13 đạt, 1 skip |
+| Feature test theo các luồng tích hợp | ✅ 127/127 test, 1.014 assertions: auth, tìm kiếm/ownership, đặt lịch/thanh toán, lịch, KYC, ca làm, tranh chấp và ví |
+| Vitest trên máy này | ⏸ Chưa chạy được: Node 20.11.0, cần ≥ 22.12; CI đạt 32/32 |
+| GitHub Issues | ❌ Repository hiện chưa có issue; mẫu báo lỗi có trong 08 §6 |
+| Checklist quyền Admin 06 §5 | 🟡 Đã kiểm tra trực tiếp đăng nhập chưa xác thực/tài khoản inactive, ranh giới quyền Admin–Moderator–Finance, token người dùng ứng dụng vào Admin, link KYC hợp lệ/chữ ký sai/hết hạn, duyệt KYC đồng thời và số liệu dashboard đối chiếu SQL. Các mục quản trị SUPER_ADMIN, giao dịch trùng, phân quyền khiếu nại, KYC Finance và ví âm cũng đạt test tự động trong 52 test mục tiêu; chưa được chạy lại thủ công từng mục trên trình duyệt. |
+| Kịch bản tích hợp 08 §3 | 🟡 Các luồng chính có bằng chứng từ E2E/feature tests; chưa thực hiện walkthrough thủ công đầy đủ 16 kịch bản. Riêng #13 đã xác minh trực tiếp trên browser backend mất kết nối, request chậm (loading/khóa input, một request) và API 401 (xóa phiên, chuyển về login đúng redirect). |
+
+Kiểm thử trực tiếp cũng xác nhận thao tác duyệt KYC từ phiên cũ nhận thông báo xung đột và chỉ ghi nhận một lần duyệt; kiểm tra URL file KYC trả 200 khi hợp lệ, 403 khi sửa chữ ký và 403 sau 61 giây. Điều chỉnh ví thiếu ghi chú bị chặn. Các kết quả này không đồng nghĩa toàn bộ checklist hoặc 16 kịch bản tích hợp đã đạt. GitHub API trong phiên chỉ cho phép đọc Issues/Actions, không có thao tác tạo Project/Issue; vì vậy hạng mục tạo bảng theo dõi vẫn mở.
 
 ---
 
@@ -267,7 +300,11 @@ Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` 
 
 ### Commit ngày 25/11/2026 (sau `ea7a7e5`)
 
+<<<<<<< HEAD
 Cả 10 commit đứng tên tài khoản `jovee112`.
+=======
+Cả 6 commit đứng tên tài khoản `jovee112`.
+>>>>>>> 4f24d88 (Check AD)
 
 | Commit | Nội dung |
 |---|---|
@@ -276,11 +313,15 @@ Cả 10 commit đứng tên tài khoản `jovee112`.
 | `cb4ddf4` | Sửa CI backend |
 | `3506582` | Vá `league/csv`, `npm audit fix` |
 | `6dcb201` | Nâng `vitest` 5, yêu cầu Node.js ≥ 22.12 |
+<<<<<<< HEAD
 | `17ff7b3` | Cập nhật tiến độ |
 | `304aec1` | Sửa helper E2E |
 | `2eb9295` | QR tĩnh, xác nhận thanh toán thủ công, tắt webhook mặc định |
 | `4592c64` | Cập nhật tiến độ, tài liệu §3.5 |
 | `3e5d184` | Test truy cập chéo và quét phân quyền |
+=======
+| `304aec1` | Sửa helper E2E để chọn ngày ở tháng sau khi tháng hiện tại không đủ ca tối |
+>>>>>>> 4f24d88 (Check AD)
 
 **Lưu ý:**
 - Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
