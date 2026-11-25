@@ -226,7 +226,7 @@ Mức độ lỗi: **Blocker** (không chạy / không đi được luồng chí
 ## 7. Quy tắc dữ liệu & bảo mật (áp dụng cho cả nhóm)
 
 1. Không commit `.env*`, mật khẩu, token, file trong `storage/app/private`.
-2. Chỉ dùng **dữ liệu giả** (trẻ em, CCCD, bằng cấp, tài khoản ngân hàng) khi demo.
+2. Chỉ dùng **dữ liệu giả** (trẻ em, CCCD, bằng cấp, tài khoản ngân hàng) khi demo. **Ngoại lệ (25/11/2026):** tài khoản trung gian nhận tiền và ảnh QR là tài khoản ngân hàng thật; màn hình thanh toán không có nhãn "mô phỏng" (khác mục 6), tiền được quản trị viên xác nhận thủ công.
 3. Không tin id/vai trò/giá do frontend gửi; backend xác minh ownership mọi request.
 4. File KYC/nhật ký/chat chỉ qua URL ký có hạn sau khi kiểm tra quyền.
 5. Dị ứng và lưu ý y tế của trẻ chỉ hiển thị cho phụ huynh và người giữ trẻ của đúng ca (03 §3.5).

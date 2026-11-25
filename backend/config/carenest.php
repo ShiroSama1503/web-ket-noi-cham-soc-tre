@@ -39,8 +39,8 @@ return [
     'payment' => [
         'bank_name' => env('BOOKING_PAYMENT_BANK_NAME', 'Vietcombank'),
         'bank_bin' => env('BOOKING_PAYMENT_BANK_BIN', '970436'),
-        'account_number' => env('BOOKING_PAYMENT_ACCOUNT_NUMBER', '0000000000'),
-        'account_name' => env('BOOKING_PAYMENT_ACCOUNT_NAME', 'CARENEST DEMO'),
+        'account_number' => env('BOOKING_PAYMENT_ACCOUNT_NUMBER', '9332897886'),
+        'account_name' => env('BOOKING_PAYMENT_ACCOUNT_NAME', 'HA TUAN PHONG'),
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
     ],
 ];

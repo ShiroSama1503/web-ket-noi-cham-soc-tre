@@ -177,12 +177,13 @@ PLATFORM_FEE_PERCENT=10
 WITHDRAW_MIN_AMOUNT=10000
 NO_SHOW_REPORT_AFTER_MINUTES=30
 
-# Tài khoản trung gian nhận tiền của nền tảng (dữ liệu giả khi demo)
+# Tài khoản trung gian nhận tiền của nền tảng. Phải khớp ảnh frontend/public/payment-qr.jpg
 BOOKING_PAYMENT_BANK_NAME=Vietcombank
 BOOKING_PAYMENT_BANK_BIN=970436
-BOOKING_PAYMENT_ACCOUNT_NUMBER=0000000000
-BOOKING_PAYMENT_ACCOUNT_NAME="CARENEST DEMO"
-PAYMENT_WEBHOOK_SECRET=change-me
+BOOKING_PAYMENT_ACCOUNT_NUMBER=9332897886
+BOOKING_PAYMENT_ACCOUNT_NAME="HA TUAN PHONG"
+# Để trống = tắt webhook, tiền vào được admin xác nhận thủ công. Chỉ đặt khóa khi chạy E2E.
+PAYMENT_WEBHOOK_SECRET=
 ```
 
 ### `frontend/.env.example`

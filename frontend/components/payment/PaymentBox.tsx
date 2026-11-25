@@ -10,9 +10,13 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { PayResult, PaymentAccount } from "@/lib/types";
 
+/** QR tĩnh của tài khoản trung gian; phải khớp tài khoản trong config/carenest.php (BOOKING_PAYMENT_*). */
+const ANH_QR = "/payment-qr.jpg";
+
 /**
  * Khối thanh toán một khoản (05 §3 PaymentBox). Bấm "Thanh toán" → API trừ ví trước (nếu chọn),
- * phần còn lại hiện VietQR + thông tin chuyển khoản. Không tự xác nhận — hệ thống xác nhận sau đối soát.
+ * phần còn lại hiện mã QR cố định của tài khoản trung gian + thông tin chuyển khoản.
+ * Không tự xác nhận — quản trị viên đối chiếu sao kê rồi xác nhận thủ công (09 §2.3).
  */
 export function PaymentBox({ tenKhoan, soTien, han, gapHan, soDuVi, taiKhoan, path, body, onPaid }: {
   tenKhoan: string;
@@ -68,8 +72,8 @@ export function PaymentBox({ tenKhoan, soTien, han, gapHan, soDuVi, taiKhoan, pa
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row">
           {kq.vietqr_url && (
-            // eslint-disable-next-line @next/next/no-img-element -- ảnh VietQR từ img.vietqr.io
-            <img src={kq.vietqr_url} alt={`Mã VietQR chuyển ${formatMoney(kq.con_phai_chuyen)}`} className="size-56 shrink-0 self-center rounded-xl bg-white p-2 ring-1 ring-slate-200" />
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh QR tĩnh trong public/
+            <img src={ANH_QR} alt={`Mã VietQR chuyển ${formatMoney(kq.con_phai_chuyen)}`} width={594} height={912} className="h-auto w-56 shrink-0 self-center rounded-xl bg-white p-2 ring-1 ring-slate-200" />
           )}
           <div className="flex flex-1 flex-col gap-2">
             {kq.da_tru_vi > 0 && <p className="text-sm text-green-700">Đã trừ ví {formatMoney(kq.da_tru_vi)}.</p>}
@@ -83,7 +87,7 @@ export function PaymentBox({ tenKhoan, soTien, han, gapHan, soDuVi, taiKhoan, pa
               </dl>
             )}
             {kq.han && <p className="text-sm font-semibold text-slate-700">Chuyển trước {formatDateTime(kq.han)}</p>}
-            <p className="text-sm text-slate-600">Chuyển khoản thủ công — hệ thống xác nhận sau khi đối soát. Ghi đúng nội dung để được xác nhận tự động.</p>
+            <p className="text-sm text-slate-600">Quét mã không tự điền số tiền và nội dung, vui lòng nhập theo thông tin bên cạnh. Quản trị viên sẽ kiểm tra và xác nhận thủ công.</p>
           </div>
         </div>
       )}

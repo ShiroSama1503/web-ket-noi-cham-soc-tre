@@ -300,7 +300,7 @@ Response `GET /bookings/{id}/family-profile`:
 
 | Method | Path | Vai trò | Mô tả | Ref |
 |---|---|---|---|---|
-| POST | `/payments/webhook` | header `X-Webhook-Secret` | Webhook **mô phỏng**: `{transfer_content:"COC 12"\|"CL 12"\|"TT 12"\|"DK5 D2", amount, bank_ref, sender_account?}` → 200 `{data:{ket_qua, giao_dich_id}}`, `ket_qua` ∈ `AP_DUNG, VAO_VI_THIEU, VAO_VI_KHONG_KHOP, CHUA_XAC_DINH, DA_XU_LY_TRUOC` (idempotent theo `bank_ref`); sai/thiếu secret → 401 | 09 §2.3 |
+| POST | `/payments/webhook` | header `X-Webhook-Secret` | Webhook **mô phỏng**: `{transfer_content:"COC 12"\|"CL 12"\|"TT 12"\|"DK5 D2", amount, bank_ref, sender_account?}` → 200 `{data:{ket_qua, giao_dich_id}}`, `ket_qua` ∈ `AP_DUNG, VAO_VI_THIEU, VAO_VI_KHONG_KHOP, CHUA_XAC_DINH, DA_XU_LY_TRUOC` (idempotent theo `bank_ref`); sai/thiếu secret → 401. **Mặc định tắt** (`PAYMENT_WEBHOOK_SECRET` trống → mọi request 401), chỉ bật cho kiểm thử; vận hành thì admin xác nhận thủ công. Màn hình thanh toán dùng ảnh QR tĩnh, không dùng `vietqr_url` làm ảnh | 09 §2.3 |
 | GET | `/wallet` | PH,GT | `{so_du_vi, dang_tam_giu, cho_rut, bank:{ten_ngan_hang, chu_tai_khoan, so_tai_khoan_masked, has_account_number}, noi_nhan_hoan_tien?}` — `dang_tam_giu`: PH = tiền đang trong escrow các đơn của mình; GT = thực nhận dự kiến các ca đã nhận chưa giải ngân | 09 §4 |
 | GET | `/wallet/transactions?page=` | PH,GT | `bien_dong_vi` mới nhất trước: `{id, loai, so_tien, so_du_sau, don_dat_lich_id, ghi_chu, created_at}` | 09 §4 |
 | POST | `/wallet/withdraw` | PH,GT | `amount` → 202 *"Đã tiếp nhận yêu cầu rút tiền, đang chờ xử lý."* | 09 §6.2 |

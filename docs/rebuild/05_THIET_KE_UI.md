@@ -67,7 +67,7 @@
 | `StarRating` | Sao 32px, chọn 1–5, có nhãn số |
 | `EmptyState`, `ErrorState`, `LoadingState` | Bắt buộc cho mọi màn hình lấy dữ liệu. ErrorState có nút "Thử lại" |
 | `Money` | Định dạng `120.000 đ`; giá dùng `text-orange-600 font-bold` |
-| `PaymentBox` [MỚI] | Khối thanh toán một khoản: tên khoản ("Tiền cọc 30%", "Phần còn lại", "Thanh toán toàn bộ", "Đợt 2"), số tiền to, hạn (đỏ khi < 1 giờ), checkbox "Dùng số dư ví (X đ)", mã VietQR to cho số còn phải chuyển, ngân hàng / STK / chủ TK / nội dung (nút sao chép), dòng "Chuyển khoản thủ công — hệ thống xác nhận sau khi đối soát" |
+| `PaymentBox` [MỚI] | Khối thanh toán một khoản: tên khoản ("Tiền cọc 30%", "Phần còn lại", "Thanh toán toàn bộ", "Đợt 2"), số tiền to, hạn (đỏ khi < 1 giờ), checkbox "Dùng số dư ví (X đ)", ảnh VietQR **tĩnh** của tài khoản trung gian (`public/payment-qr.jpg`, hiện khi còn phải chuyển), ngân hàng / STK / chủ TK / nội dung (nút sao chép), dòng "Quét mã không tự điền số tiền và nội dung, vui lòng nhập theo thông tin bên cạnh. Quản trị viên sẽ kiểm tra và xác nhận thủ công." |
 | `EscrowProgress` [MỚI] | Thanh 5 bước ngang (dọc trên mobile): *Chờ thanh toán → Đã cọc → Đã thanh toán đủ → CareNest đang giữ → Đã chuyển cho người giữ trẻ*; nhánh *Đang xử lý khiếu nại* / *Đã hoàn tiền* màu amber / slate. Icon khiên + câu "Tiền được CareNest giữ an toàn" |
 | `CancelPolicyTable` [MỚI] | Bảng 3 bậc hủy (09 §5.1) với bậc hiện tại được tô nổi bật |
 | `RefundDestinationPicker` [MỚI] | 2 thẻ chọn: "Hoàn vào ví CareNest (ngay lập tức)" / "Hoàn về tài khoản ngân hàng (1–3 ngày làm việc)" |

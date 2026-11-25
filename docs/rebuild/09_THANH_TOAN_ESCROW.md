@@ -51,10 +51,12 @@ Yêu cầu chưa được chấp nhận cũng hết hạn: PENDING quá `min(t�
   | Toàn bộ đơn #12 | `TT 12` |
   | Đợt 2 của lịch định kỳ #DK5 | `DK5 D2` |
 
-  Ảnh QR: `https://img.vietqr.io/image/<BANK_BIN>-<ACCOUNT>-compact2.png?amount=<số tiền>&addInfo=<nội dung>&accountName=<tên>`.
+  Ảnh QR hiển thị: ảnh **tĩnh** `frontend/public/payment-qr.jpg` của tài khoản trung gian (không chứa số tiền, nội dung — phụ huynh nhập tay). Đổi tài khoản thì phải đổi cả ảnh và `BOOKING_PAYMENT_*`. API vẫn trả `vietqr_url` (`https://img.vietqr.io/image/<BANK_BIN>-<ACCOUNT>-compact2.png?amount=…&addInfo=…&accountName=…`) nhưng giao diện không dùng làm ảnh.
 - **Số dư ví CareNest** (§4): checkbox "Dùng số dư ví (đang có X đ)". Ví đủ → thanh toán ngay, không cần chuyển khoản. Ví thiếu → trừ hết ví, chuyển khoản phần thiếu (QR hiện đúng số còn thiếu).
 
-### 2.3. Ghi nhận tiền vào (webhook mô phỏng / FINANCE xác nhận tay) [GIỮ + SỬA]
+### 2.3. Ghi nhận tiền vào (SUPER_ADMIN / FINANCE xác nhận thủ công; webhook chỉ để kiểm thử) [GIỮ + SỬA]
+Vận hành: admin đối chiếu sao kê → Giao dịch → "Xác nhận đã nhận tiền" trên yêu cầu đang chờ (mã đối soát không trùng, số tiền thực nhận, ghi chú). Hạn thanh toán vẫn áp dụng. Webhook mặc định tắt (khóa trống).
+
 `PaymentService::nhanChuyenKhoan(noi_dung, so_tien, ma_doi_soat)`:
 1. `ma_doi_soat_ngan_hang` UNIQUE ⇒ webhook gửi trùng bị bỏ qua (idempotent). [GIỮ]
 2. Tìm khoản đang chờ theo nội dung. Không tìm thấy / đơn đã hủy → toàn bộ tiền **vào ví phụ huynh** (nhận diện qua nội dung; không nhận diện được → giao dịch `CHUA_XAC_DINH` để FINANCE xử lý tay).

@@ -81,7 +81,9 @@ Kiểm tra:
 | Người giữ trẻ chờ duyệt KYC / chưa nộp | `caregiver3@demo.local`, `caregiver4@demo.local` | `Demo@123456` |
 | Admin (Filament `/admin`) | `superadmin@`, `admin@`, `moderator@`, `finance@carenest.local` | `Password@12345` |
 
-Dữ liệu demo có sẵn mọi trạng thái đơn, 1 lịch định kỳ 8 buổi, 1 khiếu nại, ví, đánh giá. Giả lập ngân hàng báo có tiền: `POST /api/payments/webhook` với header `X-Webhook-Secret` = `PAYMENT_WEBHOOK_SECRET` (04 §2.7).
+Dữ liệu demo có sẵn mọi trạng thái đơn, 1 lịch định kỳ 8 buổi, 1 khiếu nại, ví, đánh giá. 
+
+**Xác nhận thanh toán (thủ công):** web hiện mã QR cố định của tài khoản trung gian. Sau khi đối chiếu sao kê, SUPER_ADMIN hoặc FINANCE vào `/admin` → Giao dịch → **Xác nhận đã nhận tiền** (mã đối soát, số tiền thực nhận, ghi chú). Cần xác nhận trước hạn thanh toán, nếu không đơn có thể bị tự hủy. Webhook tắt khi `PAYMENT_WEBHOOK_SECRET` để trống; nếu `.env` cũ của bạn có khóa này thì xóa giá trị đi. Chỉ đặt khóa khi chạy E2E (08 §4).
 
 ## Kiểm thử
 

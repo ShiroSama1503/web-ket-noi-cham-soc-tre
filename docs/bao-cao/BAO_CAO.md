@@ -58,7 +58,7 @@ Báo cáo trình bày quá trình phân tích, thiết kế, cài đặt và ki�
 | Trong phạm vi | Ngoài phạm vi (hướng phát triển) |
 |---|---|
 | Đăng ký, xác nhận email, đăng nhập, quên mật khẩu | Ứng dụng di động gốc |
-| Hồ sơ phụ huynh, hồ sơ bé (dị ứng, y tế), hồ sơ người giữ trẻ, kỹ năng, bảng giá | Cổng thanh toán thật (đang mô phỏng bằng webhook) |
+| Hồ sơ phụ huynh, hồ sơ bé (dị ứng, y tế), hồ sơ người giữ trẻ, kỹ năng, bảng giá | Cổng thanh toán thật (đang chuyển khoản qua QR tĩnh, quản trị viên xác nhận thủ công) |
 | KYC nộp và duyệt | Xác thực OTP số điện thoại, đăng nhập Google |
 | Tìm kiếm, lọc theo lịch, so sánh tối đa 3 người | Chat thời gian thực bằng WebSocket |
 | Đặt lịch một lần / định kỳ 2–12 tuần | Ca qua đêm |
@@ -118,7 +118,7 @@ Escrow là cơ chế bên thứ ba giữ tiền của người mua cho đến kh
 
 - **Transaction và khóa dòng** (`SELECT … FOR UPDATE`): khi hai người cùng thao tác trên một đơn hoặc một ví, chỉ một người được xử lý tại một thời điểm; trạng thái được kiểm tra lại sau khi khóa.
 - **Ràng buộc EXCLUDE của PostgreSQL** với `btree_gist` và kiểu `tstzrange`: cơ sở dữ liệu từ chối hai ca đã nhận của cùng một người giữ trẻ có khoảng thời gian giao nhau — lớp bảo vệ cuối cùng kể cả khi code có lỗi.
-- **Idempotent**: webhook ngân hàng gửi trùng (cùng mã đối soát) không ghi nhận hai lần; giải ngân gọi hai lần không cộng tiền hai lần.
+- **Idempotent**: một khoản tiền vào (cùng mã đối soát) không được ghi nhận hai lần; giải ngân gọi hai lần không cộng tiền hai lần.
 
 ---
 
@@ -132,7 +132,7 @@ Escrow là cơ chế bên thứ ba giữ tiền của người mua cho đến kh
 | Phụ huynh | Vai trò `PHU_HUYNH` | Next.js `/auth/login`, token Sanctum |
 | Người giữ trẻ | Vai trò `NGUOI_GIU_TRE` | Next.js `/auth/login`, token Sanctum |
 | Quản trị viên | 4 vai trò: `SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `FINANCE` | Filament `/admin/login`, session |
-| Hệ thống | Tác vụ nền theo lịch, webhook ngân hàng | — |
+| Hệ thống | Tác vụ nền theo lịch | — |
 
 ### 3.2. Sơ đồ ca sử dụng tổng quát
 
@@ -248,9 +248,9 @@ flowchart LR
 
 | Mục | Nội dung |
 |---|---|
-| Tác nhân | Phụ huynh, Hệ thống (webhook), Tài chính |
+| Tác nhân | Phụ huynh, Tài chính / Super Admin, Hệ thống |
 | Điều kiện trước | Người giữ trẻ đã chấp nhận đơn (`ACCEPTED`) |
-| Luồng chính | 1. Phụ huynh mở khoản cần trả → 2. Chọn "Dùng số dư ví" (nếu có) → 3. Phần còn thiếu hiện mã VietQR với nội dung `COC <mã đơn>` / `TT <mã đơn>` → 4. Ngân hàng gọi webhook → 5. Hệ thống ghi nhận, đơn chuyển **Đã giữ chỗ** (`CONFIRMED`) |
+| Luồng chính | 1. Phụ huynh mở khoản cần trả → 2. Chọn "Dùng số dư ví" (nếu có) → 3. Phần còn thiếu hiện mã VietQR tĩnh của tài khoản trung gian, kèm số tiền và nội dung `COC <mã đơn>` / `TT <mã đơn>` để phụ huynh tự nhập → 4. Quản trị viên đối chiếu sao kê, bấm "Xác nhận đã nhận tiền" → 5. Hệ thống ghi nhận, đơn chuyển **Đã giữ chỗ** (`CONFIRMED`) |
 | Hạn | Khoản đầu: sớm hơn giữa (chấp nhận + 24 giờ) và (giờ bắt đầu − 2 giờ). Phần còn lại của đơn cọc: giờ bắt đầu − 2 giờ |
 | Ngoại lệ | Chuyển thiếu → toàn bộ vào ví, báo số còn thiếu; chuyển dư → phần dư vào ví; nội dung không khớp → Tài chính xử lý tay; quá hạn → hệ thống tự hủy |
 
@@ -501,7 +501,7 @@ sequenceDiagram
     participant API as Laravel API
     participant DB as PostgreSQL
     actor GT as Người giữ trẻ
-    participant NH as Ngân hàng (webhook)
+    actor AD as Tài chính / Super Admin
 
     PH->>FE: Chọn ca, gửi yêu cầu
     FE->>API: POST /bookings (Bearer)
@@ -510,8 +510,8 @@ sequenceDiagram
     GT->>API: PATCH /bookings/{id}/status (chấp nhận)
     API->>DB: ACCEPTED, từ chối yêu cầu trùng giờ, tạo khoản cần trả
     API-->>PH: Thông báo cần thanh toán
-    PH->>NH: Chuyển khoản VietQR "COC 12"
-    NH->>API: POST /payments/webhook (X-Webhook-Secret)
+    PH->>AD: Chuyển khoản qua QR, nội dung "COC 12" (đối chiếu sao kê)
+    AD->>API: Trang quản trị: Xác nhận đã nhận tiền
     API->>DB: Ghi giao dịch, CONFIRMED
     GT->>API: Bắt đầu ca → ghi nhật ký → kết thúc ca
     API->>DB: IN_PROGRESS → WAITING_PARENT_CONFIRMATION
@@ -534,7 +534,7 @@ Base URL `/api`, dữ liệu JSON. Các nhóm endpoint chính:
 | Lịch định kỳ | `GET /recurring-bookings`, `PATCH /recurring-bookings/{id}/accept`, `/reject`, `/cancel`, `POST .../pay` | Theo vai trò |
 | Khiếu nại | `POST /bookings/{id}/disputes`, `/report-no-show`, `POST /disputes/{id}/response` | Cả hai |
 | Ví | `GET /wallet`, `/wallet/transactions`, `POST /wallet/withdraw`, `PATCH /wallet/bank-account` | Cả hai |
-| Webhook | `POST /payments/webhook` | Header bí mật |
+| Webhook (chỉ dùng kiểm thử, mặc định tắt) | `POST /payments/webhook` | Header bí mật |
 | Đánh giá | `GET /contracts`, `POST /bookings/{id}/review`, `POST /recurring-bookings/{id}/review` | Phụ huynh |
 | Vận hành | `/daily-logs`, `/conversations`, `/notifications`, `/caregiver/earnings` | Theo vai trò |
 | Người giữ trẻ | `/caregiver/skills`, `/services`, `/work-schedule`, `/calendar`, `/blocked-times`, `/kyc` | Người giữ trẻ |
@@ -742,14 +742,14 @@ Một số nhóm test backend tiêu biểu:
 
 ### 7.2. Hạn chế
 
-- Thanh toán đang **mô phỏng** bằng webhook; chưa tích hợp cổng thanh toán thật.
+- Chưa tích hợp cổng thanh toán thật: QR tĩnh không tự điền số tiền, nội dung; tiền vào do quản trị viên xác nhận thủ công.
 - Chat và thông báo dùng **polling** (5–30 giây), chưa phải thời gian thực.
 - Chưa hỗ trợ ca qua đêm; chưa có ứng dụng di động gốc.
 - Chưa có xác thực số điện thoại bằng OTP.
 
 ### 7.3. Hướng phát triển
 
-1. Tích hợp cổng thanh toán thật (VNPay, MoMo hoặc API ngân hàng) thay webhook mô phỏng.
+1. Tích hợp cổng thanh toán thật (VNPay, MoMo hoặc API ngân hàng) thay cho xác nhận thủ công.
 2. Chuyển chat và thông báo sang WebSocket (Laravel Reverb).
 3. Hỗ trợ ca qua đêm và gợi ý người giữ trẻ theo khoảng cách địa lý.
 4. Đăng nhập Google, xác thực OTP số điện thoại.

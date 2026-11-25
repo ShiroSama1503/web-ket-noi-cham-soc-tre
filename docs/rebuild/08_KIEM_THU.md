@@ -113,7 +113,7 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 | 3 | Hồ sơ trẻ | PH A không đọc/sửa được trẻ của PH B (thử bằng đổi id trên URL/API) |
 | 4 | Đặt lịch | PH tạo yêu cầu; đơn xuất hiện ở GT và admin; thông báo tới GT |
 | 5 | Xử lý đơn | GT chấp nhận/từ chối; PH thấy trạng thái mới; lịch sử trạng thái đầy đủ ở admin |
-| 6 | Tiền & ca làm | GT chấp nhận → PH cọc 30% (webhook) → CONFIRMED → GT không bắt đầu được → PH trả phần còn lại bằng ví + QR →  GT bắt đầu ca → ghi nhật ký có ảnh → PH thấy trên timeline → GT kết thúc → PH xác nhận → COMPLETED → ví GT +thực nhận (đã trừ 10%) → GT rút tiền → FINANCE duyệt → PH đánh giá → điểm GT cập nhật; đối soát khớp |
+| 6 | Tiền & ca làm | GT chấp nhận → PH cọc 30% (admin "Xác nhận đã nhận tiền") → CONFIRMED → GT không bắt đầu được → PH trả phần còn lại bằng ví + QR →  GT bắt đầu ca → ghi nhật ký có ảnh → PH thấy trên timeline → GT kết thúc → PH xác nhận → COMPLETED → ví GT +thực nhận (đã trừ 10%) → GT rút tiền → FINANCE duyệt → PH đánh giá → điểm GT cập nhật; đối soát khớp |
 | 7 | Thời gian làm việc | Người giữ trẻ khai "T2–T6 sáng, T7 cả ngày" → hồ sơ công khai hiện đúng thanh giờ + câu tóm tắt; phụ huynh lọc "T3 · Tối" → người đó không phù hợp, lọc "T3 · Sáng" → phù hợp; so sánh 3 người hiển thị đúng; báo nghỉ → "Lịch 2 tuần tới" hiện "Nghỉ", yêu cầu chờ bị từ chối; không đặt được ngoài thời gian làm việc, ngày nghỉ, trùng ca đã nhận |
 | 7b | Định kỳ | Phụ huynh đặt "Kèm Toán" 8 tuần (1 tuần người giữ trẻ nghỉ → 7 buổi) → người giữ trẻ chấp nhận cả lịch → trả đợt 1 → hủy 1 buổi trước 24 giờ → hoàn 100% buổi đó vào ví; hủy 1 buổi trước 10 giờ → mất 15% |
 | 8 | Nhật ký ca | Người không thuộc ca không xem/thêm được |
@@ -132,11 +132,12 @@ Dùng `RefreshDatabase`, `Storage::fake('private')`, `Carbon::setTestNow()` cho 
 ```bash
 # backend: DB seed sạch + nâng giới hạn request (E2E thao tác nhanh hơn người thật nhiều lần)
 php artisan migrate:fresh --seed
-API_RATE_LIMIT_PER_MINUTE=1000 php artisan serve
+# webhook mặc định tắt: đặt khóa tạm cho riêng tiến trình này (--no-reload để biến môi trường được truyền vào server)
+PAYMENT_WEBHOOK_SECRET=<khóa tạm> API_RATE_LIMIT_PER_MINUTE=1000 php artisan serve --no-reload
 # frontend (terminal khác)
 npm run build && npm start
 npx playwright install chromium        # lần đầu
-E2E_WEBHOOK_SECRET=<PAYMENT_WEBHOOK_SECRET> npm run test:e2e
+E2E_WEBHOOK_SECRET=<khóa tạm ở trên> npm run test:e2e
 ```
 Biến: `E2E_BASE_URL` (mặc định `http://localhost:3000`), `E2E_API_URL` (`http://127.0.0.1:8000/api`), `E2E_WEBHOOK_SECRET`. Seed lại DB trước mỗi lần chạy.
 `cancel.spec` chỉ kiểm bậc A, B qua giao diện — bậc C/D phụ thuộc giờ chạy nên do test backend `CancellationService` bao phủ.
