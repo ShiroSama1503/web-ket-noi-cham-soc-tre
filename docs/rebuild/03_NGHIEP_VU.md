@@ -106,7 +106,7 @@ Nhãn mức độ: `CO_BAN` Cơ bản · `TRUNG_CAP` Trung cấp · `NANG_CAO` N
 ### 3.5. Quyền xem dữ liệu nhạy cảm của trẻ [GIỮ]
 Dị ứng, lưu ý y tế, tính cách chỉ trả cho:
 - phụ huynh sở hữu;
-- người giữ trẻ **của đúng đơn**, và chỉ khi đơn ở trạng thái `ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION, COMPLETED` [MỚI: bản cũ trả cả khi PENDING — với PENDING chỉ trả tên + tuổi + giới tính để người giữ trẻ cân nhắc nhận việc; nhóm cần chốt lại nếu muốn khác].
+- người giữ trẻ **của đúng đơn**, và chỉ khi đơn ở trạng thái `ACCEPTED, CONFIRMED, IN_PROGRESS, WAITING_PARENT_CONFIRMATION, DISPUTED, COMPLETED` (`DISPUTED` để đối chiếu thông tin ca khi đang khiếu nại) [MỚI: bản cũ trả cả khi PENDING — với PENDING chỉ trả tên + tuổi + giới tính để người giữ trẻ cân nhắc nhận việc; nhóm cần chốt lại nếu muốn khác].
 - Người giữ trẻ chỉ thấy **bé được đặt trong đơn đó**, không thấy các bé khác của gia đình.
 
 ---

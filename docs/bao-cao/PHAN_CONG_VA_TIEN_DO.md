@@ -1,7 +1,7 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
 > **Cập nhật:** 25/11/2026
-> **Nhánh:** `rebuild` — số liệu tính đến commit `6dcb201` (25/11/2026)
+> **Nhánh:** `rebuild` — số liệu tính đến commit `2eb9295` (25/11/2026)
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -26,7 +26,7 @@ Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. 
 
 | Thành viên | Thay đổi so với `ea7a7e5` | Tình trạng đầu việc còn mở |
 |---|---|---|
-| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa cấu hình test và CI backend, thêm test, kiểm tra lazy load, thêm CI frontend, cập nhật thư viện có lỗ hổng, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
+| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
 | Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
 | Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
 | Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 1 làm một phần, 2 chưa có bằng chứng |
@@ -45,9 +45,9 @@ Cột "Thay đổi" xếp theo phạm vi công việc, không xác định ngư�
 | Frontend — TypeScript typecheck | ✅ Đạt |
 | Frontend — Vitest | ✅ 32/32 test |
 | Frontend — build production | ✅ Đạt |
-| E2E — Playwright | ⏸ Chưa chạy |
-| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`) |
-| CI GitHub — frontend | ✅ Xanh, gồm cả sau khi nâng `vitest` 5 (`6dcb201`) |
+| E2E — Playwright (chạy trên máy, không nằm trong CI) | ✅ 13/13 đạt, 1 bỏ qua (test chụp màn hình), chạy với khóa webhook tạm |
+| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`, gồm cả `2eb9295`) |
+| CI GitHub — frontend | ✅ Xanh |
 | `composer audit` | ✅ Không còn lỗ hổng được báo (sau khi vá `league/csv`) |
 | `npm audit` | ✅ 0 lỗ hổng được báo (sau khi nâng `vitest` 5) |
 
@@ -110,9 +110,9 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 | Đầu việc | Trạng thái | Hiện trạng trong repo |
 |---|:-:|---|
-| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã đối chiếu truy cập chéo 08 §2.2 với test và bổ sung trường hợp thiếu; đã bật phát hiện lazy load (chỉ bắt được ở luồng có chạy qua); đã xử lý cảnh báo thư viện. Chưa rà dữ liệu nhạy cảm 08 §2.7 và log lỗi 500 khi chạy thử. Lịch sử git chỉ thấy 1 PR được merge |
+| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã rà truy cập chéo 08 §2.2, dữ liệu nhạy cảm 08 §2.7, cảnh báo thư viện; chạy thử và E2E không thấy lỗi ứng dụng hay lazy load ở luồng đã chạy. Chưa thử thao tác ghi trên trang admin. Chưa có PR của đợt này để review; lịch sử git chỉ thấy 1 PR được merge |
 | Feature test cho toàn bộ API | 🟡 | Đã thêm test `refund-preference`. Suite đạt toàn bộ. Chưa rà đủ từng endpoint theo 08 §2 |
-| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main` (hơn 86 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README. Chưa thấy kịch bản demo, chưa có tag, `rebuild` chưa merge vào `main` (hơn 89 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
 
 **Đã làm ngày 25/11/2026:**
 - [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
@@ -124,15 +124,23 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 - [x] Vá `league/csv` 9.29.1; chạy `npm audit fix`
 - [x] Nâng `vitest` 5 và `@types/node` 22; đổi yêu cầu thành Node.js ≥ 22.12 trong tài liệu cài đặt
 - [x] Push và xác nhận CI backend, frontend đều xanh
+- [x] Chạy thử với dữ liệu seed mới (đã sao lưu database trước đó): 184 lượt gọi API chỉ đọc đều trả 200; xem các trang admin, log không ghi nhận lỗi hay lazy load
+- [x] Sửa helper E2E để chọn được ngày ở tháng sau; chạy E2E đạt 13/13
+- [x] Thanh toán: ảnh QR tĩnh của tài khoản trung gian, quản trị viên xác nhận thủ công, webhook mặc định tắt; cập nhật tài liệu và báo cáo
+- [x] Rà dữ liệu nhạy cảm theo 08 §2.7: 103/103 điểm kiểm tra đạt trên dữ liệu demo
+- [x] Bổ sung trạng thái `DISPUTED` vào 03 §3.5 cho khớp code
 
 **Việc còn lại:**
-- [ ] Rà log lỗi 500 và cảnh báo `Lazy load` khi chạy thử
-- [ ] Rà dữ liệu nhạy cảm theo 08 §2.7
+- [ ] Thử trên giao diện admin luồng "Xác nhận đã nhận tiền" và các thao tác duyệt, hủy, giải ngân; xem lại log
 - [ ] Review PR của đồng đội
 - [ ] Kiểm tra thứ tự sắp xếp tiếng Việt ở danh mục kỹ năng và trang admin (chưa sửa)
 - [ ] Rà độ phủ test từng endpoint theo 08 §2
 - [ ] Viết kịch bản demo
 - [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
+
+**Quyết định ngày 25/11/2026:**
+- **Địa chỉ chăm sóc:** giữ nguyên. Người giữ trẻ của đơn xem được địa chỉ và ghi chú ở mọi trạng thái, kể cả đơn chờ, bị từ chối hoặc đã hủy (đúng 03 §8.7, §8.8). Đây là **hạn chế đã biết**: ghi chú là ô nhập tự do, có thể chứa thông tin riêng tư.
+- **Thanh toán:** tài khoản trung gian và ảnh QR là tài khoản thật, màn hình không có nhãn "mô phỏng" (ngoại lệ đã ghi ở 07 §7). QR không tự điền số tiền và nội dung. Cần xác nhận trước hạn thanh toán, nếu không đơn có thể bị tự hủy.
 
 ---
 
@@ -161,7 +169,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | | Đánh giá 3 tiêu chí | ✅ |
 | | Chat (dùng component chung) | ✅ |
 | F. Kiểm thử & bàn giao | Unit test Vitest | ✅ |
-| | E2E luồng phụ huynh, responsive 375/768/1280 | ✅ (E2E chưa chạy lại ở mục 2) |
+| | E2E luồng phụ huynh, responsive 375/768/1280 | ✅ (E2E chạy đạt ngày 25/11, xem mục 2) |
 | | Ảnh chụp màn hình và mô tả chức năng trong `docs/bao-cao/` | ✅ |
 
 **Việc còn lại:** không có đầu việc riêng còn mở. Vẫn tham gia kiểm thử tích hợp và sửa lỗi phần mình.
@@ -187,7 +195,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | D. Ca làm & thu nhập | Nhật ký ca (mobile, chụp và nén ảnh, timeline) | ✅ |
 | | Thu nhập, ví, rút tiền, trạng thái thanh toán, phản hồi khiếu nại | ✅ |
 | | Chat dùng chung, trang chat, trang đánh giá | ✅ |
-| E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chưa chạy lại ở mục 2) |
+| E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chạy đạt ngày 25/11) |
 | | E2E nghiệp vụ người giữ trẻ | 🟡 |
 | | Ghi rõ phần dùng polling: chuông 60s, danh sách chat 15s, tin nhắn 5s, nhật ký 60s | ✅ |
 
@@ -233,10 +241,10 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 | Thứ tự | Việc | Phụ trách |
 |:-:|---|---|
-| 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`) | Cả nhóm |
+| 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`); cập nhật `BOOKING_PAYMENT_*` theo `.env.example`, để trống `PAYMENT_WEBHOOK_SECRET`, rồi `php artisan optimize:clear` | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
 | 3 | Bổ sung 3 trường hợp E2E người giữ trẻ, chạy toàn bộ E2E | Hồng Phúc |
-| 4 | Rà log lỗi 500, lazy load, dữ liệu nhạy cảm và độ phủ test từng endpoint | Trưởng nhóm |
+| 4 | Thử thao tác ghi trên trang admin (gồm xác nhận thanh toán) và rà độ phủ test từng endpoint | Trưởng nhóm |
 | 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
 | 6 | Viết kịch bản demo | Trưởng nhóm |
 | 7 | Sửa lỗi Blocker/Critical, merge vào `develop` → `main`, gắn tag `v1.0.0` | Trưởng nhóm |
@@ -255,7 +263,7 @@ Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` 
 
 ### Commit ngày 25/11/2026 (sau `ea7a7e5`)
 
-Cả 5 commit đứng tên tài khoản `jovee112`.
+Cả 8 commit đứng tên tài khoản `jovee112`.
 
 | Commit | Nội dung |
 |---|---|
@@ -264,6 +272,9 @@ Cả 5 commit đứng tên tài khoản `jovee112`.
 | `cb4ddf4` | Sửa CI backend |
 | `3506582` | Vá `league/csv`, `npm audit fix` |
 | `6dcb201` | Nâng `vitest` 5, yêu cầu Node.js ≥ 22.12 |
+| `17ff7b3` | Cập nhật tiến độ |
+| `304aec1` | Sửa helper E2E |
+| `2eb9295` | QR tĩnh, xác nhận thanh toán thủ công, tắt webhook mặc định |
 
 **Lưu ý:**
 - Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
