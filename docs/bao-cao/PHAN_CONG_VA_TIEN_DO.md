@@ -1,11 +1,7 @@
 # CareNest — Phân công công việc & tiến độ từng thành viên
 
-> **Cập nhật:** 25/11/2026
-<<<<<<< HEAD
-> **Nhánh:** `rebuild` — số liệu tính đến commit `1d326f9` và bản sửa trang khiếu nại ngày 25/11/2026 (commit chứa lần cập nhật này)
-=======
-> **Nhánh:** `rebuild` — CI theo commit `304aec1` (25/11/2026); kết quả QA bổ sung gồm thay đổi chưa commit trong phiên kiểm thử
->>>>>>> 4f24d88 (Check AD)
+> **Cập nhật:** 26/11/2026
+> **Nhánh:** `rebuild` — số liệu tính đến commit `065740b`; kiểm tra tự động chạy lại ngày 26/11/2026
 > **Nguồn phân công:** [07_PHAN_CONG.md](../rebuild/07_PHAN_CONG.md)
 
 **Ký hiệu:** ✅ Xong · 🟡 Làm một phần · ❌ Chưa làm / chưa có bằng chứng
@@ -26,46 +22,36 @@
 
 Tỉ lệ tính theo **số đầu việc**, không tính theo khối lượng. Phần còn mở chủ yếu là kiểm thử, QA và phát hành (tuần 5–6).
 
-### Thay đổi trong đợt cập nhật 25/11/2026
+### Thay đổi trong đợt cập nhật 25–26/11/2026
 
 | Thành viên | Thay đổi so với `ea7a7e5` | Tình trạng đầu việc còn mở |
 |---|---|---|
-| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, bổ sung test phân quyền, soạn kịch bản demo, sửa tài liệu | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
+| Trưởng nhóm | Thuộc phạm vi trưởng nhóm: sửa test và CI, cập nhật thư viện, chạy thử và E2E, đổi thanh toán sang QR tĩnh xác nhận thủ công, rà dữ liệu nhạy cảm, bổ sung test phân quyền, soạn kịch bản demo, sửa tài liệu, review commit của đồng đội | 3 mục đều đang làm dở, chưa mục nào đủ điều kiện đánh dấu xong |
 | Nguyễn Lại Trung Cần | Không thấy commit mới trên `rebuild` | Không còn mục mở |
-| Dương Hồng Phúc | Không thấy commit mới trên `rebuild` | 1 mục: còn thiếu 3 trường hợp E2E |
-| Hoàng Việt Trung | Không thấy commit mới trên `rebuild` từ sau `ea7a7e5` | 3 mục: 2 làm một phần, 1 chưa có bằng chứng |
+| Dương Hồng Phúc | `f4ce98c`: bổ sung E2E 3 trường hợp người giữ trẻ | Không còn mục mở |
+| Hoàng Việt Trung | `065740b` (tài khoản `trungzzw`, ghép theo phạm vi Admin & QA): thông báo xung đột khi duyệt KYC, sửa test E2E phụ huynh, ghi kết quả QA | 3 mục đều làm một phần |
 
 Cột "Thay đổi" xếp theo phạm vi công việc, không xác định người trực tiếp thực hiện. Công việc chưa commit hoặc chưa push của từng thành viên không được tính.
 
 ---
 
-## 2. Kết quả kiểm tra tự động (25/11/2026)
+## 2. Kết quả kiểm tra tự động (26/11/2026, tại `065740b`)
 
 | Kiểm tra | Kết quả |
 |---|---|
 | Backend — Pint (định dạng code) | ✅ Đạt |
-<<<<<<< HEAD
-| Backend — PHPUnit | ✅ 247/247 test, 1.738 assertion (xem ghi chú) |
-=======
-| Backend — PHPUnit | ✅ 239/239 test, 1.498 assertion |
->>>>>>> 4f24d88 (Check AD)
+| Backend — PHPUnit | ✅ 248/248 test, 1.744 assertion (xem ghi chú) |
 | Frontend — ESLint | ✅ Đạt |
 | Frontend — TypeScript typecheck | ✅ Đạt |
-| Frontend — Vitest | ✅ 32/32 test trên CI; máy này cần Node.js ≥ 22.12 (hiện Node 20.11.0) |
+| Frontend — Vitest | ✅ 32/32 test (cần Node.js ≥ 22.12) |
 | Frontend — build production | ✅ Đạt |
-<<<<<<< HEAD
-| E2E — Playwright (chạy trên máy, không nằm trong CI) | ✅ 13/13 đạt, 1 bỏ qua (test chụp màn hình), chạy với khóa webhook tạm |
-| CI GitHub — backend | ✅ Xanh (đã đỏ từ lần chạy #1 đến #15 và ở commit `92c26eb`; đạt từ bản sửa `cb4ddf4`, gồm cả `3e5d184`) |
-| CI GitHub — frontend | ✅ Xanh |
-=======
-| E2E — Playwright | ✅ 13 đạt, 1 skip trên production build; dùng DB `carenest_e2e` |
-| CI GitHub — backend | ✅ Xanh tại `3506582` (Pint và PHPUnit đều thành công); commit hiện tại `304aec1` chỉ đổi helper E2E frontend |
-| CI GitHub — frontend | ✅ Xanh tại commit hiện tại `304aec1` (ESLint, typecheck, Vitest, build) |
->>>>>>> 4f24d88 (Check AD)
+| E2E — Playwright (chạy trên máy, không nằm trong CI) | ✅ 16/16 đạt, 1 bỏ qua (test chụp màn hình), chạy với khóa webhook tạm trên dữ liệu vừa seed |
+| CI GitHub — backend | 🟡 Được xác nhận xanh đến `3e5d184` (đã đỏ từ lần chạy #1 đến #15 và ở `92c26eb`; đạt từ `cb4ddf4`). Chưa xác nhận cho `de8d0da` và các commit sau |
+| CI GitHub — frontend | 🟡 Được xác nhận xanh đến `2eb9295`. Chưa xác nhận cho các commit sau |
 | `composer audit` | ✅ Không còn lỗ hổng được báo (sau khi vá `league/csv`) |
 | `npm audit` | ✅ 0 lỗ hổng được báo (sau khi nâng `vitest` 5) |
 
-**Ghi chú:** trạng thái CI được đối chiếu trực tiếp trên GitHub Actions. Sau khi bổ sung hồi quy cho duyệt KYC đồng thời, PHPUnit đạt 239/239 test với 1.498 assertions; `vendor/bin/pint --test` đạt. `php artisan route:list --path=admin` có 32 route. Playwright chạy ở chế độ production trên DB riêng `carenest_e2e`; 13 test đạt, 1 test skip. Vitest local không chạy được do Node 20.11.0 thấp hơn yêu cầu ≥ 22.12; kết quả 32/32 được xác nhận trên CI. Muốn chạy đầy đủ trên máy cá nhân cần extension PHP `gd`, `.env` đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` (file này không nằm trong git) và Node.js ≥ 22.12. Kết quả `composer audit` và `npm audit` đúng tại thời điểm 25/11/2026.
+**Ghi chú:** Pint, PHPUnit, ESLint, typecheck, Vitest, build và E2E được chạy lại trên một máy ngày 26/11/2026; log ứng dụng khi chạy E2E không có lỗi hay lazy load. Trạng thái CI ghi theo xác nhận của người kiểm tra trên tab Actions. Số liệu QA ở mục 3.4 là tại thời điểm người kiểm thử chạy, trên bản code cũ hơn. Muốn chạy trên máy cá nhân cần: extension PHP `gd`; `.env` đặt `APP_TIMEZONE=UTC`, `APP_LOCALE=vi` (file này không nằm trong git); Node.js ≥ 22.12. Kết quả `composer audit` và `npm audit` đúng tại thời điểm 25/11/2026.
 
 ---
 
@@ -124,9 +110,9 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 | Đầu việc | Trạng thái | Hiện trạng trong repo |
 |---|:-:|---|
-| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã rà truy cập chéo 08 §2.2, dữ liệu nhạy cảm 08 §2.7, cảnh báo thư viện; chạy thử và E2E không thấy lỗi ứng dụng hay lazy load ở luồng đã chạy. Chưa thử thao tác ghi trên trang admin. Chưa có PR của đợt này để review; lịch sử git chỉ thấy 1 PR được merge |
+| Review mọi PR; kiểm tra bảo mật, N+1, lỗi 500 | 🟡 | Đã rà truy cập chéo 08 §2.2, dữ liệu nhạy cảm 08 §2.7, cảnh báo thư viện; chạy thử và E2E không thấy lỗi ứng dụng hay lazy load ở luồng đã chạy. Đã review `f4ce98c`, `065740b` (commit thẳng, không qua PR). Đã thử một phần thao tác ghi trên admin. Lịch sử git chỉ thấy 1 PR được merge |
 | Feature test cho toàn bộ API | 🟡 | Theo request ghi lại khi chạy test: 85/85 route được gọi và có ca thành công; 69/69 route cần đăng nhập có ca bị từ chối; 35/49 route ghi dữ liệu có ca dữ liệu sai. Đây là độ phủ theo route và mã trả về, chưa đối chiếu hết từng yêu cầu ở 08 §2 |
-| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README và [KICH_BAN_DEMO.md](KICH_BAN_DEMO.md) (đã chạy thử bằng script; người trình bày chưa tự tập). Chưa có tag, `rebuild` chưa merge vào `main` (hơn 91 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
+| README, kịch bản demo, release `v1.0.0` vào `main` | 🟡 | Đã có README và [KICH_BAN_DEMO.md](KICH_BAN_DEMO.md) (đã chạy thử bằng script; người trình bày chưa tự tập). Chưa có tag, `rebuild` chưa merge vào `main` (hơn 95 commit). `origin/develop` có 1 commit cũ gây conflict khi merge |
 
 **Đã làm ngày 25/11/2026:**
 - [x] Sửa lỗi múi giờ và locale khi test; cố định trong `phpunit.xml`
@@ -150,11 +136,17 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 **Việc còn lại:**
 - [ ] Thử trên giao diện admin các thao tác chưa chạy thử: duyệt KYC, hủy đơn, hoàn tiền, khóa tài khoản; xem lại log (đã thử: xác nhận tiền vào, duyệt rút tiền, giải ngân một phần)
-- [ ] Review PR của đồng đội
+- [ ] Review các thay đổi tiếp theo của đồng đội
 - [ ] Kiểm tra thứ tự sắp xếp tiếng Việt ở danh mục kỹ năng và trang admin (chưa sửa)
 - [ ] Bổ sung ca dữ liệu sai cho 14 route ghi còn thiếu (ưu tiên `PATCH /wallet/bank-account`); đối chiếu chi tiết với 08 §2
 - [ ] Người trình bày tự tập kịch bản demo
 - [ ] Merge vào `develop` → `main`, gắn tag `v1.0.0`
+
+**Đã làm ngày 26/11/2026:**
+- [x] Review `f4ce98c`, `065740b`: phần sửa duyệt KYC vẫn giữ kiểm tra quyền và chỉ xử lý giấy tờ đang chờ; chạy lại các kiểm tra tự động và E2E đều đạt
+- [x] Gỡ 5 đoạn conflict còn sót trong file này (từ `065740b`)
+
+**Góp ý không bắt buộc cho phần KYC:** theo code, nút "Từ chối" chưa được xử lý xung đột giống nút "Duyệt" (chưa chạy thử); chưa có test xung đột cho "Duyệt tất cả".
 
 **Quyết định ngày 25/11/2026:**
 - **Địa chỉ chăm sóc:** giữ nguyên. Người giữ trẻ của đơn xem được địa chỉ và ghi chú ở mọi trạng thái, kể cả đơn chờ, bị từ chối hoặc đã hủy (đúng 03 §8.7, §8.8). Đây là **hạn chế đã biết**: ghi chú là ô nhập tự do, có thể chứa thông tin riêng tư.
@@ -213,8 +205,8 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 | D. Ca làm & thu nhập | Nhật ký ca (mobile, chụp và nén ảnh, timeline) | ✅ |
 | | Thu nhập, ví, rút tiền, trạng thái thanh toán, phản hồi khiếu nại | ✅ |
 | | Chat dùng chung, trang chat, trang đánh giá | ✅ |
-| E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chạy đạt ngày 25/11) |
-| | E2E nghiệp vụ người giữ trẻ | ✅ (3/3 trường hợp; chạy đạt ngày 25/11) |
+| E. Kiểm thử & bàn giao | Smoke E2E (đăng nhập, điều hướng, đăng xuất, hết phiên) | ✅ (chạy đạt ngày 26/11) |
+| | E2E nghiệp vụ người giữ trẻ | ✅ (3/3 trường hợp; chạy lại đạt ngày 26/11) |
 | | Ghi rõ phần dùng polling: chuông 60s, danh sách chat 15s, tin nhắn 5s, nhật ký 60s | ✅ |
 
 **Đã hoàn thành ngày 25/11/2026** — bổ sung E2E trong `frontend/e2e/caregiver.spec.ts`:
@@ -253,7 +245,7 @@ Ghi chú: lịch định kỳ được xử lý trong `BookingService`, `Booking
 
 08 §7 đã ghi kết quả kiểm thử tự động cho một số phần Admin. Đây không thay thế checklist thủ công.
 
-**Đối chiếu QA sau pull ngày 25/11/2026:**
+**Đối chiếu QA ngày 25/11/2026** (số liệu của người kiểm thử, tại thời điểm chạy; số test mới nhất xem mục 2):
 
 | Hạng mục | Kết quả |
 |---|---|
@@ -280,7 +272,7 @@ Kiểm thử trực tiếp cũng xác nhận thao tác duyệt KYC từ phiên c
 |:-:|---|---|
 | 1 | Mỗi người: bật `gd`; `.env` có `APP_TIMEZONE=UTC`, `APP_LOCALE=vi`; Node.js ≥ 22.12; chạy `composer install` (`backend/`) và `npm ci` (`frontend/`); cập nhật `BOOKING_PAYMENT_*` theo `.env.example`, để trống `PAYMENT_WEBHOOK_SECRET`, rồi `php artisan optimize:clear` | Cả nhóm |
 | 2 | Chạy checklist quyền và 16 kịch bản tích hợp | Việt Trung |
-| 3 | ✅ Bổ sung 3 trường hợp E2E người giữ trẻ, các test mục tiêu đều đạt ngày 25/11 | Hồng Phúc |
+| 3 | ✅ Bổ sung 3 trường hợp E2E người giữ trẻ; toàn bộ E2E chạy đạt ngày 26/11 | Hồng Phúc |
 | 4 | Thử các thao tác admin còn lại (KYC, hủy đơn, hoàn tiền, khóa tài khoản); bổ sung test dữ liệu sai còn thiếu | Trưởng nhóm |
 | 5 | Review PR của đồng đội, giữ CI xanh | Trưởng nhóm |
 | 6 | Tự tập kịch bản demo | Trưởng nhóm điều phối, cả nhóm |
@@ -298,13 +290,9 @@ Bảng dưới ghi tổng số commit (gồm cả commit merge) trên `rebuild` 
 | `trungzzw` | 4 | Phần Filament Admin, merge nhánh `AD`, popup giao dịch và đăng nhập admin |
 | `Phuc` | 1 | Smoke E2E cho phân hệ người giữ trẻ |
 
-### Commit ngày 25/11/2026 (sau `ea7a7e5`)
+### Commit ngày 25/11/2026 (sau `ea7a7e5`, tính đến `065740b`)
 
-<<<<<<< HEAD
-Cả 10 commit đứng tên tài khoản `jovee112`.
-=======
-Cả 6 commit đứng tên tài khoản `jovee112`.
->>>>>>> 4f24d88 (Check AD)
+Cả 14 commit dưới đây gồm: 12 đứng tên `jovee112`, 1 đứng tên `Phuc`, 1 đứng tên `trungzzw`.
 
 | Commit | Nội dung |
 |---|---|
@@ -313,15 +301,15 @@ Cả 6 commit đứng tên tài khoản `jovee112`.
 | `cb4ddf4` | Sửa CI backend |
 | `3506582` | Vá `league/csv`, `npm audit fix` |
 | `6dcb201` | Nâng `vitest` 5, yêu cầu Node.js ≥ 22.12 |
-<<<<<<< HEAD
 | `17ff7b3` | Cập nhật tiến độ |
-| `304aec1` | Sửa helper E2E |
+| `304aec1` | Sửa helper E2E để chọn ngày ở tháng sau |
 | `2eb9295` | QR tĩnh, xác nhận thanh toán thủ công, tắt webhook mặc định |
 | `4592c64` | Cập nhật tiến độ, tài liệu §3.5 |
 | `3e5d184` | Test truy cập chéo và quét phân quyền |
-=======
-| `304aec1` | Sửa helper E2E để chọn ngày ở tháng sau khi tháng hiện tại không đủ ca tối |
->>>>>>> 4f24d88 (Check AD)
+| `1d326f9` | Kịch bản demo, cập nhật tiến độ |
+| `de8d0da` | Sửa trang khiếu nại admin, cập nhật kịch bản demo |
+| `f4ce98c` | (`Phuc`) E2E cho 3 trường hợp người giữ trẻ còn thiếu |
+| `065740b` | (`trungzzw`) Thông báo xung đột khi duyệt KYC đã được xử lý; kết quả QA |
 
 **Lưu ý:**
 - Repo không ghi tài khoản nào thuộc thành viên nào, nên file này không tự gán.
