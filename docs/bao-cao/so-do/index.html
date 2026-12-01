@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sơ đồ báo cáo CareNest</title>
+<style>body{margin:0;background:#fff}#canvas{display:inline-block}</style>
+</head>
+<body>
+<div id="canvas"></div>
+<script src="lib.js"></script>
+<script src="diagrams.js"></script>
+<script src="diagrams-uc.js"></script>
+<script src="diagrams-erd.js"></script>
+<script src="diagrams-state.js"></script>
+<script>
+  const id = new URLSearchParams(location.search).get('d') || Object.keys(DIAGRAMS)[0];
+  DIAGRAMS[id]();
+  document.title = id;
+  window.__done = true;
+</script>
+</body>
+</html>
