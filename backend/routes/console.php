@@ -18,3 +18,5 @@ Schedule::command('ratings:recalculate')->hourly()->withoutOverlapping();
 Schedule::command('payments:remind')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('bookings:remind-upcoming')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('payments:reconcile')->dailyAt('01:00')->timezone('Asia/Ho_Chi_Minh');
+// Dọn token Sanctum đã hết hạn quá 24 giờ — bảng personal_access_tokens không phình mãi.
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('01:30')->timezone('Asia/Ho_Chi_Minh');

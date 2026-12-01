@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: carenest
       TZ: Asia/Ho_Chi_Minh
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # chỉ mở cho máy này, không lộ ra mạng LAN / wifi
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -23,8 +23,8 @@ services:
     image: axllent/mailpit:latest
     container_name: carenest-mailpit
     ports:
-      - "1025:1025"   # SMTP
-      - "8025:8025"   # Giao diện web
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # Giao diện web
 
 volumes:
   pgdata:

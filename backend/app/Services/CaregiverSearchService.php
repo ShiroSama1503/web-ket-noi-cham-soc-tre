@@ -43,6 +43,9 @@ class CaregiverSearchService
         }
 
         // Lọc theo lịch: độ phù hợp tính từ khung giờ nên lọc + sắp xếp ở PHP.
+        // Lọc sơ bộ bằng SQL: người không làm việc vào thứ nào phụ huynh cần thì chắc chắn không đáp ứng
+        // (dap_ung = 0) — bỏ ngay để không phải tải và tính lịch cho họ.
+        $query->whereHas('lichLamViec', fn (Builder $l) => $l->whereIn('thu_trong_tuan', $boLoc['need']['thu']));
         $ketQua = $query->with(self::QUAN_HE_THE)->get()
             ->map(fn (NguoiGiuTre $gt) => [$gt, $this->lich->scheduleMatch($gt, $boLoc['need'])])
             ->filter(fn ($muc) => $muc[1]['dap_ung'] >= 1)

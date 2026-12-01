@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\NguoiDung;
 use App\Models\User;
+use App\Services\AuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -78,6 +79,29 @@ class DangNhapTest extends TestCase
         }
 
         $this->dangNhap('an@demo.local')->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_ATTEMPTS');
+    }
+
+    public function test_doi_ip_qua_x_forwarded_for_khong_lach_duoc_gioi_han_theo_email(): void
+    {
+        NguoiDung::factory()->create(['email' => 'an@demo.local']);
+
+        // Mỗi lần giả một IP khác: bộ đếm theo email|ip luôn mới, nhưng bộ đếm theo email vẫn tăng.
+        for ($i = 1; $i <= AuthService::SO_LAN_SAI_THEO_EMAIL; $i++) {
+            $this->withHeader('X-Forwarded-For', "10.0.0.{$i}")
+                ->dangNhap('an@demo.local', 'Sai123456')->assertUnauthorized();
+        }
+
+        $this->withHeader('X-Forwarded-For', '10.0.1.1')
+            ->dangNhap('an@demo.local')->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_ATTEMPTS');
+    }
+
+    public function test_email_khong_ton_tai_van_bi_dem_lan_sai(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->dangNhap('khongco@demo.local', 'Sai123456')->assertUnauthorized()->assertJsonPath('code', 'INVALID_CREDENTIALS');
+        }
+
+        $this->dangNhap('khongco@demo.local', 'Sai123456')->assertStatus(429);
     }
 
     public function test_dang_nhap_dung_xoa_bo_dem_lan_sai(): void

@@ -17,6 +17,14 @@ class AuthService
 {
     public const SO_LAN_SAI_TOI_DA = 5;
 
+    /** Giới hạn sai theo riêng email (không phụ thuộc IP): chặn đoán mật khẩu bằng cách đổi IP / X-Forwarded-For. */
+    public const SO_LAN_SAI_THEO_EMAIL = 20;
+
+    public const GIAY_KHOA_THEO_EMAIL = 900;
+
+    /** Chuỗi băm giả: email không tồn tại vẫn chạy Hash::check để thời gian phản hồi như nhau (chống dò email). */
+    private const BAM_GIA = '$2y$12$z1zT8LHHFzROX3s4dkpNeezYvQX7mjp2NA08FbW1zEPbCCALkbgZi';
+
     /**
      * Đăng ký trong 1 transaction: nguoi_dung + hồ sơ theo vai trò; gửi email xác nhận sau commit.
      * Số điện thoại sai / trùng không chặn đăng ký mà trả cảnh báo (03 §2.2).
@@ -78,27 +86,33 @@ class AuthService
     {
         $email = mb_strtolower(trim($email));
         $khoaGioiHan = 'login:'.$email.'|'.$ip;
+        $khoaEmail = 'login-email:'.$email;
 
-        if (RateLimiter::tooManyAttempts($khoaGioiHan, self::SO_LAN_SAI_TOI_DA)) {
-            throw new LoiNghiepVu(
-                'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.',
-                429,
-                'TOO_MANY_ATTEMPTS',
-                null,
-                ['retry_after' => RateLimiter::availableIn($khoaGioiHan)],
-            );
+        foreach ([[$khoaGioiHan, self::SO_LAN_SAI_TOI_DA], [$khoaEmail, self::SO_LAN_SAI_THEO_EMAIL]] as [$khoa, $toiDa]) {
+            if (RateLimiter::tooManyAttempts($khoa, $toiDa)) {
+                throw new LoiNghiepVu(
+                    'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.',
+                    429,
+                    'TOO_MANY_ATTEMPTS',
+                    null,
+                    ['retry_after' => RateLimiter::availableIn($khoa)],
+                );
+            }
         }
 
         $nguoiDung = NguoiDung::where('email', $email)->first();
+        $dungMatKhau = Hash::check($matKhau, $nguoiDung?->mat_khau ?? self::BAM_GIA);
 
-        if (! $nguoiDung || ! Hash::check($matKhau, $nguoiDung->mat_khau)) {
+        if (! $nguoiDung || ! $dungMatKhau) {
             RateLimiter::hit($khoaGioiHan, 60);
+            RateLimiter::hit($khoaEmail, self::GIAY_KHOA_THEO_EMAIL);
 
             // Thông báo chung, không tiết lộ email có tồn tại hay không.
             throw new LoiNghiepVu('Email hoặc mật khẩu không đúng.', 401, 'INVALID_CREDENTIALS');
         }
 
         RateLimiter::clear($khoaGioiHan);
+        RateLimiter::clear($khoaEmail);
 
         if (! $nguoiDung->hasVerifiedEmail()) {
             throw LoiNghiepVu::camTruyCap(

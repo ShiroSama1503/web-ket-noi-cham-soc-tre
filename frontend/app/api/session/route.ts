@@ -6,6 +6,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { laravelUrl } from "@/lib/api-server";
+import { ipChuyenTiep } from "@/lib/client-ip";
 import { COOKIE_ROLE, COOKIE_TOKEN, SESSION_MAX_AGE } from "@/lib/session";
 import type { User } from "@/lib/types";
 
@@ -13,7 +14,7 @@ const LOI_MANG = "Không kết nối được máy chủ đăng nhập. Vui lòn
 
 function forwardHeaders(request: NextRequest): Record<string, string> {
   const h: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
-  const ip = request.headers.get("x-forwarded-for");
+  const ip = ipChuyenTiep(request.headers);
   if (ip) h["X-Forwarded-For"] = ip;
   return h;
 }

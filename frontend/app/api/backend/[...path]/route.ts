@@ -5,6 +5,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { laravelUrl } from "@/lib/api-server";
+import { ipChuyenTiep } from "@/lib/client-ip";
 import { COOKIE_ROLE, COOKIE_TOKEN } from "@/lib/session";
 import { THONG_BAO_LOI_MANG } from "@/lib/api";
 
@@ -26,7 +27,7 @@ async function proxy(request: NextRequest, ctx: RouteContext<"/api/backend/[...p
     if (v) headers.set(ten, v);
   }
   if (!headers.has("accept")) headers.set("accept", "application/json");
-  const ip = request.headers.get("x-forwarded-for");
+  const ip = ipChuyenTiep(request.headers);
   if (ip) headers.set("x-forwarded-for", ip);
 
   const token = request.cookies.get(COOKIE_TOKEN)?.value;

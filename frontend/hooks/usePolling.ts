@@ -15,7 +15,17 @@ export function usePolling(fn: () => void | Promise<void>, intervalMs: number, e
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setInterval> | undefined;
-    const chay = () => void ref.current();
+    // Lần gọi trước chưa xong (mạng chậm) thì bỏ qua lượt này — tránh dồn nhiều request cùng lúc.
+    let dangChay = false;
+    const chay = async () => {
+      if (dangChay) return;
+      dangChay = true;
+      try {
+        await ref.current();
+      } finally {
+        dangChay = false;
+      }
+    };
     const batDau = () => {
       if (timer === undefined) timer = setInterval(chay, intervalMs);
     };
@@ -26,7 +36,7 @@ export function usePolling(fn: () => void | Promise<void>, intervalMs: number, e
     const doiTrangThai = () => {
       if (document.hidden) dung();
       else {
-        chay();
+        void chay();
         batDau();
       }
     };
